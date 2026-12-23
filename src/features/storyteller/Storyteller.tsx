@@ -82,7 +82,7 @@ export function Storyteller() {
           <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => tabStore.set(id)}>
             <Icon name={icon} />
             <span>{label}</span>
-            {id === 'screen' && linked !== 'idle' && <i className="tabs__dot" data-state={linked} aria-label={linked === 'linked' ? 'connected' : 'not connected'} />}
+            {id === 'screen' && linked !== 'idle' && linked !== 'closed' && <i className="tabs__dot" data-state={linked} aria-label={linked === 'linked' ? 'connected' : 'not connected'} />}
           </button>
         ))}
       </nav>

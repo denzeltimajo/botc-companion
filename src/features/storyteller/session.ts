@@ -1,4 +1,4 @@
-import { act, createStore, enabledRoles, gameStore, settingsStore, showingStore, type Showing } from '../../app/store';
+import { act, createStore, enabledRoles, gameStore, setSettings, settingsStore, showingStore, type Showing } from '../../app/store';
 import type { ShowCard } from '../../game/cards';
 import { TOKEN_LABEL } from '../../game/effects';
 import { guideUrl } from '../../game/guideLink';
@@ -31,7 +31,12 @@ function currentGuideUrl(): string {
 export const linkStore = createStore<LinkSnapshot>({ status: 'idle', code: '', info: null });
 
 let link: ScreenLink | null = null;
-export const screenLink = (): ScreenLink => (link ??= new ScreenLink((snapshot) => linkStore.set(snapshot)));
+export const screenLink = (): ScreenLink =>
+  (link ??= new ScreenLink((snapshot) => {
+    linkStore.set(snapshot);
+    // The next screen shows another code, so there is nothing left to look for.
+    if (snapshot.status === 'closed') setSettings({ screenCode: '' });
+  }));
 
 /** Sends the public picture whenever anything in it could have changed. Returns a function that stops. */
 export function startBroadcast(): () => void {

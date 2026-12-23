@@ -18,6 +18,7 @@ const STATUS: Record<LinkStatus, string> = {
   retrying: 'Reconnecting',
   notfound: 'No screen is showing that code',
   busy: 'Another storyteller is using that screen',
+  closed: 'The public screen was closed',
   offline: 'No internet connection',
 };
 
@@ -33,6 +34,20 @@ export function ScreenPage() {
 
       {connected ? (
         <>
+          {status !== 'linked' && (
+            <div className="screen-gone">
+              <p>The screen is not answering. If it shows another code by now, enter that one.</p>
+              <Pill
+                icon="screen"
+                onClick={() => {
+                  screenLink().disconnect();
+                  setSettings({ screenCode: '' });
+                }}
+              >
+                Enter another code
+              </Pill>
+            </div>
+          )}
           <section className="block">
             <h2 className="micro dim">On screen now</h2>
             <Segments

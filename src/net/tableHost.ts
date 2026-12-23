@@ -51,8 +51,9 @@ export class TableHost {
     clearInterval(this.watchdog);
     this.address = null;
     this.phones.clear();
-    this.peer?.destroy();
+    const { peer } = this;
     this.peer = null;
+    peer?.destroy();
     this.on.status('off');
   }
 
@@ -68,7 +69,9 @@ export class TableHost {
   private register(): void {
     if (!this.address) return;
     const { code, token } = this.address;
-    this.peer?.destroy();
+    const old = this.peer;
+    this.peer = null;
+    old?.destroy();
     const peer = new Peer(tableId(code), { ...peerOptions(), token });
     this.peer = peer;
     peer.on('open', () => {

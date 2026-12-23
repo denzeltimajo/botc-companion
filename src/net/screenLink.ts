@@ -10,8 +10,10 @@ export type LinkStatus =
   | 'retrying'
   /** No screen is showing that code. */
   | 'notfound'
-  /** The screen already belongs to another storyteller. */
+  /** Another storyteller is connected to that screen right now. */
   | 'busy'
+  /** Somebody closed the screen. Its code is gone with it. */
+  | 'closed'
   /** Cannot reach the signalling server. */
   | 'offline';
 
@@ -104,7 +106,7 @@ export class ScreenLink {
         break;
       case 'bye':
         this.line.hangUp();
-        this.update({ status: 'notfound' });
+        this.update({ status: 'closed', code: '', info: null });
         break;
       case 'pong':
         break;

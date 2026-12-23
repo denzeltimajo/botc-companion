@@ -109,6 +109,7 @@
   gap: 0.09em;
   font-size: min(calc(var(--u) * 27), 23vw);
   color: var(--pale);
+  transition: opacity 0.8s;
 }
 .joinup__code span:nth-child(2) {
   translate: 0 0.05em;

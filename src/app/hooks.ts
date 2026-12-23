@@ -41,6 +41,27 @@ export function useSize<T extends Element>(): [RefObject<T | null>, { width: num
   return [ref, size];
 }
 
+/**
+ * A hold is over while the finger is still on the glass, and it often changes what is underneath. When the finger lifts,
+ * phones report a tap on whatever is there by then. Nobody meant that one, so taps do not count until a finger goes down again.
+ */
+export function ignoreLift(): void {
+  const strays = ['mousedown', 'mouseup', 'click'];
+  const drop = (event: Event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  const stop = (event: Event) => {
+    if (event instanceof KeyboardEvent && event.repeat) return;
+    for (const type of strays) removeEventListener(type, drop, true);
+    removeEventListener('pointerdown', stop, true);
+    removeEventListener('keydown', stop, true);
+  };
+  for (const type of strays) addEventListener(type, drop, true);
+  addEventListener('pointerdown', stop, true);
+  addEventListener('keydown', stop, true);
+}
+
 /** True while a finger, mouse button, Space or Enter is held on the element. Releasing or sliding off ends it. */
 export function useHeld(): { held: boolean; props: HoldProps } {
   const [held, setHeld] = useState(false);
@@ -63,7 +84,10 @@ export function useHeld(): { held: boolean; props: HoldProps } {
         e.currentTarget.setPointerCapture(e.pointerId);
         setHeld(true);
       },
-      onPointerUp: stop,
+      onPointerUp: () => {
+        ignoreLift();
+        stop();
+      },
       onPointerCancel: stop,
       onLostPointerCapture: stop,
       onContextMenu: (e) => e.preventDefault(),
@@ -97,7 +121,10 @@ export function useHoldToConfirm(done: () => void, ms = 700): { held: boolean; p
   callback.current = done;
   useEffect(() => {
     if (!held) return;
-    const timer = setTimeout(() => callback.current(), ms);
+    const timer = setTimeout(() => {
+      ignoreLift();
+      callback.current();
+    }, ms);
     return () => clearTimeout(timer);
   }, [held, ms]);
   return { held, props };

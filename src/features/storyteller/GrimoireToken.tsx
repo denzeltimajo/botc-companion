@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { ignoreLift } from '../../app/hooks';
 import { seatName } from '../../game/seating';
 import type { Game, Seat } from '../../game/types';
 import { Icon, RoleIcon } from '../../ui/Icon';
@@ -74,6 +75,7 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
         timer.current = setTimeout(() => {
           held.current = true;
           navigator.vibrate?.(12);
+          ignoreLift();
           onHold();
         }, 480);
       }}

@@ -1104,6 +1104,12 @@ button.corner--tr {
 
 /* Screen ------------------------------------------------------------------------------------ */
 
+.screen-gone {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
 .block {
   display: grid;
   gap: 12px;
