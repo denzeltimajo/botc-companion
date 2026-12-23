@@ -179,8 +179,6 @@ h3.micro + .chips {
   background: var(--bg);
   color: var(--fg);
   text-align: center;
-  user-select: none;
-  -webkit-user-select: none;
   transition:
     background 0.2s,
     color 0.2s;
@@ -473,9 +471,6 @@ h3.micro + .chips {
 }
 button.corner--tr {
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 .centre {
   display: grid;
@@ -501,9 +496,6 @@ button.corner--tr {
   justify-items: center;
   width: calc(var(--t) * 0.78);
   color: var(--fg);
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 .token__oval {
   position: relative;
@@ -1315,9 +1307,6 @@ input[type='range']::-moz-range-thumb {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
   color: var(--pale);
 }
 .show__card {
@@ -1597,9 +1586,6 @@ input[type='range']::-moz-range-thumb {
   border: 1px solid var(--hair);
   border-radius: 50%;
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 .pass__hold .icon {
   font-size: 42px;

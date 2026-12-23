@@ -2,7 +2,6 @@
   min-height: 100dvh;
   overflow: hidden;
   padding-top: var(--safe-top);
-  user-select: text;
 }
 .guide > * {
   max-width: 760px;

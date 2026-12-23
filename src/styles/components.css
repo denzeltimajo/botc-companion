@@ -299,9 +299,6 @@
   padding: 10px 14px;
   border: 1px dashed var(--hair);
   text-align: left;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
   touch-action: none;
 }
 .whisper__idle {
@@ -324,9 +321,6 @@
   min-height: 48px;
   padding: 10px 22px;
   text-align: center;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
   touch-action: none;
 }
 .hold::before {

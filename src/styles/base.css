@@ -129,6 +129,21 @@
 html {
   -webkit-text-size-adjust: 100%;
   background: #000;
+  /* Nothing in the app is there to be copied, and a long press or a double tap must not leave text highlighted. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Fields people type in work as usual, and so does a long press on a real link. */
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+input,
+textarea,
+a[href] {
+  -webkit-touch-callout: default;
 }
 body {
   margin: 0;

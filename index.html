@@ -42,7 +42,7 @@
             incomplete = true;
             if (window.belfry.again()) return;
             const box = document.createElement('div');
-            box.style.cssText = 'position:fixed;inset:0;z-index:999;padding:22vh 24px;background:#000;color:#fff;font:18px/1.5 system-ui,sans-serif';
+            box.style.cssText = 'user-select:none;-webkit-user-select:none;position:fixed;inset:0;z-index:999;padding:22vh 24px;background:#000;color:#fff;font:18px/1.5 system-ui,sans-serif';
             box.textContent = 'This page did not load completely. Check your connection.';
             const button = document.createElement('button');
             button.textContent = 'Try again';
