@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useThemeColor } from '../../app/hooks';
 import { TEAM_LABEL, isEvilTeam, roleOf } from '../../game/roles';
 import type { RoleId } from '../../game/types';
 import { RoleIcon } from '../../ui/Icon';
@@ -10,7 +9,7 @@ import { fitName } from '../../ui/PlayerCard';
 const SETTLE_MS = 900;
 
 /**
- * Who you are, and nothing else. The same white screen for every character, so its color never tells the neighbors
+ * Who you are, and nothing else. All of it white on black, whatever the character, so that no color tells the neighbors
  * which side you are on. The page before it explains that a tap moves on.
  */
 export function CharacterScreen({ role, onDone }: { role: RoleId; onDone: () => void }) {
@@ -19,7 +18,6 @@ export function CharacterScreen({ role, onDone }: { role: RoleId; onDone: () => 
   done.current = onDone;
   const { name, team } = roleOf(role);
   const side = isEvilTeam(team) ? 'Evil' : 'Good';
-  useThemeColor('#ffffff');
 
   // Never left on a phone that was put away or handed on.
   useEffect(() => {

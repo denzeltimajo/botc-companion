@@ -26,10 +26,10 @@ One phone or tablet runs the game. A spare screen shows the town. Players scan a
 
 ### Players join with their own phone
 
-![A player's phone: picking a name, the character on plain white, and the guide](docs/players.jpg)
+![A player's phone: picking a name, the character in white on black, and the guide](docs/players.jpg)
 
 - **One name, one phone.** A name is taken the moment someone taps it, and closed for good once its character has been seen. A phone that has seen one character can never open another.
-- **Plain white.** The character fills the screen in black on white, the same for everyone: name, icon, type and side. No team color for a neighbor to spot. A tap moves on to the guide.
+- **No colors.** The character fills the screen in plain white on black, the same for everyone: name, icon, type and side. No team color for a neighbor to spot. A tap moves on to the guide.
 - **Looking again** from the guide is up to you. The switch takes effect on every phone at once.
 - **Live list.** You see who has looked, and so does the public screen. If someone took the wrong name, free it.
 - **New deal, same phones.** Deal again or play another game, and every phone gets its new character without scanning again.

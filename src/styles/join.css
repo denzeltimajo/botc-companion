@@ -95,7 +95,7 @@
   padding-top: 10px;
 }
 
-/* Who you are. White edge to edge, black on it, and the same for everyone. */
+/* Who you are. Plain white on black from edge to edge, and the same for everyone. */
 .whoami {
   position: fixed;
   inset: 0;
@@ -106,8 +106,8 @@
   gap: 6px;
   width: 100%;
   padding: calc(20px + var(--safe-top)) 16px calc(20px + var(--safe-bottom));
-  background: #fff;
-  color: #000;
+  background: #000;
+  color: #fff;
   text-align: center;
   cursor: default;
 }
