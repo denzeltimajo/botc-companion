@@ -25,7 +25,7 @@ export function Join({ code }: { code: string }) {
     };
   }, [code]);
 
-  // The character has the screen to itself, without a single button. The phone's own back button has to work there too.
+  // The character has the screen to itself. The phone's own back button has to close it too.
   const showing = snapshot?.role != null;
   useEffect(() => {
     if (!showing) return;
@@ -42,7 +42,7 @@ export function Join({ code }: { code: string }) {
   return (
     <>
       <Page snapshot={snapshot} link={link.current} />
-      {snapshot.role && <CharacterScreen role={snapshot.role} onDone={() => link.current?.cover()} />}
+      {snapshot.role && <CharacterScreen role={snapshot.role} first={snapshot.first} onDone={() => link.current?.cover()} />}
     </>
   );
 }
@@ -176,7 +176,7 @@ function Confirm(props: { you: NonNullable<PlayerView['you']>; asking: boolean; 
         {you.name}
       </h1>
       <p>
-        Make sure nobody else can see your phone. Your character fills the whole screen. <b>Tap it once you have seen it</b> to go on to the guide.
+        Make sure nobody else can see your phone. Your character fills the whole screen. <b>Close it once you have seen it</b> to go on to the guide.
       </p>
       {props.unreachable && (
         <p className="issues" role="alert">

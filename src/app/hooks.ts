@@ -131,6 +131,24 @@ export function useHoldToConfirm(done: () => void, ms = 700): { held: boolean; p
 }
 
 /** Re-renders on an interval while `active`, for clocks. */
+/** True once `ms` have passed since the component appeared. For buttons that turn up right under a finger. */
+export function useReady(ms: number): boolean {
+  const [ready, setReady] = useState(ms <= 0);
+  useEffect(() => {
+    if (ms <= 0) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Counts from when it can be seen. A slow phone may take a moment to draw the page around it.
+    const frame = requestAnimationFrame(() => {
+      timer = setTimeout(() => setReady(true), ms);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [ms]);
+  return ready;
+}
+
 export function useNow(active: boolean, ms = 250): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

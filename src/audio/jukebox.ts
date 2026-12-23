@@ -2,7 +2,7 @@ import type { TrackInfo } from '../net/protocol';
 import { createKit, n, type Kit } from './instruments';
 import { TRACKS, trackById, type Track } from './tracks';
 
-export type Cue = 'bell' | 'nightfall' | 'wake' | 'tick' | 'tock' | 'hand' | 'nominate' | 'toll' | 'quiet' | 'good' | 'evil';
+export type Cue = 'bell' | 'nightfall' | 'wake' | 'tick' | 'tock' | 'hand' | 'nominate' | 'toll' | 'quiet' | 'suspense' | 'onward' | 'good' | 'evil';
 
 interface Voice {
   id: string;
@@ -38,6 +38,17 @@ const CUES: Record<Cue, (kit: Kit, at: number) => void> = {
     kit.bell(n('Eb3'), at + 1.9, 0.35, 7);
   },
   quiet: (kit, at) => kit.bell(n('A3'), at, 0.4, 5),
+  // Three heartbeats, each louder than the last, while the screen asks whether it is over.
+  suspense: (kit, at) => {
+    kit.wind(at, 3.4, 0.7);
+    [0, 1, 2].forEach((beat) => kit.heart(at + 0.1 + beat, 0.75 + beat * 0.15));
+  },
+  // It is not. An interval that wants to go somewhere and does not.
+  onward: (kit, at) => {
+    kit.heart(at, 1);
+    kit.bell(n('D3'), at + 0.05, 0.85, 8);
+    kit.bell(n('Ab3'), at + 0.9, 0.4, 7);
+  },
   good: (kit, at) => ['D4', 'F#4', 'A4', 'D5', 'F#5', 'A5'].forEach((note, i) => kit.bell(n(note), at + i * 0.22, 0.45, 6)),
   evil: (kit, at) => {
     kit.heart(at, 1);

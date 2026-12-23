@@ -10,6 +10,7 @@ import { Icon } from '../../ui/Icon';
 import { Burst, Marquee } from '../../ui/Type';
 import { Scene } from './Scene';
 import { useScreenSound } from './useScreenSound';
+import { useSuspense } from './useSuspense';
 
 const describe = (): ScreenInfo => ({ sound: jukebox.ready, tracks: jukebox.tracks(), aspect: innerWidth / Math.max(1, innerHeight) });
 
@@ -22,7 +23,8 @@ export function PublicScreen() {
   const [sound, setSound] = useState(jukebox.ready);
   const [menu, setMenu] = useState(false);
   const host = useRef<ScreenHost | null>(null);
-  const { state, status, code } = link;
+  const { status, code } = link;
+  const state = useSuspense(link.state);
   const daylight = isDaylight(state);
 
   useWakeLock(true);

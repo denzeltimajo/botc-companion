@@ -36,6 +36,8 @@ function evening(music: MusicChoices, more: Parameters<typeof playing>[2] = {}):
   game.day.vote = null;
   game.day.execution = { seat: 's1', died: true, cause: 'vote' };
   listen('execution');
+  game.day.goesOn = true;
+  listen('ongoing');
   startNight(game, ALL, seededRng(2));
   listen('second night');
   endGame(game, { team: 'good', reason: 'The Demon is dead.' });
@@ -49,7 +51,7 @@ describe('music for night and day', () => {
     expect(heard.night).toBe('night');
     expect(heard.card).toBe('night');
     expect(heard['second night']).toBe('night');
-    for (const moment of ['before', 'wake', 'news', 'day', 'vote', 'execution', 'over']) expect([moment, heard[moment]]).toEqual([moment, null]);
+    for (const moment of ['before', 'wake', 'news', 'day', 'vote', 'execution', 'ongoing', 'over']) expect([moment, heard[moment]]).toEqual([moment, null]);
   });
 
   it('can be the other way round, or two different pieces', () => {
@@ -67,6 +69,7 @@ describe('music for night and day', () => {
       day: 'day',
       vote: 'vote',
       execution: null,
+      ongoing: null,
       'second night': 'night',
       over: 'finale',
     });

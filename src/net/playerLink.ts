@@ -20,6 +20,8 @@ export interface JoinSnapshot {
   view: PlayerView | null;
   /** Your character, only while it is on screen. It is never saved. */
   role: RoleId | null;
+  /** They had not seen it before: straight after scanning, or after a new deal. */
+  first: boolean;
   /** The storyteller's phone has been asked for it. */
   asking: boolean;
   /** Why the last request came to nothing. */
@@ -72,7 +74,7 @@ export class PlayerLink {
   ) {
     const before = load();
     this.saved = before?.code === code ? before : { device: before?.device ?? crypto.randomUUID(), code, name: null, guide: '' };
-    this.snapshot = { status: 'connecting', view: this.remembered(), role: null, asking: false, problem: null };
+    this.snapshot = { status: 'connecting', view: this.remembered(), role: null, first: false, asking: false, problem: null };
   }
 
   start(): void {
@@ -149,7 +151,7 @@ export class PlayerLink {
       }
       case 'character':
         this.giveUp(null);
-        this.update({ role: message.role });
+        this.update({ role: message.role, first: this.snapshot.view?.you?.waiting ?? false });
         this.line.send({ t: 'seen', role: message.role });
         break;
       case 'refused':

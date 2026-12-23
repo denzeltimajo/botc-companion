@@ -80,6 +80,8 @@ describe('public screen privacy', () => {
         game.day.vote = null;
         closeDay(game, target!.id);
         expectNoSecrets(game);
+        game.day.goesOn = true;
+        expectNoSecrets(game);
       }
     }
   });

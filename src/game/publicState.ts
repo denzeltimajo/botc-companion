@@ -60,6 +60,10 @@ export type PublicScene =
   | 'day'
   | 'vote'
   | 'execution'
+  /** Whether that was the end. Only ever put up by the screen itself, before `ongoing` or `over`. */
+  | 'question'
+  /** Nobody has won, and the next night is coming. */
+  | 'ongoing'
   | 'over'
   | 'guide'
   | 'message'
@@ -135,7 +139,7 @@ function followGame(game: Game, card: ShowCard | null, joining: boolean): Moment
   if (game.day.morning === 'wake') return 'wake';
   if (game.day.morning === 'news') return 'news';
   if (game.day.vote && game.day.vote.target) return 'vote';
-  if (game.day.execution) return 'execution';
+  if (game.day.execution) return game.day.goesOn ? 'ongoing' : 'execution';
   return 'day';
 }
 

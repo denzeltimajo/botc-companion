@@ -144,6 +144,8 @@ export interface DayState {
   vote: ActiveVote | null;
   /** Null while nominations are still possible. */
   execution: Execution | null;
+  /** The town has been told that nobody has won yet. The last thing before the night. */
+  goesOn: boolean;
 }
 
 export interface LogEntry {

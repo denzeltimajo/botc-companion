@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { act, createStore, enabledRoles, setControls, useGame, useSettings } from '../../app/store';
-import { useNow } from '../../app/hooks';
+import { useNow, useReady } from '../../app/hooks';
 import {
   butlerNote,
   checkWin,
@@ -25,6 +25,7 @@ import type { Game } from '../../game/types';
 import { Cta, IconButton, Pill, Segments, Whisper } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { formatTime } from '../../ui/time';
+import { linkStore } from './session';
 
 /** What the storyteller is in the middle of doing by day. */
 export type DayTask =
@@ -99,7 +100,7 @@ export function DayDock() {
           End <em>the game</em>
         </Cta>
         {day.execution ? (
-          <NightButton game={game} quiet />
+          <Onward game={game} quiet />
         ) : (
           <Cta
             quiet
@@ -132,7 +133,11 @@ export function DayDock() {
     return (
       <Panel>
         <h2 className="caps dock__line">
-          {day.execution.seat ? (
+          {day.goesOn ? (
+            <>
+              The game <em>goes on</em>
+            </>
+          ) : day.execution.seat ? (
             <>
               {seatName(game, day.execution.seat)} was <em>executed</em>
             </>
@@ -142,8 +147,8 @@ export function DayDock() {
             </>
           )}
         </h2>
-        <Whisper>{executionNote(game)}</Whisper>
-        <NightButton game={game} />
+        {day.goesOn ? <p className="dim">The screen asks whether it is over, lets them wait, and then says not yet.</p> : <Whisper>{executionNote(game)}</Whisper>}
+        <Onward game={game} />
       </Panel>
     );
 
@@ -250,10 +255,24 @@ const DeathNews = ({ game }: { game: Game }) =>
     </>
   );
 
-function NightButton({ game, quiet }: { game: Game; quiet?: boolean }) {
+/** The way from the day into the night. With a public screen it goes past the question whether that was the end. */
+function Onward({ game, quiet }: { game: Game; quiet?: boolean }) {
+  const hasScreen = linkStore.use((l) => l.status === 'linked' || l.status === 'retrying');
+  if (!hasScreen || game.day.goesOn) return <NightButton game={game} {...(quiet ? { quiet } : {})} wait={game.day.goesOn ? 1200 : 0} />;
+  return (
+    <Cta icon="screen" {...(quiet ? { quiet } : {})} onClick={() => act('The game goes on', (g) => void (g.day.goesOn = true))}>
+      The game <em>goes on</em>
+    </Cta>
+  );
+}
+
+/** `wait` keeps a double tap on the button before it from starting the night at once. */
+function NightButton({ game, quiet, wait = 0 }: { game: Game; quiet?: boolean; wait?: number }) {
+  const ready = useReady(wait);
   return (
     <Cta
       icon="moon"
+      disabled={!ready}
       {...(quiet ? { quiet } : {})}
       onClick={() => {
         idle();

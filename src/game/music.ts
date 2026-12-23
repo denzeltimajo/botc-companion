@@ -19,6 +19,7 @@ const SCORE = {
   day: 'day',
   vote: 'vote',
   execution: null,
+  ongoing: null,
   over: 'finale',
 } as const satisfies Partial<Record<PublicScene, string | null>>;
 

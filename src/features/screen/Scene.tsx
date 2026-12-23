@@ -62,6 +62,23 @@ export function Scene({ state }: { state: PublicState }) {
           </p>
         </div>
       );
+    case 'question':
+      return (
+        <div className="scene scene--question" key="question">
+          <Burst className="scene__burst" rays={36} />
+          <p className="display">Is it over?</p>
+        </div>
+      );
+    case 'ongoing':
+      return (
+        <div className="scene scene--ongoing" key="ongoing">
+          <Burst className="scene__burst" rays={36} />
+          <p className="display">Not yet</p>
+          <p className="caps">
+            The game <em>goes on</em>
+          </p>
+        </div>
+      );
     default:
       return <Town state={state} />;
   }

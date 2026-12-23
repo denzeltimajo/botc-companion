@@ -4,7 +4,7 @@ import { roleName, teamOf } from './roles';
 import { aliveDemon, alivePlayers, clockwiseFrom, isImpaired, isPoisoned, players, seatById, seatName } from './seating';
 import type { ActiveVote, DayState, Execution, Game, Nomination, Win } from './types';
 
-export const emptyDay = (): DayState => ({ morning: 'wake', nominations: [], vote: null, execution: null });
+export const emptyDay = (): DayState => ({ morning: 'wake', nominations: [], vote: null, execution: null, goesOn: false });
 
 export const votesNeeded = (game: Game): number => Math.ceil(alivePlayers(game).length / 2);
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { jukebox } from '../../audio';
 import { scoreFor } from '../../game/music';
-import type { PublicState } from '../../game/publicState';
+import type { PublicScene, PublicState } from '../../game/publicState';
 
 const nameOf = (state: PublicState, id: string): string => {
   const index = state.seats.findIndex((s) => s.id === id);
@@ -23,6 +23,10 @@ function announcement(state: PublicState): string | null {
       return names ? `${names} died in the night.` : 'Nobody died in the night.';
     case 'execution':
       return names ? `${names} was executed.` : 'Nobody was executed today.';
+    case 'question':
+      return 'Is it over?';
+    case 'ongoing':
+      return 'Not yet. The game goes on.';
     case 'over':
       return state.win ? `${state.win.team === 'good' ? 'Good' : 'Evil'} wins.` : null;
     default:
@@ -30,9 +34,13 @@ function announcement(state: PublicState): string | null {
   }
 }
 
+/** How long an announcement waits for the sound that opens its scene, in milliseconds. */
+const SPEAK_AFTER: Partial<Record<PublicScene, number>> = { wake: 2600, question: 300, ongoing: 900 };
+
 /** Plays the music, the cues and the spoken lines that belong to each change in the public picture. */
 export function useScreenSound(state: PublicState | null): void {
   const before = useRef<PublicState | null>(null);
+  const speaking = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     const last = before.current;
@@ -50,15 +58,19 @@ export function useScreenSound(state: PublicState | null): void {
     // The first picture after joining is not news.
     if (!last) return;
     if (state.scene !== last.scene) {
+      // A line that has not been spoken yet belongs to a scene that is over.
+      clearTimeout(speaking.current);
       if (state.scene === 'night' && last.scene !== 'card') jukebox.cue('nightfall');
       else if (state.scene === 'wake') jukebox.cue('wake');
       else if (state.scene === 'news') jukebox.cue(state.news.length > 0 ? 'toll' : 'quiet');
       else if (state.scene === 'vote') jukebox.cue('nominate');
       else if (state.scene === 'execution') jukebox.cue(state.news.length > 0 ? 'toll' : 'quiet');
+      else if (state.scene === 'question') jukebox.cue('suspense');
+      else if (state.scene === 'ongoing') jukebox.cue('onward');
       else if (state.scene === 'over') jukebox.cue(state.win?.team === 'evil' ? 'evil' : 'good');
       if (state.voice && !(state.scene === 'night' && last.scene === 'card')) {
         const line = announcement(state);
-        if (line) setTimeout(() => jukebox.speak(line), state.scene === 'wake' ? 2600 : 1400);
+        if (line) speaking.current = setTimeout(() => jukebox.speak(line), SPEAK_AFTER[state.scene] ?? 1400);
       }
     }
     if (state.vote && last.vote && state.vote.stage === 'sweep') {

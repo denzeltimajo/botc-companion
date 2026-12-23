@@ -101,33 +101,70 @@
   inset: 0;
   z-index: 60;
   display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: calc(20px + var(--safe-top)) 16px calc(20px + var(--safe-bottom));
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: calc(16px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
   background: #000;
   color: #fff;
   text-align: center;
-  cursor: default;
 }
-.whoami:focus-visible {
+.whoami:focus {
   outline: none;
 }
-.whoami .icon {
+.whoami__who {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  min-height: 0;
+}
+.whoami__who .icon {
   margin-bottom: 14px;
-  font-size: min(48vw, 34dvh);
+  font-size: min(48vw, 32dvh);
 }
 .whoami__name {
   padding-bottom: 0.1em;
-  font-size: calc(min(17.5vw, 17dvh, 150px) * var(--fit, 1));
+  font-size: calc(min(17.5vw, 16dvh, 150px) * var(--fit, 1));
 }
-.whoami .caps {
+.whoami__who .caps {
   font-size: min(8.6vw, 6dvh, 52px);
   line-height: 1.05;
 }
 .whoami em {
   color: inherit;
+}
+.whoami__close {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 420px);
+  min-height: min(60px, 15dvh);
+  padding-bottom: 3px;
+  border: 1px solid #fff;
+  color: #fff;
+  font-size: 27px;
+  overflow: hidden;
+}
+.whoami__close:active {
+  background: #fff;
+  color: #000;
+}
+.whoami__close:disabled {
+  border-color: rgb(255 255 255 / 0.35);
+  color: rgb(255 255 255 / 0.4);
+}
+/* Fills up while it waits, so it does not look broken. */
+.whoami__close:disabled::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(255 255 255 / 0.16);
+  transform-origin: left;
+  animation: fill-up 1s linear both;
+}
+@keyframes fill-up {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 /* The guide's greeting for someone who joined. */

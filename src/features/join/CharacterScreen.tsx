@@ -1,23 +1,26 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useReady } from '../../app/hooks';
 import { TEAM_LABEL, isEvilTeam, roleOf } from '../../game/roles';
 import type { RoleId } from '../../game/types';
 import { RoleIcon } from '../../ui/Icon';
 import { fitName } from '../../ui/PlayerCard';
 
-/** A second tap on "Show my character" must not sweep it away before anyone has read it. */
-const SETTLE_MS = 900;
+/** On a first look the button waits, so that a second tap on "Show my character" cannot sweep it away unread. */
+const FIRST_LOOK_MS = 1000;
 
 /**
- * Who you are, and nothing else. All of it white on black, whatever the character, so that no color tells the neighbors
- * which side you are on. The page before it explains that a tap moves on.
+ * Who you are, and a button to close it. All of it white on black, whatever the character, so that no color tells the
+ * neighbors which side you are on. `first` is the look after scanning. Looking again from the guide can be closed at once.
  */
-export function CharacterScreen({ role, onDone }: { role: RoleId; onDone: () => void }) {
-  const shownAt = useRef(performance.now());
+export function CharacterScreen({ role, first, onDone }: { role: RoleId; first: boolean; onDone: () => void }) {
+  const ready = useReady(first ? FIRST_LOOK_MS : 0);
+  const page = useRef<HTMLDivElement>(null);
   const done = useRef(onDone);
   done.current = onDone;
   const { name, team } = roleOf(role);
-  const side = isEvilTeam(team) ? 'Evil' : 'Good';
+
+  useEffect(() => page.current?.focus(), []);
 
   // Never left on a phone that was put away or handed on.
   useEffect(() => {
@@ -29,24 +32,31 @@ export function CharacterScreen({ role, onDone }: { role: RoleId; onDone: () => 
   }, []);
 
   return createPortal(
-    <button
-      type="button"
+    <div
+      ref={page}
       className="whoami"
-      autoFocus
-      aria-label={`${name}. ${TEAM_LABEL[team].one}. ${side}. Tap to go on.`}
-      onClick={() => {
-        if (performance.now() - shownAt.current > SETTLE_MS) onDone();
+      role="dialog"
+      aria-modal="true"
+      aria-label="Your character"
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && ready) onDone();
       }}
     >
-      <RoleIcon role={role} line={2.6} />
-      <span className="display whoami__name" style={fitName(name)}>
-        {name}
-      </span>
-      <span className="caps">{TEAM_LABEL[team].one}</span>
-      <span className="caps">
-        <em>{side}</em>
-      </span>
-    </button>,
+      <div className="whoami__who">
+        <RoleIcon role={role} line={2.6} />
+        <p className="display whoami__name" style={fitName(name)}>
+          {name}
+        </p>
+        <p className="caps">{TEAM_LABEL[team].one}</p>
+        <p className="caps">
+          <em>{isEvilTeam(team) ? 'Evil' : 'Good'}</em>
+        </p>
+      </div>
+      <button type="button" className="whoami__close caps" disabled={!ready} onClick={onDone}>
+        Close
+      </button>
+    </div>,
     document.body,
   );
 }
