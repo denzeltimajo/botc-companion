@@ -325,8 +325,8 @@ export function cardsFor(game: Game, step: Step, answer: Answer | undefined): Sh
   }
   if (step.type === 'minions') {
     const demons = players(game).filter((s) => s.role === 'imp');
-    const cards: ShowCard[] = [{ kind: 'seats', lead: 'This is the Demon', seats: demons.map((s) => s.id), team: 'demon' }];
-    if (step.seats.length > 1) cards.push({ kind: 'seats', lead: 'These are the Minions', seats: inSeatOrder(game, step.seats), team: 'minion' });
+    const cards: ShowCard[] = [{ kind: 'seats', lead: 'This is the Demon', seats: demons.map((s) => s.id) }];
+    if (step.seats.length > 1) cards.push({ kind: 'seats', lead: 'These are the Minions', seats: inSeatOrder(game, step.seats) });
     return cards;
   }
   if (step.type === 'demon') {
@@ -336,7 +336,6 @@ export function cardsFor(game: Game, step: Step, answer: Answer | undefined): Sh
         kind: 'seats',
         lead: minions.length === 1 ? 'This is your Minion' : 'These are your Minions',
         seats: minions.map((s) => s.id),
-        team: 'minion',
       },
       { kind: 'roles', lead: 'These characters are not in play', roles: [...game.bluffs] },
     ];

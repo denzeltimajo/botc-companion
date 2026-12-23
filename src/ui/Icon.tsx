@@ -42,7 +42,10 @@ export type IconName =
 
 export const Icon = ({ name, ...rest }: Props & { name: IconName }) => <Drawing id={`ui/${name}`} {...rest} />;
 
-/** A character's drawing. `tint` colors it by team, for places where the character is not a secret. */
+/**
+ * A character's drawing. `tint` colors it by team, for the storyteller's own pages and the players' guide. Never for
+ * anything that shows a player who they are: from across the table, the color alone would give their side away.
+ */
 export const RoleIcon = ({ role, tint, className, ...rest }: Props & { role: RoleId; tint?: boolean }) => (
   <Drawing id={`roles/${role}`} className={`${tint ? 'tint ' : ''}${className ?? ''}`} {...(tint ? { team: teamOf(role) } : {})} {...rest} />
 );

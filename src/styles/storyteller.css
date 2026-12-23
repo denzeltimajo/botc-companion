@@ -1391,8 +1391,6 @@ input[type='range']::-moz-range-thumb {
   min-height: 0;
   height: 100%;
   text-align: center;
-  /* Cards are dimmed as a whole, and red loses the most by it. */
-  --demon: #ff6d5e;
 }
 .show__card > .card,
 .scene__card > .card {
@@ -1432,9 +1430,6 @@ input[type='range']::-moz-range-thumb {
 }
 .card__names em {
   color: inherit;
-}
-.card__names em.tint {
-  color: var(--team);
 }
 .card__names i {
   font-style: normal;
@@ -1492,11 +1487,8 @@ input[type='range']::-moz-range-thumb {
   opacity: 0.7;
 }
 .card .spot[data-marked] {
-  border-color: var(--team, currentColor);
-  box-shadow: 0 0 0 3px var(--team, currentColor);
-}
-.card .spot[data-marked][data-team] {
-  color: var(--team);
+  border-color: currentColor;
+  box-shadow: 0 0 0 3px currentColor;
 }
 .card .spot:disabled {
   opacity: 0.35;
@@ -1505,7 +1497,6 @@ input[type='range']::-moz-range-thumb {
   stroke: currentColor;
 }
 .card .ring__rays line.lit {
-  stroke: var(--team, currentColor);
   stroke-width: 2;
 }
 .reveal {

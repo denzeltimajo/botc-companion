@@ -66,25 +66,19 @@ function Shown({ card }: { card: ShowCard }) {
   switch (card.kind) {
     case 'seats':
       return line(
-        card.role && <RoleIcon role={card.role} line={3.6} tint />,
+        card.role && <RoleIcon role={card.role} line={3.6} />,
         <>
           {card.lead}{' '}
-          {card.role && (
-            <span className="tint" data-team={teamOf(card.role)}>
-              {roleName(card.role)}
-            </span>
-          )}
+          {card.role && <b>{roleName(card.role)}</b>}
           <em>{card.seats.join(' or ')}</em>
         </>,
       );
     case 'role':
       return line(
-        <RoleIcon role={card.role} line={3.6} tint />,
+        <RoleIcon role={card.role} line={3.6} />,
         <>
           {card.lead}{' '}
-          <span className="tint" data-team={teamOf(card.role)}>
-            {roleName(card.role)}
-          </span>
+          <b>{roleName(card.role)}</b>
         </>,
       );
     case 'number':

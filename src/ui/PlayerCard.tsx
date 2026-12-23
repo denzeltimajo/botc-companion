@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { ShowCard } from '../game/cards';
 import { TEAM_LABEL, isEvilTeam, roleOf } from '../game/roles';
-import type { RoleId, Team } from '../game/types';
+import type { RoleId } from '../game/types';
 import { Icon, RoleIcon } from './Icon';
 import { SeatRing } from './SeatRing';
 
@@ -27,15 +27,13 @@ interface Props {
   large?: boolean;
 }
 
-function Names({ seats, ids, join, team }: { seats: readonly CardSeat[]; ids: readonly string[]; join: string; team?: Team | undefined }) {
+function Names({ seats, ids, join }: { seats: readonly CardSeat[]; ids: readonly string[]; join: string }) {
   return (
     <>
       {ids.map((id, i) => (
         <span key={id}>
           {i > 0 && <i>{join}</i>}
-          <em className={team && 'tint'} data-team={team}>
-            {nameOf(seats, id)}
-          </em>
+          <em>{nameOf(seats, id)}</em>
         </span>
       ))}
     </>
@@ -47,9 +45,12 @@ const nameOf = (seats: readonly CardSeat[], id: string): string => {
   return seats[index]?.name.trim() || `Seat ${index + 1}`;
 };
 
-/** The dark card itself. Outlines on black only: no filled areas that would light up a face or a room. */
+/**
+ * The dark card itself. Outlines on black only: no filled areas that would light up a face or a room. And one color for
+ * everything, because blue or red would tell the neighbors which side someone is on before they could read a word.
+ */
 export function PlayerCard({ card, seats, place, onPick, picked = [], large }: Props) {
-  const map = (marked: readonly string[], { blocked = [], pickable = false, team }: { blocked?: readonly string[]; pickable?: boolean; team?: Team | undefined } = {}) => (
+  const map = (marked: readonly string[], { blocked = [], pickable = false }: { blocked?: readonly string[]; pickable?: boolean } = {}) => (
     <div className="card__map">
       <SeatRing
         seats={seats}
@@ -67,7 +68,6 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], large }: P
             'data-empty': seat.empty ? '' : undefined,
             'data-dead': seat.dead ? '' : undefined,
             'data-marked': on ? '' : undefined,
-            'data-team': on ? team : undefined,
           };
           return pickable && !seat.empty ? (
             <button type="button" className={className} {...state} disabled={blocked.includes(seat.id)} aria-pressed={on} onClick={() => onPick?.(seat.id)}>
@@ -96,8 +96,8 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], large }: P
       return (
         <div className="card">
           <p className="caps card__lead">{card.lead}</p>
-          <RoleIcon role={card.role} className="card__icon" line={2.6} tint />
-          <p className="display card__name tint" data-team={role.team} style={fitName(role.name)}>
+          <RoleIcon role={card.role} className="card__icon" line={2.6} />
+          <p className="display card__name" style={fitName(role.name)}>
             {role.name}
           </p>
           {card.own && <Side role={card.role} />}
@@ -112,7 +112,7 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], large }: P
           <ul className="card__roles">
             {card.roles.map((id) => (
               <li key={id}>
-                <RoleIcon role={id} line={3} tint />
+                <RoleIcon role={id} line={3} />
                 <span className="caps">{roleOf(id).name}</span>
               </li>
             ))}
@@ -121,20 +121,20 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], large }: P
       );
     case 'seats':
       return (
-        <div className="card card--map" data-team={card.team}>
+        <div className="card card--map">
           <div className="card__head">
             <p className="caps card__lead">{card.lead}</p>
             {card.role && (
-              <p className="card__role tint" data-team={roleOf(card.role).team}>
+              <p className="card__role">
                 <RoleIcon role={card.role} line={3.2} />
                 <span className="display">{roleOf(card.role).name}</span>
               </p>
             )}
             <p className="caps card__names">
-              <Names seats={seats} ids={card.seats} join={card.role ? ' or ' : ', '} team={card.team} />
+              <Names seats={seats} ids={card.seats} join={card.role ? ' or ' : ', '} />
             </p>
           </div>
-          {map(card.seats, { team: card.team })}
+          {map(card.seats)}
         </div>
       );
     case 'number':
@@ -221,8 +221,8 @@ export function Side({ role }: { role: RoleId }) {
   );
 }
 
-/** A seat with its character showing, for the Spy and for the end of the game. */
-export function GrimoireSpot({ seat, name }: { seat: CardSeat; name: string }) {
+/** A seat with its character showing. In team colors only at the end of the game, when everybody may know. */
+export function GrimoireSpot({ seat, name, colored }: { seat: CardSeat; name: string; colored?: boolean }) {
   if (seat.empty)
     return (
       <span className="spot" data-empty="">
@@ -231,7 +231,7 @@ export function GrimoireSpot({ seat, name }: { seat: CardSeat; name: string }) {
     );
   const role = seat.role ? roleOf(seat.role) : null;
   return (
-    <span className="reveal" data-dead={seat.dead ? '' : undefined} data-team={role?.team}>
+    <span className="reveal" data-dead={seat.dead ? '' : undefined} data-team={colored ? role?.team : undefined}>
       <span className="reveal__oval">{role && <RoleIcon role={role.id} line={4} />}</span>
       <span className="reveal__name" style={{ '--n': name.length } as CSSProperties}>
         {name}

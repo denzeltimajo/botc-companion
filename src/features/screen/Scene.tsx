@@ -114,7 +114,7 @@ function Town({ state }: { state: PublicState }) {
           handMs={Math.min(500, (vote?.stepMs ?? 1500) * 0.45)}
           render={(seat) => {
             const secret = reveal.get(seat.id);
-            if (secret) return <GrimoireSpot seat={{ ...seat, role: secret.role, believes: secret.believes }} name={nameOf(state, seat.id)} />;
+            if (secret) return <GrimoireSpot colored seat={{ ...seat, role: secret.role, believes: secret.believes }} name={nameOf(state, seat.id)} />;
             return (
               <TownToken
                 seat={seat}

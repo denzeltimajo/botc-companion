@@ -2,14 +2,11 @@ import { useState } from 'react';
 import { useGame } from '../../app/store';
 import type { ShowCard } from '../../game/cards';
 import { players, seatName } from '../../game/seating';
-import type { RoleId, Team } from '../../game/types';
+import type { RoleId } from '../../game/types';
 import { Pill, Sheet } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { RolePicker } from './RolePicker';
 import { showCards } from './session';
-
-/** These two say outright which team the players are on, so the card may use its color. */
-const TEAM_OF_LEAD: Record<string, { team: Team }> = { 'This is the Demon': { team: 'demon' }, 'These are the Minions': { team: 'minion' } };
 
 /** Any card, any time, for the moments no assistant can predict. */
 export function CardsSheet({ onClose }: { onClose: () => void }) {
@@ -77,7 +74,7 @@ export function CardsSheet({ onClose }: { onClose: () => void }) {
                   </Pill>
                 ))}
               </div>
-              <button type="button" className="link micro" disabled={seats.ids.length === 0} onClick={() => show({ kind: 'seats', lead: seats.lead, seats: game.seats.filter((s) => seats.ids.includes(s.id)).map((s) => s.id), ...TEAM_OF_LEAD[seats.lead] })}>
+              <button type="button" className="link micro" disabled={seats.ids.length === 0} onClick={() => show({ kind: 'seats', lead: seats.lead, seats: game.seats.filter((s) => seats.ids.includes(s.id)).map((s) => s.id) })}>
                 Show <Icon name="arrow" />
               </button>
             </div>
