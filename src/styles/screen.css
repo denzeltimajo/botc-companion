@@ -253,10 +253,6 @@
 .screen .ring__rays line.lit {
   stroke-width: calc(var(--u) * 0.42);
 }
-.ring__hand {
-  /* Leaves the middle free for the name and the count. */
-  background: linear-gradient(90deg, transparent 46%, var(--accent) 46%);
-}
 .screen .ring__hand {
   height: calc(var(--u) * 0.32);
   margin-top: calc(var(--u) * -0.16);

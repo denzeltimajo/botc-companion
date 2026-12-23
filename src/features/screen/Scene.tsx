@@ -104,6 +104,7 @@ function Town({ state }: { state: PublicState }) {
           gap={8}
           {...(reveal.size > 0 ? {} : { aspect: (w: number, h: number) => (w > h * 1.2 ? 1.36 : 0.96) })}
           squareness={2.7}
+          clearCentre
           {...(reveal.size > 0 ? { labels: { height: 62, width: 140 } } : {})}
           ray={(seat) => (scene === 'vote' && voted.has(seat.id) ? 'lit' : '')}
           hand={sweeping ? (vote.order[vote.cursor] ?? null) : null}

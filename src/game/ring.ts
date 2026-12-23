@@ -63,8 +63,6 @@ export function ringPoint(fraction: number, rx: number, ry: number, squareness =
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }
 
-export const ringLength = (rx: number, ry: number, squareness = 2): number => pathFor(rx, ry, squareness).total;
-
 /** The fraction along the ring nearest to a point, for dragging things around it. */
 export function nearestFraction(point: RingPoint, rx: number, ry: number, squareness = 2): number {
   const { points, lengths, total } = pathFor(rx, ry, squareness);

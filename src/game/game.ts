@@ -1,9 +1,8 @@
 import { checkWin, emptyDay, execute } from './day';
 import { clearTokens, log, placeToken } from './effects';
-import { autoAnswer, blankAnswer, commitStep, nightSteps, type Step } from './night';
+import { autoAnswer, commitStep, nightSteps, type Step } from './night';
 import { dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
 import { seatById, seatName, players } from './seating';
-import { roleName } from './roles';
 import { shuffle, uid, type Rng } from './random';
 import type { Game, NightState, RoleId, Seat, Win } from './types';
 
@@ -68,13 +67,6 @@ export function moveSeat(game: Game, id: string, to: number): void {
   if (from < 0) return;
   const [seat] = game.seats.splice(from, 1);
   game.seats.splice(Math.max(0, Math.min(game.seats.length, to)), 0, seat!);
-}
-
-export function swapSeats(game: Game, a: string, b: string): void {
-  const i = game.seats.findIndex((s) => s.id === a);
-  const j = game.seats.findIndex((s) => s.id === b);
-  if (i < 0 || j < 0) return;
-  [game.seats[i], game.seats[j]] = [game.seats[j]!, game.seats[i]!];
 }
 
 export function setSeatKind(game: Game, id: string, kind: Seat['kind']): void {
@@ -163,9 +155,14 @@ export function startNight(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): 
   if (game.cycle > 1) game.day.vote = null;
 }
 
+/** The step on screen. If it has vanished, because the storyteller changed or killed someone by hand, the next unfinished one. */
 export const currentStep = (game: Game): Step => {
   const steps = nightSteps(game);
-  return steps.find((s) => s.key === game.night.step) ?? steps[0]!;
+  return (
+    steps.find((s) => s.key === game.night.step) ??
+    steps.find((s) => s.type !== 'dusk' && !game.night.done.includes(s.key)) ??
+    steps[steps.length - 1]!
+  );
 };
 
 /** Makes sure the step on screen has its automatic answer ready. */
@@ -228,9 +225,3 @@ export function endGame(game: Game, win: Win): void {
   for (const seat of game.seats) seat.shownDead = !seat.alive;
   log(game, `${win.team === 'good' ? 'Good' : 'Evil'} wins. ${win.reason}`);
 }
-
-/** One line per player for the end of the game. */
-export const roleLine = (seat: Seat): string =>
-  seat.role ? (seat.role === 'drunk' && seat.believes ? `Drunk (thought ${roleName(seat.believes)})` : roleName(seat.role)) : '';
-
-export { blankAnswer };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardsFor, fillAnswer, nightSteps, relevantRegisters, type Step } from '../../src/game/night';
+import { cardsFor, fillAnswer, nightSteps, relevantRegisters, truthLine, type Step } from '../../src/game/night';
 import { currentStep, dealBag, finishStep, startDay, startNight, createGame, newSeat } from '../../src/game/game';
 import { execute } from '../../src/game/day';
 import { killSeat, placeToken, resolveAttack } from '../../src/game/effects';
@@ -145,6 +145,27 @@ describe('night order', () => {
     expect(keys(busy)).toContain('undertaker');
     const step = walkTo(busy, 'undertaker');
     expect(busy.night.answers[step.key]!.role).toBe('chef');
+  });
+});
+
+describe('changing things by hand in the middle of a night', () => {
+  it('moves on when the current step disappears, instead of starting the night over', () => {
+    const game = table('empath', 'chef', 'monk', 'poisoner', 'butler', 'imp');
+    startNight(game, ALL, seededRng(1));
+    walkTo(game, 'empath');
+    seat(game, 0).role = 'saint';
+    expect(currentStep(game).role).toBe('butler');
+    seat(game, 4).alive = false;
+    expect(currentStep(game).type).toBe('dawn');
+  });
+
+  it('explains a reading that names a character nobody holds', () => {
+    const game = table('washerwoman', 'spy', 'monk', 'chef', 'imp');
+    startNight(game, ALL, seededRng(1));
+    const step = nightSteps(game).find((s) => s.role === 'washerwoman')!;
+    const answer = { ...blank(), role: 'empath' as const, targets: ['s1', 's2'] };
+    expect(truthLine(game, step, answer)).toContain('The Spy is passing as the Empath');
+    expect(truthLine(game, step, { ...answer, role: 'monk' })).not.toContain('passing');
   });
 });
 

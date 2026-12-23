@@ -69,12 +69,16 @@ export function DayDock() {
   const game = useGame((g) => g);
   const task = dayTask.use((t) => t);
   const { day } = game;
-  const win = checkWin(game, { dayOver: day.execution !== null });
+  const found = checkWin(game, { dayOver: day.execution !== null });
+  // The storyteller has the last word. Playing on hides this result for the rest of the day.
+  const [ignored, setIgnored] = useState<string | null>(null);
+  const win = found && found.reason !== ignored ? found : null;
 
   if (day.morning === 'wake')
     return (
       <Panel>
         <h2 className="display dock__title">Good morning</h2>
+        {game.cycle === 1 && <p className="dim">Characters stay covered by day. Hold the eye in the corner to peek.</p>}
         <Whisper idle="Hold to see who died">
           {game.night.deaths.length === 0 ? 'Nobody died in the night.' : `Died in the night: ${list(game, game.night.deaths)}.`}
         </Whisper>
@@ -94,8 +98,16 @@ export function DayDock() {
         <Cta icon="bell" onClick={() => act('End the game', (g) => endGame(g, win))}>
           End <em>the game</em>
         </Cta>
-        {day.execution ? <NightButton game={game} quiet /> : day.morning === 'news' && (
-          <Cta quiet onClick={() => act('Open the day', openDay)}>
+        {day.execution ? (
+          <NightButton game={game} quiet />
+        ) : (
+          <Cta
+            quiet
+            onClick={() => {
+              setIgnored(win.reason);
+              if (day.morning === 'news') act('Open the day', openDay);
+            }}
+          >
             Play on
           </Cta>
         )}

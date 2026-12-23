@@ -8,7 +8,7 @@ import { Icon, RoleIcon } from '../../ui/Icon';
 import { Burst, Cut, Marquee } from '../../ui/Type';
 
 const RULES: Array<[string, string]> = [
-  ['Two teams', 'Townsfolk and Outsiders are good. Minions and the Demon are evil, and they know each other.'],
+  ['Two teams', 'Townsfolk and Outsiders are good. Minions and the Demon are evil, and with seven or more players they know each other.'],
   ['Winning', 'Good wins when the Demon dies. Evil wins when only two players are left alive.'],
   ['Night', 'Close your eyes. The storyteller wakes some players to learn something or make a choice.'],
   ['Day', 'Talk to anyone, in public or in private. You may lie about everything. Just never show anybody your character.'],

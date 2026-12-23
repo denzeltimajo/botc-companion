@@ -197,7 +197,7 @@ function Placement() {
   const ry = size.height / 2 - 24;
   const ready = rx > 0 && ry > 0;
   const marker = ready ? ringPoint(screenAt + turn, rx, ry, 2.3) : { x: 0, y: 0 };
-  const dotAt = (i: number) => ringPoint(i / count + turn, rx - 30, ry - 30, 2.3);
+  const dotAt = (i: number) => ringPoint(i / count + turn, rx - 38, ry - 40, 2.3);
 
   const drag = (e: React.PointerEvent) => {
     const box = ref.current!.getBoundingClientRect();

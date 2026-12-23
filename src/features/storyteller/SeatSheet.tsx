@@ -29,11 +29,13 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
   const [unlocked, setUnlocked] = useState(false);
   const [picking, setPicking] = useState<'role' | 'belief' | null>(null);
   const [note, setNote] = useState('');
+  // Someone without a character has nothing to hide, which keeps recording a hand-drawn bag quick.
+  const [blank] = useState(seat?.role == null);
   if (!seat) return null;
 
   const name = seatName(game, id);
   const started = game.stage !== 'setup';
-  const open = revealed || unlocked;
+  const open = revealed || unlocked || blank;
   const holder = (role: RoleId) => players(game).find((s) => s.role === role && s.id !== id);
 
   if (picking === 'role')

@@ -44,7 +44,10 @@ export class ScreenLink {
   private latest: PublicState | null = null;
   private lastHeard = 0;
   private attempts = 0;
+  /** This phone has used this screen before, so a missing screen is probably just reloading. */
   private everLinked = false;
+  /** Linked since the app was opened. */
+  private linkedNow = false;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private heartbeat: ReturnType<typeof setInterval> | undefined;
   private snapshot: LinkSnapshot = { status: 'idle', code: '', info: null };
@@ -59,6 +62,7 @@ export class ScreenLink {
   connect(code: string, resuming = false): void {
     this.reset();
     this.everLinked = resuming;
+    this.linkedNow = false;
     this.attempts = 0;
     this.update({ status: resuming ? 'retrying' : 'connecting', code, info: null });
     this.dial();
@@ -120,7 +124,9 @@ export class ScreenLink {
     });
     peer.on('error', (error) => {
       if (this.peer !== peer) return;
-      if (error.type === 'peer-unavailable' && !this.everLinked) {
+      // A code saved from an earlier evening should not be chased for ever.
+      const stale = !this.linkedNow && this.attempts >= 4;
+      if (error.type === 'peer-unavailable' && (!this.everLinked || stale)) {
         this.reset();
         this.update({ status: 'notfound' });
         return;
@@ -137,6 +143,7 @@ export class ScreenLink {
         clearTimeout(this.retry);
         this.attempts = 0;
         this.everLinked = true;
+        this.linkedNow = true;
         this.update({ status: 'linked', info: message.info });
         if (this.latest) this.send({ t: 'state', state: this.latest });
         clearInterval(this.heartbeat);

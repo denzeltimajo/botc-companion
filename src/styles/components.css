@@ -44,14 +44,6 @@
   overflow: visible;
 }
 
-.oval {
-  display: inline-block;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  padding: 0.18em 0.75em 0.24em;
-  line-height: 1;
-}
-
 .marquee {
   overflow: hidden;
   white-space: pre;
@@ -482,7 +474,7 @@
   top: 50%;
   height: 2px;
   margin-top: -1px;
-  background: var(--accent);
+  background: linear-gradient(90deg, transparent var(--from, 46%), var(--accent) var(--from, 46%));
   transform-origin: 0 50%;
   transition-property: transform, width, opacity;
   transition-timing-function: linear;

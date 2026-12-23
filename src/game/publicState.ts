@@ -106,7 +106,7 @@ export const defaultControls = (): ScreenControls => ({
   message: '',
   timer: null,
   track: 'auto',
-  volume: 0.6,
+  volume: 0.7,
   voice: false,
   bell: 0,
   stepMs: 1500,

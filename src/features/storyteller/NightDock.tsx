@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { act, createStore, enabledRoles, setSettings, useGame, useSettings } from '../../app/store';
 import type { ShowCard } from '../../game/cards';
-import { currentStep, finishStep, previousStep, startDay } from '../../game/game';
+import { currentStep, finishStep, goToStep, previousStep, startDay } from '../../game/game';
 import { aliveDemon, isPoisoned, players, seatById, seatName } from '../../game/seating';
 import {
   attackOf,
@@ -25,12 +25,12 @@ import { Cta, IconButton, Pill, Segments } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { RolePicker } from './RolePicker';
 import { NamePills, RoleChip } from './marks';
-import { editAnswer, linkStore, showCards } from './session';
+import { editAnswer, linkStore, showCards, stopShowing } from './session';
 
 /** Steps whose cards have been shown, so the main button can move on to Next. */
-export const shownStore = createStore<ReadonlySet<string>>(new Set());
+const shownStore = createStore<ReadonlySet<string>>(new Set());
 const shownKey = (game: Game, step: Step, part: string) => `${game.id}/${game.cycle}/${step.key}/${part}`;
-export const markShown = (key: string): void => shownStore.set(new Set([...shownStore.get(), key]));
+const markShown = (key: string): void => shownStore.set(new Set([...shownStore.get(), key]));
 
 const INSTRUCTION: Partial<Record<RoleId, string>> = {
   poisoner: 'Wake them and let them choose a player.',
@@ -54,6 +54,15 @@ export function NightDock() {
   const done = game.night.done.includes(step.key);
   const viewer = step.seats[0];
   const names = step.seats.map((id) => seatName(game, id)).join(', ');
+
+  // Normally prepared on arrival. Changing characters by hand can land here on a step that was never visited.
+  const unprepared = step.type === 'role' && !answer;
+  useEffect(() => {
+    if (unprepared) act(null, (g) => goToStep(g, step.key, enabledRoles(), secureRng));
+  }, [unprepared, step.key]);
+
+  // A card on the public screen belongs to whoever is awake now. Moving on, or leaving this page, takes it down.
+  useEffect(() => stopShowing, [step.key]);
 
   const next = () => act(`Finish ${stepTitle(step)}`, (g) => finishStep(g, enabledRoles(), secureRng));
   const upcoming = steps.slice(at + 1).find((s) => !game.night.done.includes(s.key)) ?? steps[steps.length - 1]!;
@@ -137,7 +146,7 @@ export function NightDock() {
   );
 }
 
-export function stepTitle(step: Step): string {
+function stepTitle(step: Step): string {
   switch (step.type) {
     case 'dusk':
       return 'dusk';

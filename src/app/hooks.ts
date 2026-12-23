@@ -115,8 +115,6 @@ export function useNow(active: boolean, ms = 250): number {
   return now;
 }
 
-export const prefersReducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 /** Colours the phone's status bar to match the page. */
 export function useThemeColor(color: string): void {
   useEffect(() => {

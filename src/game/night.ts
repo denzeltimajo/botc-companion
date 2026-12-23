@@ -362,14 +362,6 @@ export function cardsFor(game: Game, step: Step, answer: Answer | undefined): Sh
   return cards;
 }
 
-/** Players this step may point at. */
-export function legalTargets(game: Game, step: Step): string[] {
-  const choice = choiceOf(step);
-  return players(game)
-    .filter((s) => !(choice?.notSelf && step.seats.includes(s.id)))
-    .map((s) => s.id);
-}
-
 /** A sensible random choice for an undecided player: living players other than themselves. */
 export function randomTargets(game: Game, step: Step, rng: Rng): string[] {
   const choice = choiceOf(step);

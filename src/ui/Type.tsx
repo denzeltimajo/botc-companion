@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 
 export interface CutSpec {
   /** Where the cut crosses the word, in percent of its width. */
@@ -68,5 +68,3 @@ export function Marquee({ items, className }: { items: string[]; className?: str
     </div>
   );
 }
-
-export const Oval = ({ children }: { children: ReactNode }) => <span className="oval">{children}</span>;

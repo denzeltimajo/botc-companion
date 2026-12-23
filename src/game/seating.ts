@@ -45,5 +45,3 @@ export function livingNeighbors(game: Game, id: string): Seat[] {
 
 export const aliveDemon = (game: Game): Seat | undefined =>
   players(game).find((s) => s.alive && s.role !== null && teamOf(s.role) === 'demon');
-
-export const seatsWithRole = (game: Game, role: RoleId): Seat[] => players(game).filter((s) => s.role === role);

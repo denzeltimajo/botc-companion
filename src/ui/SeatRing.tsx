@@ -66,6 +66,8 @@ interface Props<T extends { id: string }> {
   share?: number;
   squareness?: number;
   gap?: number;
+  /** Keeps rays and the hand out of the middle, for rings with large text inside. */
+  clearCentre?: boolean;
   /** Token shape for the space available. */
   aspect?: (width: number, height: number) => number;
   /** Extra class for the ray that points at a seat. */
@@ -169,18 +171,30 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
         }
       : {};
 
+  const centre = layout && {
+    width: Math.max(60, (layout.rx * 2 - layout.token * aspect) * 0.78),
+    height: Math.max(60, (layout.ry * 2 - layout.token - layout.labelHeight) * 0.9),
+  };
+  /** Where a line pointing at a seat may begin, as a distance from the middle. */
+  const lineStart = (point: RingPoint, length: number, share: number): number => {
+    if (!props.clearCentre || !centre) return length * share;
+    const angle = Math.atan2(point.y, point.x);
+    const hub = 1 / Math.hypot(Math.cos(angle) / (centre.width * 0.32), Math.sin(angle) / (centre.height * 0.52));
+    return Math.max(length * share, Math.min(hub, length - layout.token * 0.14));
+  };
+
   return (
     <div ref={ref} className={`ring ${className ?? ''}`} data-draggable={onMove ? '' : undefined}>
       {layout && (
         <>
-          <Rays layout={layout} aspect={aspect} size={size} classes={ray ? seats.map(ray) : null} />
-          <Hand layout={layout} aspect={aspect} index={hand ? order.indexOf(hand) : -1} ms={props.handMs ?? 400} />
+          <Rays layout={layout} aspect={aspect} size={size} start={lineStart} classes={ray ? seats.map(ray) : null} />
+          <Hand layout={layout} aspect={aspect} start={lineStart} index={hand ? order.indexOf(hand) : -1} ms={props.handMs ?? 400} />
           <div
             className="ring__centre"
             style={
               {
-                '--cw': `${Math.max(60, (layout.rx * 2 - layout.token * aspect) * 0.78)}px`,
-                '--ch': `${Math.max(60, (layout.ry * 2 - layout.token - layout.labelHeight) * 0.9)}px`,
+                '--cw': `${centre!.width}px`,
+                '--ch': `${centre!.height}px`,
               } as CSSProperties
             }
           >
@@ -225,27 +239,36 @@ function edge(point: RingPoint, token: number, aspect: number): number {
   return (a * b) / Math.hypot(b * Math.cos(angle), a * Math.sin(angle));
 }
 
-/** One long ray per seat, with a short one between each pair. */
-function Rays({ layout, aspect, size, classes }: { layout: RingLayout; aspect: number; size: { width: number; height: number }; classes: string[] | null }) {
+type LineStart = (point: RingPoint, length: number, share: number) => number;
+
+interface RaysProps {
+  layout: RingLayout;
+  aspect: number;
+  size: { width: number; height: number };
+  start: LineStart;
+  classes: string[] | null;
+}
+
+/** One ray per seat, pointing at it. */
+function Rays({ layout, aspect, size, start, classes }: RaysProps) {
   if (!classes) return null;
-  const line = (point: RingPoint, from: number, to: number) => ({
-    x1: size.width / 2 + point.x * from,
-    y1: size.height / 2 + point.y * from,
-    x2: size.width / 2 + point.x * to,
-    y2: size.height / 2 + point.y * to,
-  });
   return (
     <svg className="ring__rays" width={size.width} height={size.height} aria-hidden="true">
       {layout.points.map((point, i) => {
-        const reach = 1 - (edge(point, layout.token, aspect) + layout.token * 0.26 + layout.labelHeight * 0.5) / Math.max(1, Math.hypot(point.x, point.y));
-        return <line key={i} className={classes[i]} {...line(point, reach * 0.62, reach)} />;
+        const distance = Math.max(1, Math.hypot(point.x, point.y));
+        const to = distance - edge(point, layout.token, aspect) - layout.token * (aspect > 1 ? 0.12 : 0.26) - layout.labelHeight * 0.5;
+        const from = start(point, to, 0.62);
+        const at = (r: number) => [size.width / 2 + (point.x / distance) * r, size.height / 2 + (point.y / distance) * r] as const;
+        const [x1, y1] = at(from);
+        const [x2, y2] = at(to);
+        return <line key={i} className={classes[i]} x1={x1} y1={y1} x2={x2} y2={y2} />;
       })}
     </svg>
   );
 }
 
 /** Always turns clockwise, like a clock, including past the top. */
-function Hand({ layout, aspect, index, ms }: { layout: RingLayout; aspect: number; index: number; ms: number }) {
+function Hand({ layout, aspect, start, index, ms }: { layout: RingLayout; aspect: number; start: LineStart; index: number; ms: number }) {
   const turned = useRef(0);
   const point = layout.points[index];
   if (!point) {
@@ -259,7 +282,15 @@ function Hand({ layout, aspect, index, ms }: { layout: RingLayout; aspect: numbe
   return (
     <div
       className="ring__hand"
-      style={{ transform: `rotate(${turned.current.toFixed(2)}deg)`, width: Math.max(0, length), transitionDuration: `${ms}ms` }}
+      style={
+        {
+          transform: `rotate(${turned.current.toFixed(2)}deg)`,
+          width: Math.max(0, length),
+          transitionDuration: `${ms}ms`,
+          // The part nearest the middle stays invisible, so the hand never crosses the count.
+          '--from': `${((start(point, length, 0.46) / Math.max(1, length)) * 100).toFixed(1)}%`,
+        } as CSSProperties
+      }
     />
   );
 }

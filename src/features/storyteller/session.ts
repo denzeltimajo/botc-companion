@@ -18,7 +18,7 @@ export const openStore = createStore(false);
 
 // The players' guide ----------------------------------------------------------------------------
 
-export function currentGuideUrl(): string {
+function currentGuideUrl(): string {
   const { enabled, tips } = settingsStore.get();
   return guideUrl({ roles: enabled, tips }, location);
 }
@@ -57,7 +57,7 @@ export function startBroadcast(): () => void {
   return () => stops.forEach((stop) => stop());
 }
 
-export const screenLinked = (): boolean => linkStore.get().status === 'linked';
+const screenLinked = (): boolean => linkStore.get().status === 'linked';
 
 // Cards for players -----------------------------------------------------------------------------
 

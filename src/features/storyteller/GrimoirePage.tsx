@@ -246,6 +246,7 @@ function SetupDock({ game, dealt, open, onPass }: { game: Game; dealt: boolean; 
           Deal again
         </Pill>
       </div>
+      <p className="fine dim">Hold a seat to open it at any time. The eye covers and shows everyone.</p>
       {open ? (
         <Secrets />
       ) : (
@@ -254,6 +255,7 @@ function SetupDock({ game, dealt, open, onPass }: { game: Game; dealt: boolean; 
         </button>
       )}
       <Cta
+        className="cta--stay"
         icon="moon"
         disabled={missing > 0}
         onClick={() => {

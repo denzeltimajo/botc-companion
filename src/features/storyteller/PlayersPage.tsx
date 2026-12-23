@@ -1,11 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
-import { act, useGame, useSettings } from '../../app/store';
-import { MAX_SEATS, addNames, addSeat, moveSeat, removeSeat, setSeatKind, shuffleSeats } from '../../game/game';
+import { act, gameStore, replaceGame, useGame, useSettings } from '../../app/store';
+import { MAX_SEATS, addNames, addSeat, createGame, moveSeat, rematch, removeSeat, setSeatKind, shuffleSeats } from '../../game/game';
 import { secureRng } from '../../game/random';
 import { seatById } from '../../game/seating';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../../game/setup';
 import type { Seat } from '../../game/types';
-import { Cta, IconButton, Pill } from '../../ui/Controls';
+import { Cta, HoldButton, IconButton, Pill } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { SeatRing } from '../../ui/SeatRing';
 import { PageTitle } from './PageTitle';
@@ -108,6 +108,23 @@ export function PlayersPage() {
         ))}
       </ol>
       {seats.length > 0 && <p className="fine dim">Seats run clockwise, as seen from above. Empty chairs are ignored by every ability.</p>}
+
+      {seats.length > 0 && (
+        <section className="reset">
+          <h2 className="micro dim">Start over</h2>
+          {stage !== 'setup' && (
+            <HoldButton
+              onDone={() => {
+                replaceGame(rematch(gameStore.get().game));
+                tabStore.set('characters');
+              }}
+            >
+              Hold for a new game, same seats
+            </HoldButton>
+          )}
+          <HoldButton onDone={() => replaceGame(createGame())}>Hold to clear the table</HoldButton>
+        </section>
+      )}
 
       {stage === 'setup' && (
         <div className="page__next">
