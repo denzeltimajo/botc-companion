@@ -16,13 +16,25 @@ One phone or tablet runs the game. A spare screen shows the town. Players scan a
 
 - **Seats.** Type or paste names, drag people around the table, and add empty chairs. Empty chairs are ignored by every ability.
 - **Characters.** Draws a legal random set for 5 to 15 players, including the Baron's extra Outsiders. Tap characters to choose which ones can come up, or leave exactly as many as you need to pick the bag by hand. Players never see that choice. Deal from the app, or record characters drawn from a real bag.
-- **Showing characters.** Night one opens with everyone's eyes closed. You go round the table and show each player who they are, on the phone or on the public screen, with two taps each. The Drunk sees the character they will believe in. If you pass the phone round beforehand instead, or used a real bag, the night skips this part.
+- **Showing characters.** Once characters are dealt, players scan a code, tap their name and see who they are on their own phone, all at the same time. Anyone who does not is shown by you as night one opens, eyes closed, one by one, on your phone or on the public screen. The Drunk sees the character they will believe in. You can also pass one phone round, or skip all of it with a real bag.
 - **Night assistant.** Walks through the night in order and fills in everything you would otherwise make up: Washerwoman, Librarian and Investigator pairs, Demon bluffs, the Drunk's character, the red herring, where a Mayor's death lands, and who inherits the Imp. Every pick can be drawn again or changed.
 - **Team colors.** Townsfolk are blue, Outsiders light blue, Minions light red and the Demon deep red. Whoever is awake or chosen lights up in the color of their own character, and in plain white while characters are covered.
 - **Drunk and poisoned players** get believable wrong information automatically, with the truth noted underneath. The Recluse and the Spy misregister at random, with a switch when it matters.
 - **Cards for woken players.** Instead of pointing or giving a thumbs up, show the phone. Cards are dim outlines on pure black, players can tap their own choice, and closing one takes a deliberate hold.
 - **Days.** Nominations, a vote count that sweeps round the table, dead votes, ties, executions, the Virgin, the Slayer and every way the game can end.
 - **Undo** for everything.
+
+### Players join with their own phone
+
+![A player's phone: picking a name, the character on plain white, and the guide](docs/players.jpg)
+
+- **One name, one phone.** A name is taken the moment someone taps it, and closed for good once its character has been seen. A phone that has seen one character can never open another.
+- **Plain white.** The character fills the screen in black on white, the same for everyone: name, icon, type and side. No team color for a neighbor to spot. A tap moves on to the guide.
+- **Looking again** from the guide is up to you. The switch takes effect on every phone at once.
+- **Live list.** You see who has looked, and so does the public screen. If someone took the wrong name, free it.
+- **New deal, same phones.** Deal again or play another game, and every phone gets its new character without scanning again.
+
+Your phone makes every decision. Characters go straight from it to the one phone they belong to, are never part of the link, and are not saved on players' phones. Keep the app open while people join.
 
 ### By day, nothing shows
 
@@ -66,12 +78,13 @@ Pushing to `main` tests, builds and publishes the site with GitHub Pages (`.gith
 | --- | --- |
 | `src/game` | The rules, with no interface code: setup, night order, information, deaths, votes, winning. Tested in `tests/unit`. |
 | `src/game/publicState.ts` | The only thing the public screen receives. A test plays random games and checks that no character name ever gets in. |
-| `src/net` | The link between the phone and the public screen. |
+| `src/game/claims.ts` | Which phone may see which character. Runs on the storyteller's phone only. A test lets random phones pick, look and cheat, and checks that nothing else ever reaches them. |
+| `src/net` | The links between the storyteller's phone, the public screen and players' phones. |
 | `src/audio` | The synthesizer, the music and the sound cues. |
 | `src/icons` | One SVG per character and per interface icon, all drawn for this project. |
 | `src/features` | The home page, storyteller, public screen and guide. |
 
-The public screen finds the phone through the free [PeerJS](https://peerjs.com) introduction server. To use your own, set `VITE_PEER_HOST`, `VITE_PEER_PORT`, `VITE_PEER_PATH` and `VITE_PEER_SECURE` when building.
+The devices find each other through the free [PeerJS](https://peerjs.com) introduction server. To use your own, set `VITE_PEER_HOST`, `VITE_PEER_PORT`, `VITE_PEER_PATH` and `VITE_PEER_SECURE` when building.
 
 ## Credits
 

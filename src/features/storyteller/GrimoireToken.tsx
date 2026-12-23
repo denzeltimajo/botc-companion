@@ -20,6 +20,8 @@ export interface TokenFlags {
   nominated?: boolean;
   /** Has been nominated today. */
   accused?: boolean;
+  /** Before the first night: has seen their character. */
+  ready?: boolean;
 }
 
 interface Props {
@@ -94,6 +96,11 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
         {dead && (
           <span className="token__vote" data-spent={seat.ghostVote ? undefined : ''}>
             <Icon name="hand" label={seat.ghostVote ? 'Has a vote left' : 'Vote used'} />
+          </span>
+        )}
+        {flags.ready && !revealed && (
+          <span className="token__today">
+            <Icon name="check" label="Has seen their character" />
           </span>
         )}
         {!revealed && (flags.nominated || flags.accused) && (

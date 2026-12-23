@@ -1,0 +1,204 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useThemeColor } from '../../app/hooks';
+import type { PlayerView } from '../../game/claims';
+import { PlayerLink, type JoinSnapshot } from '../../net/playerLink';
+import { Cta, Pill } from '../../ui/Controls';
+import { Icon } from '../../ui/Icon';
+import { fitName } from '../../ui/PlayerCard';
+import { Burst, Cut } from '../../ui/Type';
+import { Guide } from '../guide/Guide';
+import { CharacterScreen } from './CharacterScreen';
+
+/** What a player sees after scanning the storyteller's code: their name, then their character, then the guide. */
+export function Join({ code }: { code: string }) {
+  const [snapshot, setSnapshot] = useState<JoinSnapshot | null>(null);
+  const link = useRef<PlayerLink | null>(null);
+  useThemeColor('#000000');
+
+  useEffect(() => {
+    const line = new PlayerLink(code, setSnapshot);
+    link.current = line;
+    line.start();
+    return () => {
+      line.stop();
+      link.current = null;
+    };
+  }, [code]);
+
+  // The character has the screen to itself, without a single button. The phone's own back button has to work there too.
+  const showing = snapshot?.role != null;
+  useEffect(() => {
+    if (!showing) return;
+    history.pushState({ character: true }, '');
+    const cover = () => link.current?.cover();
+    addEventListener('popstate', cover);
+    return () => {
+      removeEventListener('popstate', cover);
+      if ((history.state as { character?: boolean } | null)?.character) history.back();
+    };
+  }, [showing]);
+
+  if (!snapshot) return null;
+  return (
+    <>
+      <Page snapshot={snapshot} link={link.current} />
+      {snapshot.role && <CharacterScreen role={snapshot.role} onDone={() => link.current?.cover()} />}
+    </>
+  );
+}
+
+function Page({ snapshot, link }: { snapshot: JoinSnapshot; link: PlayerLink | null }) {
+  const { status, view, asking, problem } = snapshot;
+  const online = status === 'joined';
+
+  if (status === 'broken')
+    return <Notice lines={['Wrong', 'link']}>This is not a code from the storyteller. Scan theirs again.</Notice>;
+  if (status === 'unsupported')
+    return <Notice lines={['Another', 'browser']}>This browser cannot connect to other phones. Open the link in Safari or Chrome.</Notice>;
+  if (status === 'outdated')
+    return (
+      <Notice lines={['Start', 'afresh']} action={<Cta icon="turn" onClick={() => location.reload()}>Reload</Cta>}>
+        Your page and the storyteller’s are different versions. Reload this one. If that does not help, ask the storyteller to reload theirs.
+      </Notice>
+    );
+  if (!view)
+    return status === 'lost' ? (
+      <Notice lines={['No', 'answer']} action={<Cta icon="turn" onClick={() => link?.retry()}>Try again</Cta>}>
+        The storyteller’s phone is not answering. Ask them to keep the app open on it. Being on the same Wi-Fi often helps.
+      </Notice>
+    ) : (
+      <Notice lines={['One', 'moment']}>Looking for the storyteller’s phone.</Notice>
+    );
+
+  const { you } = view;
+  if (you && !you.waiting && view.dealt)
+    return (
+      <Guide
+        code={view.guide}
+        you={{
+          name: you.name,
+          // Offered while the line is down as well, because the question waits until it is back.
+          canLook: view.again,
+          asking,
+          problem: problem === 'unreachable' ? 'The storyteller’s phone is not answering.' : null,
+          onLook: () => link?.look(),
+        }}
+      />
+    );
+  if (!view.dealt)
+    return (
+      <Notice lines={['Not', 'yet']} online={online}>
+        {you ? `${you.name}, your next character is on its way.` : 'The storyteller is still dealing.'} This page changes by itself.
+      </Notice>
+    );
+  if (you) return <Confirm you={you} asking={asking} unreachable={problem === 'unreachable'} online={online} onShow={() => link?.look()} onNot={() => link?.drop()} />;
+  return <Names names={view.names} taken={problem === 'taken'} online={online} onPick={(id) => link?.pick(id)} />;
+}
+
+function Frame({ children, online = true }: { children: ReactNode; online?: boolean }) {
+  return (
+    <main className="join-page grain">
+      <p className="micro join-page__brand">
+        <Icon name="bell" /> Trouble Brewing
+        {!online && (
+          <span className="join-page__line" role="status">
+            Reconnecting
+          </span>
+        )}
+      </p>
+      {children}
+    </main>
+  );
+}
+
+const Title = ({ lines }: { lines: [string, string] }) => (
+  <h1 className="display join-page__title">
+    <span>{lines[0]}</span>{' '}
+    <span>
+      <Cut text={lines[1]} cuts={[{ at: 46, lean: 2.2, slip: 0.05 }]} />
+    </span>
+  </h1>
+);
+
+function Notice({ lines, children, action, online }: { lines: [string, string]; children: ReactNode; action?: ReactNode; online?: boolean }) {
+  return (
+    <Frame {...(online === undefined ? {} : { online })}>
+      <Burst className="join-page__burst" rays={26} />
+      <Title lines={lines} />
+      <p role="status">{children}</p>
+      {action && <div className="join-page__foot">{action}</div>}
+    </Frame>
+  );
+}
+
+function Names({ names, taken, online, onPick }: { names: PlayerView['names']; taken: boolean; online: boolean; onPick: (id: string) => void }) {
+  const left = names.some((n) => n.free);
+  return (
+    <Frame online={online}>
+      <Title lines={['Who', 'are you']} />
+      <p>{left ? 'Tap your name. From then on nobody else can take it.' : 'Every name is taken.'}</p>
+      {taken && (
+        <p className="issues" role="alert">
+          Somebody just took that name.
+        </p>
+      )}
+      <ul className="join-page__names">
+        {names.map(({ id, name, free }) => (
+          <li key={id}>
+            <button type="button" className="caps" style={fitName(name)} disabled={!free || !online} data-taken={free ? undefined : ''} aria-label={free ? name : `${name}, taken`} onClick={() => onPick(id)}>
+              {name}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="fine dim">Is your name missing, or taken by someone else? Tell the storyteller.</p>
+    </Frame>
+  );
+}
+
+function Confirm(props: { you: NonNullable<PlayerView['you']>; asking: boolean; unreachable: boolean; online: boolean; onShow: () => void; onNot: () => void }) {
+  const { you } = props;
+  return (
+    <Frame online={props.online}>
+      <Burst className="join-page__burst" rays={26} />
+      <p className="caps join-page__lead">
+        {you.kept ? (
+          <>
+            A new character <em>for</em>
+          </>
+        ) : (
+          <>
+            So <em>you are</em>
+          </>
+        )}
+      </p>
+      <h1 className="display join-page__you" style={fitName(you.name)}>
+        {you.name}
+      </h1>
+      <p>
+        Make sure nobody else can see your phone. Your character fills the whole screen. <b>Tap it once you have seen it</b> to go on to the guide.
+      </p>
+      {props.unreachable && (
+        <p className="issues" role="alert">
+          The storyteller’s phone is not answering. Try again in a moment.
+        </p>
+      )}
+      <div className="join-page__foot">
+        <Cta icon="eye" disabled={props.asking} onClick={props.onShow}>
+          {props.asking ? (
+            <>One moment</>
+          ) : (
+            <>
+              Show <em>my character</em>
+            </>
+          )}
+        </Cta>
+        {!you.kept && (
+          <Pill icon="arrow-left" onClick={props.onNot}>
+            That is not me
+          </Pill>
+        )}
+      </div>
+    </Frame>
+  );
+}

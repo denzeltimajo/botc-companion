@@ -29,7 +29,7 @@ export function createStore<T>(initial: T) {
   return store;
 }
 
-function read<T>(key: string, check: (value: unknown) => value is T): T | null {
+export function read<T>(key: string, check: (value: unknown) => value is T): T | null {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
     return check(value) ? value : null;
@@ -38,7 +38,7 @@ function read<T>(key: string, check: (value: unknown) => value is T): T | null {
   }
 }
 
-function write(key: string, value: unknown): void {
+export function write(key: string, value: unknown): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
@@ -46,7 +46,7 @@ function write(key: string, value: unknown): void {
   }
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+export const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
 // The game --------------------------------------------------------------------------------------
 
@@ -115,6 +115,8 @@ export interface Settings {
   leftOut: RoleId[];
   /** Tips and tricks in the players' guide. */
   tips: boolean;
+  /** Players who joined by scanning may look at their character again from the guide. */
+  lookAgain: boolean;
   /** Where cards for woken players appear. */
   showOn: 'phone' | 'screen';
   /** Brightness of the dark cards, 0.2 to 1. */
@@ -132,6 +134,7 @@ const defaultSettings = (): Settings => ({
   enabled: [...ROLE_IDS],
   leftOut: [],
   tips: true,
+  lookAgain: true,
   showOn: 'phone',
   glow: 0.6,
   turn: 0,

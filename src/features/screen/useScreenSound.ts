@@ -5,6 +5,7 @@ import type { PublicScene, PublicState } from '../../game/publicState';
 /** Music for each moment when the storyteller lets it follow the game. Null is silence. */
 const SCORE: Partial<Record<PublicScene, string | null>> = {
   lobby: 'day',
+  join: 'day',
   night: 'night',
   card: 'night',
   wake: 'dawn',
@@ -27,6 +28,8 @@ function announcement(state: PublicState): string | null {
   switch (state.scene) {
     case 'night':
       return `Night ${state.cycle}. Everyone, close your eyes.${state.introductions ? ' You will be woken one at a time to see your character.' : ''}`;
+    case 'join':
+      return 'Characters are ready. Scan the code and tap your name to see yours.';
     case 'wake':
       return 'Good morning. Wake up, everyone.';
     case 'news':

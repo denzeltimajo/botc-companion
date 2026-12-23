@@ -4,6 +4,7 @@ import { decodeGuide } from '../../game/guideLink';
 import { FIRST_NIGHT_ORDER, OTHER_NIGHT_ORDER, ROLES, TEAMS, TEAM_LABEL, roleName, wakesLabel, type Role } from '../../game/roles';
 import { MAX_PLAYERS, MIN_PLAYERS, baseCounts } from '../../game/setup';
 import { ROLE_IDS, type RoleId } from '../../game/types';
+import { Pill } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { Burst, Cut, Marquee } from '../../ui/Type';
 import { ExampleBox } from './ExampleBox';
@@ -25,14 +26,23 @@ const glideTo = (element: Element | null): void =>
 /** Set on the history entry added by jumping from the list to a character. */
 const fromList = (): boolean => (history.state as { fromList?: boolean } | null)?.fromList === true;
 
+/** A player who joined with their own phone. Their character is never named here, only a way to see it. */
+export interface GuideReader {
+  name: string;
+  canLook: boolean;
+  asking: boolean;
+  problem: string | null;
+  onLook: () => void;
+}
+
 /** The page behind the QR code. What it lists, and whether it gives advice, comes entirely from the link. */
-export function Guide({ code }: { code: string }) {
+export function Guide({ code, you }: { code: string; you?: GuideReader }) {
   const { roles: listed, tips } = useMemo(() => decodeGuide(code) ?? { roles: [...ROLE_IDS], tips: true }, [code]);
   const roles = ROLES.filter((r) => listed.includes(r.id));
   const [open, setOpen] = useState<ReadonlySet<RoleId>>(new Set());
   const list = useRef<HTMLElement>(null);
   const [pastList, setPastList] = useState(false);
-  useThemeColor('#000000');
+  useThemeColor(you ? null : '#000000');
 
   useEffect(() => {
     const watch = new IntersectionObserver(([entry]) => setPastList(!entry!.isIntersecting && entry!.boundingClientRect.top < 0));
@@ -83,6 +93,23 @@ export function Guide({ code }: { code: string }) {
         <p className="guide__intro">
           {roles.length === ROLE_IDS.length ? 'Every character' : `The ${roles.length} characters`} that might be in tonight’s game. Not all of them will be. Tap one to see how it works, with an example.
         </p>
+        {you && (
+          <div className="guide__you">
+            <p className="caps">
+              Hello <em>{you.name}</em>
+            </p>
+            {you.canLook && (
+              <Pill icon="eye" onClick={you.onLook} disabled={you.asking}>
+                {you.asking ? 'One moment' : 'See my character'}
+              </Pill>
+            )}
+            {you.problem && (
+              <p className="micro guide__problem" role="alert">
+                {you.problem}
+              </p>
+            )}
+          </div>
+        )}
       </header>
 
       <nav className="guide__index" aria-label="Characters" ref={list} tabIndex={-1}>

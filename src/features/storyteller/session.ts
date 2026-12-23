@@ -9,6 +9,7 @@ import { secureRng } from '../../game/random';
 import { seatName } from '../../game/seating';
 import type { Answer, TokenKind } from '../../game/types';
 import { ScreenLink, type LinkSnapshot } from '../../net/screenLink';
+import { openTableUrl, tableStore } from './table';
 
 export type Tab = 'players' | 'characters' | 'grimoire' | 'guide' | 'screen';
 
@@ -43,6 +44,7 @@ export function startBroadcast(): () => void {
         card: cardOnScreen(),
         guide: currentGuideUrl(),
         tips,
+        joinUrl: openTableUrl(),
         now: Date.now(),
         tokenLabel: (kind) => TOKEN_LABEL[kind as TokenKind],
       }),
@@ -54,7 +56,7 @@ export function startBroadcast(): () => void {
     queueMicrotask(push);
   };
   queue();
-  const stops = [gameStore.subscribe(queue), settingsStore.subscribe(queue), showingStore.subscribe(queue)];
+  const stops = [gameStore.subscribe(queue), settingsStore.subscribe(queue), showingStore.subscribe(queue), tableStore.subscribe(queue)];
   return () => stops.forEach((stop) => stop());
 }
 

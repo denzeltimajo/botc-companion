@@ -1,6 +1,7 @@
 import type { ShowCard } from './cards';
 import { hasNominated, onTheBlock, votesNeeded, wasNominated } from './day';
 import { nightSteps } from './night';
+import { knowsCharacter, players } from './seating';
 import type { Win, Game, RoleId } from './types';
 
 /**
@@ -31,6 +32,8 @@ export interface PublicState {
   win: Win | null;
   guide: string;
   tips: boolean;
+  /** Before the first night: where to scan, and who has been told who they are. Never who that is. */
+  join: PublicJoin | null;
   message: string;
   timer: { left: number; running: boolean } | null;
   music: { track: string | null; volume: number };
@@ -39,8 +42,15 @@ export interface PublicState {
   bell: number;
 }
 
+export interface PublicJoin {
+  url: string;
+  ready: string[];
+}
+
 export type PublicScene =
   | 'lobby'
+  /** Characters are dealt, and players scan to see theirs. */
+  | 'join'
   | 'night'
   | 'card'
   | 'wake'
@@ -116,8 +126,8 @@ export const defaultControls = (): ScreenControls => ({
   reveal: true,
 });
 
-function followGame(game: Game, card: ShowCard | null): PublicScene {
-  if (game.stage === 'setup') return 'lobby';
+function followGame(game: Game, card: ShowCard | null, joining: boolean): PublicScene {
+  if (game.stage === 'setup') return joining ? 'join' : 'lobby';
   if (game.stage === 'over') return 'over';
   if (game.stage === 'night') return card ? 'card' : 'night';
   if (game.day.morning === 'wake') return 'wake';
@@ -137,9 +147,11 @@ const revealSeats = (game: Game, withTokens: (kind: string) => string): RevealSe
 export function toPublicState(
   game: Game,
   controls: ScreenControls,
-  extras: { card: ShowCard | null; guide: string; tips: boolean; now: number; tokenLabel: (kind: string) => string },
+  extras: { card: ShowCard | null; guide: string; tips: boolean; joinUrl: string | null; now: number; tokenLabel: (kind: string) => string },
 ): PublicState {
-  const auto = followGame(game, extras.card);
+  const everyone = players(game);
+  const joining = extras.joinUrl !== null && everyone.length > 0 && everyone.every((s) => s.role !== null);
+  const auto = followGame(game, extras.card, joining);
   // A card for a woken player always wins, and never survives into the day.
   const scene = auto === 'card' || controls.scene === 'auto' ? auto : controls.scene;
   const card = scene === 'card' ? extras.card : null;
@@ -193,6 +205,7 @@ export function toPublicState(
     win: game.stage === 'over' ? game.win : null,
     guide: extras.guide,
     tips: extras.tips,
+    join: scene === 'join' ? { url: extras.joinUrl!, ready: everyone.filter(knowsCharacter).map((s) => s.id) } : null,
     message: scene === 'message' ? controls.message : '',
     timer: timer
       ? {

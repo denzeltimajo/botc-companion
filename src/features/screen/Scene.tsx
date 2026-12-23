@@ -92,6 +92,7 @@ function Town({ state }: { state: PublicState }) {
   const { scene, vote } = state;
   const reveal = new Map(state.reveal?.map((s) => [s.id, s]));
   const voted = new Set(vote?.votes);
+  const ready = new Set(state.join?.ready);
   const sweeping = vote?.stage === 'sweep' && vote.cursor >= 0;
 
   return (
@@ -101,7 +102,7 @@ function Town({ state }: { state: PublicState }) {
           seats={state.seats}
           place={place(state)}
           max={reveal.size > 0 ? 170 : 230}
-          share={reveal.size > 0 ? 0.18 : 0.235}
+          share={reveal.size > 0 ? 0.18 : scene === 'join' ? 0.185 : 0.235}
           min={40}
           gap={8}
           {...(reveal.size > 0 ? {} : { aspect: (w: number, h: number) => (w > h * 1.2 ? 1.36 : 0.96) })}
@@ -119,6 +120,7 @@ function Town({ state }: { state: PublicState }) {
                 seat={seat}
                 name={nameOf(state, seat.id)}
                 voted={scene === 'vote' && voted.has(seat.id)}
+                ready={ready.has(seat.id)}
                 current={sweeping && vote.order[vote.cursor] === seat.id}
                 target={(scene === 'vote' && vote?.target === seat.id) || (scene === 'day' && state.block.seat === seat.id) || state.news.includes(seat.id)}
               />
@@ -158,14 +160,19 @@ function Legend({ seats }: { seats: PublicSeat[] }) {
   );
 }
 
-function TownToken({ seat, name, voted, current, target }: { seat: PublicSeat; name: string; voted: boolean; current: boolean; target: boolean }) {
+function TownToken({ seat, name, voted, ready, current, target }: { seat: PublicSeat; name: string; voted: boolean; ready: boolean; current: boolean; target: boolean }) {
   const flag = (on: boolean) => (on ? '' : undefined);
   return (
-    <span className="spot spot--town" data-empty={flag(seat.empty)} data-dead={flag(seat.dead)} data-voted={flag(voted)} data-current={flag(current)} data-target={flag(target)}>
+    <span className="spot spot--town" data-empty={flag(seat.empty)} data-dead={flag(seat.dead)} data-voted={flag(voted)} data-ready={flag(ready)} data-current={flag(current)} data-target={flag(target)}>
       {seat.empty ? <Icon name="chair" label="Empty chair" /> : <span>{name}</span>}
       {seat.dead && (
         <i className="spot__vote" data-spent={flag(!seat.ghostVote)}>
           <Icon name="hand" label={seat.ghostVote ? 'Dead, one vote left' : 'Dead, vote used'} />
+        </i>
+      )}
+      {ready && (
+        <i className="spot__today">
+          <Icon name="check" label="Ready" />
         </i>
       )}
       {(seat.nominated || seat.accused) && (
@@ -181,6 +188,8 @@ function TownToken({ seat, name, voted, current, target }: { seat: PublicSeat; n
 function ticker(state: PublicState): string[] {
   const alive = `${state.alive} alive`;
   switch (state.scene) {
+    case 'join':
+      return ['Scan the code', 'Tap your name', 'Tell nobody', `${state.join?.ready.length ?? 0} of ${state.seats.filter((s) => !s.empty).length} ready`];
     case 'lobby':
       return ['Take your seats', `${state.seats.filter((s) => !s.empty).length} at the table`, 'Scan for the characters'];
     case 'night':
@@ -195,6 +204,31 @@ function ticker(state: PublicState): string[] {
 function Centre({ state }: { state: PublicState }): ReactNode {
   const { scene, vote, block } = state;
   switch (scene) {
+    case 'join': {
+      const count = state.seats.filter((s) => !s.empty).length;
+      const done = state.join!.ready.length >= count;
+      return (
+        <div className="hub hub--lobby hub--join">
+          <p className="display">
+            {done ? (
+              <>
+                Everyone <br />
+                is ready
+              </>
+            ) : (
+              <>
+                Find out <br />
+                who you are
+              </>
+            )}
+          </p>
+          <div className="hub__qr">
+            <QrCode value={state.join!.url} label="QR code for joining this table" />
+            <p className="micro">{done ? 'Keep it to yourself' : 'Scan, then tap your name'}</p>
+          </div>
+        </div>
+      );
+    }
     case 'lobby':
       return (
         <div className="hub hub--lobby">

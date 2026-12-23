@@ -116,10 +116,10 @@ export function useNow(active: boolean, ms = 250): number {
 }
 
 /** Colours the phone's status bar to match the page. */
-export function useThemeColor(color: string): void {
+export function useThemeColor(color: string | null): void {
   useEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (!meta) return;
+    if (!meta || color === null) return;
     const before = meta.content;
     meta.content = color;
     return () => {

@@ -1,0 +1,258 @@
+/* A player's own phone, from scanning the storyteller's code to the guide. ---------------------- */
+
+.join-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 100dvh;
+  max-width: 640px;
+  margin-inline: auto;
+  padding: calc(18px + var(--safe-top)) var(--gutter) calc(22px + var(--safe-bottom));
+  overflow: hidden;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.join-page > p {
+  max-width: 36ch;
+}
+.join-page__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.join-page__brand .icon {
+  font-size: 30px;
+  --line: 4.4;
+}
+.join-page__line {
+  margin-left: auto;
+  color: var(--dim);
+}
+.join-page__title {
+  position: relative;
+  margin-top: 26px;
+  font-size: clamp(64px, 21vw, 130px);
+  color: #dcdcd8;
+}
+.join-page__title > span {
+  display: block;
+}
+.join-page__title > span:last-child {
+  padding-left: 0.5em;
+}
+.join-page__burst {
+  position: absolute;
+  z-index: 0;
+  right: -70px;
+  top: 10px;
+  width: min(66vw, 380px);
+  color: var(--pale);
+  opacity: 0.5;
+  animation: turn 120s linear infinite;
+}
+.join-page__names {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  padding: 1px 0 0 1px;
+}
+.join-page__names li {
+  margin: -1px 0 0 -1px;
+  border: 1px solid var(--hair);
+}
+.join-page__names button {
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 12px 10px;
+  font-size: calc(25px * var(--fit, 1));
+  line-height: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.join-page__names button:active {
+  background: var(--key);
+  color: var(--key-ink);
+}
+.join-page__names button[data-taken] {
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.join-page__lead {
+  margin-top: auto;
+  font-size: 30px;
+}
+.join-page__you {
+  position: relative;
+  font-size: calc(clamp(72px, 23vw, 150px) * var(--fit, 1));
+  overflow-wrap: anywhere;
+}
+.join-page__foot {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+/* Who you are. White edge to edge, black on it, and the same for everyone. */
+.whoami {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: calc(20px + var(--safe-top)) 16px calc(20px + var(--safe-bottom));
+  background: #fff;
+  color: #000;
+  text-align: center;
+  cursor: default;
+}
+.whoami:focus-visible {
+  outline: none;
+}
+.whoami .icon {
+  margin-bottom: 14px;
+  font-size: min(48vw, 34dvh);
+}
+.whoami__name {
+  padding-bottom: 0.1em;
+  font-size: calc(min(17.5vw, 17dvh, 150px) * var(--fit, 1));
+}
+.whoami .caps {
+  font-size: min(8.6vw, 6dvh, 52px);
+  line-height: 1.05;
+}
+.whoami em {
+  color: inherit;
+}
+
+/* The guide's greeting for someone who joined. */
+.guide__you {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hair);
+}
+.guide__you .caps {
+  font-size: 27px;
+}
+.guide__problem {
+  flex-basis: 100%;
+  color: var(--blood);
+}
+
+/* The storyteller holds this out to the table. */
+.joining {
+  display: grid;
+  align-content: start;
+  gap: 22px;
+  overflow: hidden auto;
+  background: #f4f4f0;
+  color: #000;
+}
+.joining > * {
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+}
+.joining > .icon-button {
+  position: absolute;
+  top: calc(8px + var(--safe-top));
+  right: 8px;
+  width: 48px;
+  margin: 0;
+}
+.joining header {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.joining header .display {
+  font-size: clamp(46px, 13.5vw, 92px);
+}
+.joining .qr {
+  width: min(78vw, 48dvh, 420px);
+}
+.joining .caps {
+  font-size: 24px;
+}
+.joining__status[data-bad] {
+  color: var(--blood);
+}
+.joining section {
+  display: grid;
+  gap: 12px;
+}
+.joining__names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.joining__names button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 16px 1px;
+  border: 1px solid #000;
+  border-radius: 50%;
+  font-size: 15px;
+  font-weight: 500;
+}
+.joining__names .icon {
+  font-size: 16px;
+  --line: 9;
+}
+.joining__names button[data-state='missing'] {
+  border-color: var(--faint);
+  border-style: dashed;
+  color: var(--dim);
+}
+.joining__names button[data-state='seen'] {
+  background: #000;
+  color: var(--pale);
+}
+.joining__names button[aria-pressed='true'] {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}
+.joining__one {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+/* The way there, in the storyteller's setup panel. */
+.scan-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 11px 16px 12px 12px;
+  background: #f4f4f0;
+  color: #000;
+  text-align: left;
+}
+.scan-card .icon {
+  flex: none;
+  font-size: 46px;
+}
+.scan-card .caps {
+  display: block;
+  font-size: 24px;
+  line-height: 1;
+}
+.scan-card small {
+  display: block;
+  margin-top: 5px;
+  color: var(--dim);
+}

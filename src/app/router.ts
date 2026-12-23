@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from 'react';
 
 /** Hash routes, because GitHub Pages serves a single file and has no server-side routing. */
-export type Route = { page: 'home' } | { page: 'storyteller' } | { page: 'screen' } | { page: 'guide'; code: string };
+export type Route = { page: 'home' } | { page: 'storyteller' } | { page: 'screen' } | { page: 'guide'; code: string } | { page: 'join'; code: string };
 
 function parse(hash: string): Route {
   const [page, code] = hash.replace(/^#\/?/, '').split('/');
   if (page === 'storyteller') return { page };
   if (page === 'screen') return { page };
-  if (page === 'guide') return { page, code: code ?? '' };
+  if (page === 'guide' || page === 'join') return { page, code: code ?? '' };
   return { page: 'home' };
 }
 

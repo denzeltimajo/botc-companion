@@ -11,6 +11,7 @@ import {
   dealBag,
   endGame,
   finishStep,
+  markTold,
   newSeat,
   openDay,
   startDay,
@@ -29,7 +30,7 @@ import { ALL, seat, table } from './helpers';
 
 const guide = 'https://example.github.io/botc-companion/#/guide/1abc';
 const snapshot = (game: Game, card: Parameters<typeof toPublicState>[2]['card'] = null) =>
-  toPublicState(game, defaultControls(), { card, guide, tips: true, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
+  toPublicState(game, defaultControls(), { card, guide, tips: true, joinUrl: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
 
 /** Words that would give a character or a private marker away. */
 const SECRETS = [
@@ -113,6 +114,32 @@ describe('public screen privacy', () => {
     expect(snapshot(game).reveal).toBeNull();
     endGame(game, { team: 'good', reason: 'The Demon is dead.' });
     expect(snapshot(game).reveal).toHaveLength(6);
+  });
+});
+
+describe('players joining', () => {
+  const url = 'https://example.github.io/botc-companion/#/join/CDFGHJKLMN';
+  const picture = (game: Game, joinUrl: string | null = url) =>
+    toPublicState(game, defaultControls(), { card: null, guide, tips: true, joinUrl, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
+
+  it('puts the code up once everyone has a character, and only before the first night', () => {
+    const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');
+    expect(picture(game, null)).toMatchObject({ scene: 'lobby', join: null });
+    expect(picture(game)).toMatchObject({ scene: 'join', join: { url, ready: [] } });
+    seat(game, 5).role = null;
+    expect(picture(game)).toMatchObject({ scene: 'lobby', join: null });
+    seat(game, 5).role = 'imp';
+    startNight(game, ALL, seededRng(1));
+    expect(picture(game)).toMatchObject({ scene: 'night', join: null });
+  });
+
+  it('shows who has looked, and never what they saw', () => {
+    const game = table('chef', 'drunk', 'monk', 'saint', 'spy', 'imp');
+    seat(game, 1).believes = 'empath';
+    for (const id of ['s1', 's4', 's5']) markTold(game, id);
+    expect(picture(game).join?.ready).toEqual(['s1', 's4', 's5']);
+    const text = JSON.stringify(picture(game)).toLowerCase();
+    for (const secret of SECRETS) expect(text).not.toContain(secret);
   });
 });
 

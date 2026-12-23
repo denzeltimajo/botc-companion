@@ -431,6 +431,8 @@ export function commitStep(game: Game, step: Step): void {
   }
   if (step.type === 'become') {
     if (game.pendingDemon === self) game.pendingDemon = null;
+    const seat = seatById(game, self);
+    if (seat) seat.told = 'imp';
     log(game, `${who} was told they are now the Imp.`);
     return;
   }

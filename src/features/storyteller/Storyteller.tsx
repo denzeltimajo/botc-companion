@@ -11,6 +11,7 @@ import { ScreenPage } from './ScreenPage';
 import { SecretsPage } from './SecretsPage';
 import { ScreenRemote, ShowOverlay } from './ShowOverlay';
 import { linkStore, openStore, screenLink, startBroadcast, stopShowing, tabStore, type Tab } from './session';
+import { startTable } from './table';
 
 const TABS: Array<{ id: Tab; label: string; icon: IconName }> = [
   { id: 'players', label: 'Players', icon: 'players' },
@@ -37,6 +38,8 @@ export function Storyteller() {
     if (screenCode && linkStore.get().status === 'idle') screenLink().connect(screenCode, true);
     return stop;
   }, []);
+
+  useEffect(startTable, []);
 
   // A card never outlives the moment it was shown for, and neither does a QR code or a message on the public screen:
   // left up at nightfall it would light the room.

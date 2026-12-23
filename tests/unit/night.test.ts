@@ -183,6 +183,21 @@ describe('showing everyone their character', () => {
     expect(players(game).some(knowsCharacter)).toBe(false);
   });
 
+  it('remembers what a new Demon was told, once they were told', () => {
+    const game = opening();
+    for (const s of players(game)) markTold(game, s.id);
+    toNightTwo(game);
+    const imp = walkTo(game, 'imp');
+    choose(game, imp, ['s4']);
+    next(game);
+    const heir = game.seats.find((s) => s.role === 'imp' && s.alive)!;
+    expect(heir.id).toBe('s3');
+    expect(heir.told).toBe('poisoner');
+    expect(currentStep(game).type).toBe('become');
+    next(game);
+    expect(heir.told).toBe('imp');
+  });
+
   it('can be skipped before it starts or part of the way through', () => {
     const early = opening();
     startNight(early, ALL, seededRng(1));

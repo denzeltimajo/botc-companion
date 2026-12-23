@@ -1,5 +1,7 @@
 import type { PeerOptions } from 'peerjs';
+import type { PlayerView } from '../game/claims';
 import type { PublicState } from '../game/publicState';
+import type { RoleId } from '../game/types';
 
 /**
  * The public screen registers with a signalling server under a short code. The storyteller's phone looks that code up,
@@ -15,8 +17,8 @@ export const peerId = (code: string): string => `belfry-screen-${code}`;
 export const cleanCode = (text: string): string =>
   [...text.toUpperCase()].filter((c) => CODE_ALPHABET.includes(c)).join('').slice(0, CODE_LENGTH);
 
-export function randomCode(): string {
-  const bytes = new Uint32Array(CODE_LENGTH);
+export function randomCode(length = CODE_LENGTH): string {
+  const bytes = new Uint32Array(length);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
 }
@@ -49,6 +51,39 @@ export interface ScreenInfo {
   /** Width divided by height, so the phone can preview the real layout. */
   aspect: number;
 }
+
+/**
+ * Players' phones dial the storyteller's phone the same way. Its code is only ever scanned, never typed,
+ * so it is long enough that nobody can guess it.
+ */
+export const TABLE_CODE_LENGTH = 10;
+export const tableId = (code: string): string => `belfry-table-${code}`;
+export const isTableCode = (code: string): boolean => code.length === TABLE_CODE_LENGTH && [...code].every((c) => CODE_ALPHABET.includes(c));
+
+/** Raised when phones with the old and the new app could no longer understand each other. */
+export const TABLE_VERSION = 1;
+
+export type FromPlayer =
+  | { t: 'hello'; v: number; device: string }
+  /** This is me. */
+  | { t: 'pick'; seat: string }
+  /** No, it is not. */
+  | { t: 'drop' }
+  /** Show me my character. */
+  | { t: 'look' }
+  /** It is on my screen. */
+  | { t: 'seen'; role: RoleId }
+  | { t: 'ping' }
+  | { t: 'bye' };
+
+export type ToPlayer =
+  | { t: 'view'; view: PlayerView }
+  | { t: 'character'; role: RoleId }
+  /** Somebody was faster, or looking again is switched off. */
+  | { t: 'refused' }
+  /** One of the two is running an older version of the app. */
+  | { t: 'outdated' }
+  | { t: 'pong' };
 
 export const PING_MS = 3000;
 export const SILENCE_MS = 10000;

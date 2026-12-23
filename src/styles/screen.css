@@ -166,11 +166,16 @@
     0 0 0 calc(var(--u) * 0.32) var(--bg),
     0 0 0 calc(var(--u) * 0.58) var(--accent);
 }
-.spot--town[data-voted] {
+.spot--town[data-voted],
+.spot--town[data-ready] {
   background: var(--key);
   color: var(--key-ink);
 }
-.spot--town[data-voted] > span {
+.spot--town[data-ready] .spot__today {
+  color: inherit;
+}
+.spot--town[data-voted] > span,
+.spot--town[data-ready] > span {
   color: inherit;
   background: none;
 }
@@ -301,12 +306,22 @@
   gap: 8px;
   width: min(calc(var(--u) * 22), calc(var(--ch) * 0.66));
 }
+/* The whole table scans this one from their seats. */
+.hub--join .hub__qr {
+  width: min(calc(var(--u) * 36), calc(var(--ch) * 0.86), calc(var(--cw) * 0.43));
+}
+.hub--join .display {
+  font-size: min(calc(var(--u) * 7), calc(var(--cw) * 0.105), calc(var(--ch) * 0.2));
+}
 @media (orientation: portrait) {
   .hub--lobby {
     grid-auto-flow: row;
   }
   .hub--lobby .display {
     text-align: center;
+  }
+  .hub--join .hub__qr {
+    width: min(calc(var(--u) * 40), calc(var(--ch) * 0.62), calc(var(--cw) * 0.7));
   }
 }
 .hub__clock {

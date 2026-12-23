@@ -28,6 +28,13 @@ export function decodeGuide(code: string): GuideConfig | null {
   };
 }
 
-export function guideUrl(config: GuideConfig, page: { origin: string; pathname: string }): string {
-  return `${page.origin}${page.pathname.replace(/index\.html$/, '')}#/guide/${encodeGuide(config)}`;
+interface Page {
+  origin: string;
+  pathname: string;
 }
+const home = (page: Page): string => `${page.origin}${page.pathname.replace(/index\.html$/, '')}`;
+
+export const guideUrl = (config: GuideConfig, page: Page): string => `${home(page)}#/guide/${encodeGuide(config)}`;
+
+/** Where players scan to find out who they are. Leads to the storyteller's phone, not to anything stored in the link. */
+export const joinUrl = (code: string, page: Page): string => `${home(page)}#/join/${code}`;

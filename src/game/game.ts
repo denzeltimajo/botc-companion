@@ -228,6 +228,12 @@ export function markTold(game: Game, seatId: string): void {
   if (seat) seat.told = actingRole(seat);
 }
 
+/** A phone reports which character it put on screen. Ignored if the player has been given another one since. */
+export function commitTold(game: Game, seatId: string, role: RoleId): void {
+  const seat = seatById(game, seatId);
+  if (seat && actingRole(seat) === role) seat.told = role;
+}
+
 export function previousStep(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): void {
   const steps = nightSteps(game);
   const at = steps.findIndex((s) => s.key === game.night.step);

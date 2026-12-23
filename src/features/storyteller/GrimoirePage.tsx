@@ -13,6 +13,7 @@ import { SeatRing } from '../../ui/SeatRing';
 import { CardsSheet } from './CardsSheet';
 import { DayDock, dayTask, tapByDay } from './DayDock';
 import { GrimoireToken, type TokenFlags } from './GrimoireToken';
+import { JoinSheet } from './JoinSheet';
 import { NightDock } from './NightDock';
 import { PassAround } from './PassAround';
 import { SeatSheet } from './SeatSheet';
@@ -29,6 +30,7 @@ export function GrimoirePage() {
   const [seatId, setSeatId] = useState<string | null>(null);
   const [cards, setCards] = useState(false);
   const [passing, setPassing] = useState(false);
+  const [joining, setJoining] = useState(false);
   const { held, props: hold } = useHeld();
 
   const { stage } = game;
@@ -68,6 +70,10 @@ export function GrimoirePage() {
   };
 
   const flagsFor = (id: string): TokenFlags => {
+    if (stage === 'setup') {
+      const seat = seatById(game, id);
+      return { ready: seat !== undefined && knowsCharacter(seat) };
+    }
     if (step) {
       // Covered, only whose turn it is. Who they chose would say which character they are.
       return { awake: step.seats.includes(id), target: revealed && (answer?.targets.includes(id) ?? false) };
@@ -139,13 +145,14 @@ export function GrimoirePage() {
         ) : stage === 'over' ? (
           <OverDock game={game} />
         ) : (
-          <SetupDock game={game} dealt={dealt} open={open} onPass={() => setPassing(true)} />
+          <SetupDock game={game} dealt={dealt} open={open} onPass={() => setPassing(true)} onJoin={() => setJoining(true)} />
         )}
       </section>
 
       {seatId && <SeatSheet id={seatId} revealed={revealed} theme={byDay ? 'day' : 'night'} onClose={() => setSeatId(null)} />}
       {cards && <CardsSheet onClose={() => setCards(false)} />}
       {passing && <PassAround onClose={() => setPassing(false)} />}
+      {joining && <JoinSheet onClose={() => setJoining(false)} />}
     </div>
   );
 }
@@ -211,7 +218,7 @@ const Covered = () => (
   </div>
 );
 
-function SetupDock({ game, dealt, open, onPass }: { game: Game; dealt: boolean; open: boolean; onPass: () => void }) {
+function SetupDock({ game, dealt, open, onPass, onJoin }: { game: Game; dealt: boolean; open: boolean; onPass: () => void; onJoin: () => void }) {
   const everyone = players(game);
   const missing = everyone.filter((s) => s.role === null).length;
   const unaware = everyone.filter((s) => !knowsCharacter(s)).length;
@@ -240,6 +247,23 @@ function SetupDock({ game, dealt, open, onPass }: { game: Game; dealt: boolean; 
     );
   return (
     <div className="dock__panel">
+      {missing === 0 && (
+        <button type="button" className="scan-card" data-theme="day" onClick={onJoin}>
+          <Icon name="qr" line={4.4} />
+          <span>
+            <span className="caps">
+              Players scan <em>to see who they are</em>
+            </span>
+            <small>
+              {unaware === 0
+                ? 'Everyone has seen their character'
+                : unaware === everyone.length
+                  ? 'All at once, each on their own phone'
+                  : `${everyone.length - unaware} of ${everyone.length} have seen theirs`}
+            </small>
+          </span>
+        </button>
+      )}
       <div className="actions">
         <Pill icon="phone" onClick={onPass}>
           Pass the phone
@@ -248,13 +272,11 @@ function SetupDock({ game, dealt, open, onPass }: { game: Game; dealt: boolean; 
           Deal again
         </Pill>
       </div>
-      {missing === 0 && (
+      {missing === 0 && unaware > 0 && (
         <p>
-          {unaware === 0
-            ? 'Everyone has seen their character, so night one starts straight away.'
-            : unaware === everyone.length
-              ? 'Night one opens with everyone’s eyes closed while you show each player their character. You can also pass the phone round now.'
-              : `Night one opens by showing ${unaware} more ${unaware === 1 ? 'player' : 'players'} their character. The others have seen theirs.`}
+          {unaware === everyone.length
+            ? 'Anyone who does not scan is shown their character by you when night one opens, while all eyes are closed.'
+            : `${unaware} ${unaware === 1 ? 'player has' : 'players have'} not looked yet. You show them when night one opens, while all eyes are closed.`}
         </p>
       )}
       <p className="fine dim">Hold a seat to open it at any time. The eye covers and shows everyone.</p>

@@ -17,6 +17,7 @@ import { linkStore } from './session';
 export function GuidePage() {
   const enabled = useSettings((s) => s.enabled);
   const tips = useSettings((s) => s.tips);
+  const lookAgain = useSettings((s) => s.lookAgain);
   const scene = useSettings((s) => s.controls.scene);
   const linked = linkStore.use((l) => l.status === 'linked');
   const [full, setFull] = useState(false);
@@ -71,6 +72,9 @@ export function GuidePage() {
           Tips and tricks
         </Switch>
       </div>
+      <Switch checked={lookAgain} onChange={(on) => setSettings({ lookAgain: on })} note="For players who joined with their own phone. Adds a button to their guide.">
+        See their own character again
+      </Switch>
 
       {TEAMS.map((team) => {
         const roles = ROLES.filter((r) => r.team === team);
