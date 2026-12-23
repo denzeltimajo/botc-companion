@@ -171,7 +171,7 @@ h3.micro + .chips {
 .spot {
   display: grid;
   place-items: center;
-  width: calc(var(--t) * 0.78);
+  width: calc(var(--t) * var(--aspect, 0.78));
   height: var(--t);
   padding: 3px;
   border: 1px solid currentColor;
@@ -422,17 +422,19 @@ button.corner--tr {
   gap: 8px;
 }
 .centre .display {
-  font-size: clamp(30px, calc(var(--cw) * 0.24), 88px);
+  font-size: clamp(28px, min(calc(var(--cw) * 0.24), calc(var(--ch) * 0.42)), 88px);
+  padding-bottom: 0.14em;
   white-space: nowrap;
 }
 .centre .numeral {
-  font-size: clamp(70px, calc(var(--cw) * 0.46), 190px);
+  font-size: clamp(56px, min(calc(var(--cw) * 0.46), calc(var(--ch) * 0.62)), 190px);
 }
 .centre--vote {
   gap: 14px;
 }
 
 .token {
+  --badge: clamp(14px, calc(var(--t) * 0.34), 30px);
   position: relative;
   display: grid;
   justify-items: center;
@@ -469,7 +471,7 @@ button.corner--tr {
 }
 .token__label {
   position: absolute;
-  top: calc(var(--t) + 5px);
+  top: calc(var(--t) + 3px);
   display: grid;
   justify-items: center;
   width: max(var(--label), 100%);
@@ -479,7 +481,7 @@ button.corner--tr {
 }
 .ring__seat:has(.token[data-revealed]) {
   /* The ring centres oval and label together, so lift the oval by half the label. */
-  margin-top: -13px;
+  margin-top: calc(var(--label-height) / -2);
 }
 .token__label b {
   max-width: 100%;
@@ -549,12 +551,12 @@ button.corner--tr {
   right: -6px;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: var(--badge);
+  height: var(--badge);
   border-radius: 50%;
   background: var(--fg);
   color: var(--bg);
-  font-size: 14px;
+  font-size: calc(var(--badge) * 0.64);
   --line: 7;
 }
 .token__vote[data-spent] {
@@ -570,19 +572,33 @@ button.corner--tr {
   background: currentColor;
   rotate: -45deg;
 }
+.token__today {
+  position: absolute;
+  left: 50%;
+  bottom: 13%;
+  translate: -50% 0;
+  display: flex;
+  gap: 4px;
+  font-size: clamp(11px, calc(var(--t) * 0.17), 19px);
+  color: var(--dim);
+  --line: 7;
+}
+.token[data-voted] .token__today {
+  color: inherit;
+}
 .token__belief {
   position: absolute;
   top: -4px;
   left: -8px;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: calc(var(--badge) * 1.1);
+  height: calc(var(--badge) * 1.1);
   border: 1px solid var(--dim);
   border-radius: 50%;
   background: var(--bg);
   color: var(--fg);
-  font-size: 16px;
+  font-size: calc(var(--badge) * 0.72);
 }
 .token__marks {
   position: absolute;
@@ -594,17 +610,17 @@ button.corner--tr {
 .mark {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: var(--badge);
+  height: var(--badge);
   border-radius: 50%;
   border: 1px solid var(--bg);
   background: var(--fg);
   color: var(--bg);
-  font-size: 13px;
+  font-size: calc(var(--badge) * 0.66);
   --line: 7;
 }
 .mark + .mark {
-  margin-left: -4px;
+  margin-left: calc(var(--badge) * -0.22);
 }
 .mark--more {
   font-size: 10px;
@@ -1315,7 +1331,8 @@ input[type='range']::-moz-range-thumb {
   align-items: center;
   justify-content: center;
   gap: 0.3em;
-  font-size: calc(var(--u) * 12.4);
+  font-size: calc(var(--u) * 11.2);
+  white-space: nowrap;
 }
 .card__role .icon {
   font-size: 1.3em;
@@ -1473,6 +1490,50 @@ input[type='range']::-moz-range-thumb {
 }
 .pass__hold .icon {
   font-size: 42px;
+}
+
+/* Short phones, and any phone whose browser bars take up the height. */
+@media (max-height: 720px) and (orientation: portrait) {
+  .dock {
+    gap: 9px;
+    padding-top: 9px;
+  }
+  .dock__body,
+  .dock__panel {
+    gap: 9px;
+  }
+  .step > .icon {
+    font-size: 44px;
+  }
+  .step h2,
+  .dock__line {
+    font-size: 27px;
+  }
+  .dock__title {
+    font-size: 42px;
+  }
+  .cta {
+    min-height: 54px;
+    padding-block: 9px 11px;
+    font-size: 24px;
+  }
+  .segments--big span {
+    min-height: 46px;
+    font-size: 28px;
+  }
+  .chip {
+    min-height: 42px;
+    font-size: 17px;
+  }
+  .whisper {
+    min-height: 54px;
+  }
+  .vote-button {
+    min-height: 96px;
+  }
+  .tabs button {
+    min-height: 52px;
+  }
 }
 
 /* Tablets: more air, and the dock moves beside the table when the screen is wide. -------------- */

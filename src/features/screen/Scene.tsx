@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { PublicSeat, PublicState } from '../../game/publicState';
 import { screenFraction } from '../../game/ring';
-import { Icon } from '../../ui/Icon';
+import { Icon, type IconName } from '../../ui/Icon';
 import { GrimoireSpot, PlayerCard, type CardSeat } from '../../ui/PlayerCard';
 import { QrCode } from '../../ui/QrCode';
 import { SeatRing } from '../../ui/SeatRing';
@@ -102,6 +102,7 @@ function Town({ state }: { state: PublicState }) {
           share={reveal.size > 0 ? 0.18 : 0.235}
           min={40}
           gap={8}
+          {...(reveal.size > 0 ? {} : { aspect: (w: number, h: number) => (w > h * 1.2 ? 1.36 : 0.96) })}
           squareness={2.7}
           {...(reveal.size > 0 ? { labels: { height: 62, width: 140 } } : {})}
           ray={(seat) => (scene === 'vote' && voted.has(seat.id) ? 'lit' : '')}
@@ -124,8 +125,33 @@ function Town({ state }: { state: PublicState }) {
           <Centre state={state} />
         </SeatRing>
       </div>
+      {(scene === 'day' || scene === 'vote') && <Legend seats={state.seats} />}
       <Marquee items={ticker(state)} />
     </div>
+  );
+}
+
+/** Explains only the markers that are on screen right now. */
+function Legend({ seats }: { seats: PublicSeat[] }) {
+  const entries: Array<[boolean, IconName, string, boolean]> = [
+    [seats.some((s) => s.dead && s.ghostVote), 'hand', 'Dead, one vote left', false],
+    [seats.some((s) => s.dead && !s.ghostVote), 'hand', 'Dead, vote used', true],
+    [seats.some((s) => s.nominated), 'point', 'Has nominated today', false],
+    [seats.some((s) => s.accused), 'blade', 'Was nominated today', false],
+  ];
+  return (
+    <ul className="legend micro">
+      {entries
+        .filter(([used]) => used)
+        .map(([, icon, text, spent]) => (
+          <li key={text}>
+            <span data-spent={spent ? '' : undefined}>
+              <Icon name={icon} />
+            </span>
+            {text}
+          </li>
+        ))}
+    </ul>
   );
 }
 
@@ -137,6 +163,12 @@ function TownToken({ seat, name, voted, current, target }: { seat: PublicSeat; n
       {seat.dead && (
         <i className="spot__vote" data-spent={flag(!seat.ghostVote)}>
           <Icon name="hand" label={seat.ghostVote ? 'Dead, one vote left' : 'Dead, vote used'} />
+        </i>
+      )}
+      {(seat.nominated || seat.accused) && (
+        <i className="spot__today">
+          {seat.nominated && <Icon name="point" label="Has nominated today" />}
+          {seat.accused && <Icon name="blade" label="Was nominated today" />}
         </i>
       )}
     </span>

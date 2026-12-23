@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { act, enabledRoles, gameStore, replaceGame, setControls, undo, useGame, useSettings } from '../../app/store';
 import { useHeld } from '../../app/hooks';
-import { onTheBlock, votesNeeded, votesToBlock } from '../../game/day';
+import { hasNominated, onTheBlock, votesNeeded, votesToBlock, wasNominated } from '../../game/day';
 import { createGame, currentStep, dealBag, rematch, startNight } from '../../game/game';
 import { choiceOf, nightSteps, pairTeamOf } from '../../game/night';
 import { secureRng } from '../../game/random';
@@ -73,8 +73,10 @@ export function GrimoirePage() {
       if (!revealed) return {};
       return { awake: step.seats.includes(id), target: answer?.targets.includes(id) ?? false };
     }
+    const today = byDay ? { nominated: hasNominated(game, id), accused: wasNominated(game, id) } : {};
     if (vote)
       return {
+        ...today,
         target: vote.target === id,
         current: vote.stage === 'sweep' && vote.order[vote.cursor] === id,
         voted: vote.votes.includes(id),
@@ -82,12 +84,13 @@ export function GrimoirePage() {
       };
     if (task.kind === 'nominate')
       return {
+        ...today,
         target: task.by === id,
-        muted: task.by ? game.day.nominations.some((n) => n.target === id) : !seatById(game, id)?.alive || game.day.nominations.some((n) => n.by === id),
+        muted: task.by ? wasNominated(game, id) : !seatById(game, id)?.alive || hasNominated(game, id),
       };
     if (task.kind === 'shot') return { target: task.by === id || task.target === id };
-    if (task.kind === 'ending') return { target: task.pick === id };
-    return { target: byDay && !game.day.execution && block.seat === id };
+    if (task.kind === 'ending') return { ...today, target: task.pick === id };
+    return { ...today, target: byDay && !game.day.execution && block.seat === id };
   };
 
   const dealt = players(game).some((s) => s.role !== null);
@@ -98,7 +101,7 @@ export function GrimoirePage() {
         <SeatRing
           seats={game.seats}
           place={(i, n) => i / n + turn}
-          {...(revealed ? { labels: { height: 27, width: 60 } } : {})}
+          {...(revealed ? { labels: { height: 28, width: 62 }, tightLabels: { height: 13, width: 40 } } : {})}
           max={112}
           min={30}
           ray={(seat) => (vote?.votes.includes(seat.id) ? 'lit' : '')}
@@ -305,11 +308,14 @@ function OverDock({ game }: { game: Game }) {
   );
 }
 
-/** Covers the grimoire whenever the phone is put away, and at the edges of each night. */
+/** Covers the grimoire whenever the phone is put away or the app is opened, and at the edges of each night. */
 export function useAutoCover(): void {
   const stage = useGame((g) => g.stage);
+  const last = useRef(stage);
   useEffect(() => {
-    openStore.set(stage === 'night');
+    // Only a real change of phase opens it. Loading the app in the middle of a night starts covered.
+    if (last.current !== stage) openStore.set(stage === 'night');
+    last.current = stage;
   }, [stage]);
   useEffect(() => {
     const cover = () => {

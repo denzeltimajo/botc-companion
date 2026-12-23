@@ -42,6 +42,7 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], large }: P
         max={large ? 150 : 84}
         min={large ? 60 : 38}
         squareness={2.3}
+        {...(large ? { aspect: (w: number, h: number) => (w > h * 1.2 ? 1.36 : 0.96) } : {})}
         ray={(seat) => (marked.includes(seat.id) ? 'lit' : '')}
         render={(seat) => {
           const name = nameOf(seats, seat.id);

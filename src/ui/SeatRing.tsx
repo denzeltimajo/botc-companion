@@ -8,9 +8,15 @@ export interface RingLayout {
   rx: number;
   ry: number;
   points: RingPoint[];
+  /** Height of the label under each token. Shorter when the ring is tight. */
+  labelHeight: number;
 }
 
-export const TOKEN_ASPECT = 0.78;
+/** Below this size a second line under each token costs more than it gives. */
+const ROOMY = 54;
+
+/** Width of a token divided by its height. Upright ovals on a phone, wide ones where names must be read from afar. */
+const UPRIGHT = 0.78;
 
 interface FitOptions {
   /** Room for a name under each token. Zero when names are written inside the ovals. */
@@ -20,18 +26,19 @@ interface FitOptions {
   min: number;
   squareness: number;
   gap: number;
+  aspect: number;
 }
 
 /** The largest tokens that fit around the ring without touching each other. */
 export function fitRing(width: number, height: number, count: number, place: (index: number) => number, options: FitOptions): RingLayout {
-  const { labelHeight, labelWidth, max, min, squareness, gap } = options;
+  const { labelHeight, labelWidth, max, min, squareness, gap, aspect } = options;
   const attempt = (token: number): RingLayout & { blockWidth: number; blockHeight: number } => {
-    const blockWidth = Math.max(token * TOKEN_ASPECT, labelWidth);
+    const blockWidth = Math.max(token * aspect, labelWidth);
     const blockHeight = token + labelHeight;
     const rx = Math.max(10, (width - blockWidth) / 2 - 2);
     const ry = Math.max(10, (height - blockHeight) / 2 - 2);
     const points = Array.from({ length: count }, (_, i) => ringPoint(place(i), rx, ry, squareness));
-    return { token, rx, ry, points, blockWidth, blockHeight };
+    return { token, rx, ry, points, labelHeight, blockWidth, blockHeight };
   };
   for (let token = max; token > min; token -= 2) {
     const layout = attempt(token);
@@ -51,12 +58,16 @@ interface Props<T extends { id: string }> {
   render: (seat: T, index: number, layout: RingLayout) => ReactNode;
   children?: ReactNode;
   labels?: { height: number; width: number };
+  /** Smaller labels to fall back to when the full ones would squeeze the tokens. */
+  tightLabels?: { height: number; width: number };
   max?: number;
   min?: number;
   /** Largest token as a share of the shorter side, to keep the middle of a wide screen free. */
   share?: number;
   squareness?: number;
   gap?: number;
+  /** Token shape for the space available. */
+  aspect?: (width: number, height: number) => number;
   /** Extra class for the ray that points at a seat. */
   ray?: (seat: T, index: number) => string;
   /** Seat the clock hand points at. */
@@ -75,26 +86,33 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
   const start = useRef<{ id: string; x: number; y: number } | null>(null);
   const moved = useRef(false);
 
+  const aspect = props.aspect?.(size.width, size.height) ?? UPRIGHT;
+
   const order = drag ? drag.order : seats.map((s) => s.id);
   const labelHeight = labels?.height ?? 0;
   const labelWidth = labels?.width ?? 0;
+  const tightHeight = props.tightLabels?.height ?? labelHeight;
+  const tightWidth = props.tightLabels?.width ?? labelWidth;
   const count = seats.length;
   const placement = Array.from({ length: count }, (_, i) => place(i, count).toFixed(5)).join();
   const layout = useMemo(
     () => {
+      if (size.width <= 0 || size.height <= 0) return null;
       const at = placement.split(',').map(Number);
-      return size.width > 0 && size.height > 0
-        ? fitRing(size.width, size.height, count, (i) => at[i]!, {
-            labelHeight,
-            labelWidth,
-            max: Math.min(max, Math.min(size.width, size.height) * share),
-            min,
-            squareness,
-            gap,
-          })
-        : null;
+      const fit = (height: number, width: number) =>
+        fitRing(size.width, size.height, count, (i) => at[i]!, {
+          labelHeight: height,
+          labelWidth: width,
+          max: Math.min(max, Math.min(size.width, size.height) * share),
+          min,
+          squareness,
+          gap,
+          aspect,
+        });
+      const full = fit(labelHeight, labelWidth);
+      return full.token < ROOMY && tightHeight < labelHeight ? fit(tightHeight, tightWidth) : full;
     },
-    [size.width, size.height, count, placement, labelHeight, labelWidth, max, min, share, squareness, gap],
+    [size.width, size.height, count, placement, labelHeight, labelWidth, tightHeight, tightWidth, max, min, share, squareness, gap, aspect],
   );
 
   const pointer = (e: React.PointerEvent) => {
@@ -155,14 +173,14 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
     <div ref={ref} className={`ring ${className ?? ''}`} data-draggable={onMove ? '' : undefined}>
       {layout && (
         <>
-          <Rays layout={layout} size={size} classes={ray ? seats.map(ray) : null} />
-          <Hand layout={layout} index={hand ? order.indexOf(hand) : -1} ms={props.handMs ?? 400} />
+          <Rays layout={layout} aspect={aspect} size={size} classes={ray ? seats.map(ray) : null} />
+          <Hand layout={layout} aspect={aspect} index={hand ? order.indexOf(hand) : -1} ms={props.handMs ?? 400} />
           <div
             className="ring__centre"
             style={
               {
-                '--cw': `${Math.max(60, (layout.rx * 2 - layout.token * TOKEN_ASPECT) * 0.78)}px`,
-                '--ch': `${Math.max(60, (layout.ry * 2 - layout.token - labelHeight) * 0.9)}px`,
+                '--cw': `${Math.max(60, (layout.rx * 2 - layout.token * aspect) * 0.78)}px`,
+                '--ch': `${Math.max(60, (layout.ry * 2 - layout.token - layout.labelHeight) * 0.9)}px`,
               } as CSSProperties
             }
           >
@@ -181,7 +199,9 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
                     {
                       transform: `translate(-50%, -50%) translate(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px)`,
                       '--t': `${layout.token}px`,
-                      '--label': `${labelWidth}px`,
+                      '--aspect': aspect,
+                      '--label': `${layout.labelHeight === labelHeight ? labelWidth : tightWidth}px`,
+                      '--label-height': `${layout.labelHeight}px`,
                     } as CSSProperties
                   }
                   {...dragProps(seat)}
@@ -197,8 +217,16 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
   );
 }
 
+/** Distance from the middle of a token to its rim, looking towards the middle of the ring. */
+function edge(point: RingPoint, token: number, aspect: number): number {
+  const angle = Math.atan2(point.y, point.x);
+  const a = (token * aspect) / 2;
+  const b = token / 2;
+  return (a * b) / Math.hypot(b * Math.cos(angle), a * Math.sin(angle));
+}
+
 /** One long ray per seat, with a short one between each pair. */
-function Rays({ layout, size, classes }: { layout: RingLayout; size: { width: number; height: number }; classes: string[] | null }) {
+function Rays({ layout, aspect, size, classes }: { layout: RingLayout; aspect: number; size: { width: number; height: number }; classes: string[] | null }) {
   if (!classes) return null;
   const line = (point: RingPoint, from: number, to: number) => ({
     x1: size.width / 2 + point.x * from,
@@ -209,7 +237,7 @@ function Rays({ layout, size, classes }: { layout: RingLayout; size: { width: nu
   return (
     <svg className="ring__rays" width={size.width} height={size.height} aria-hidden="true">
       {layout.points.map((point, i) => {
-        const reach = 1 - (layout.token * 0.78) / Math.max(1, Math.hypot(point.x, point.y));
+        const reach = 1 - (edge(point, layout.token, aspect) + layout.token * 0.26 + layout.labelHeight * 0.5) / Math.max(1, Math.hypot(point.x, point.y));
         return <line key={i} className={classes[i]} {...line(point, reach * 0.62, reach)} />;
       })}
     </svg>
@@ -217,7 +245,7 @@ function Rays({ layout, size, classes }: { layout: RingLayout; size: { width: nu
 }
 
 /** Always turns clockwise, like a clock, including past the top. */
-function Hand({ layout, index, ms }: { layout: RingLayout; index: number; ms: number }) {
+function Hand({ layout, aspect, index, ms }: { layout: RingLayout; aspect: number; index: number; ms: number }) {
   const turned = useRef(0);
   const point = layout.points[index];
   if (!point) {
@@ -227,7 +255,7 @@ function Hand({ layout, index, ms }: { layout: RingLayout; index: number; ms: nu
   const forward = ((target - turned.current) % 360 + 360) % 360;
   // Stepping back one seat should turn back, not almost all the way round.
   turned.current += forward > 300 ? forward - 360 : forward;
-  const length = Math.hypot(point.x, point.y) - layout.token * 0.62;
+  const length = Math.hypot(point.x, point.y) - edge(point, layout.token, aspect) - 8;
   return (
     <div
       className="ring__hand"

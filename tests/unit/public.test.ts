@@ -173,3 +173,18 @@ describe('ring', () => {
     expect(screenFraction(4, 12, 3 / 12, true)).toBeCloseTo(11 / 12);
   });
 });
+
+describe('what the town may know about today', () => {
+  it('marks who has nominated and who was nominated, and forgets it overnight', () => {
+    const game = table('chef', 'empath', 'monk', 'saint', 'imp');
+    game.stage = 'day';
+    game.cycle = 1;
+    game.day.morning = 'open';
+    game.day.nominations.push({ id: 'n', by: 's0', target: 's3', votes: [], needed: 3, outcome: 'short' });
+    const today = () => snapshot(game).seats.map((s) => [s.nominated, s.accused]);
+    expect(today()[0]).toEqual([true, false]);
+    expect(today()[3]).toEqual([false, true]);
+    startNight(game, ALL, seededRng(1));
+    expect(today().flat()).not.toContain(true);
+  });
+});

@@ -192,8 +192,9 @@ export function DayDock() {
         )}
       </h2>
       <p className="dim">
-        {block.votes > 0 && `${block.votes} ${block.votes === 1 ? 'vote' : 'votes'} so far. `}
-        {votesToBlock(game)} needed to change that.
+        {block.votes > 0
+          ? `${block.votes} ${block.votes === 1 ? 'vote' : 'votes'} so far. ${votesToBlock(game)} needed to change that.`
+          : `${votesToBlock(game)} ${votesToBlock(game) === 1 ? 'vote puts' : 'votes put'} someone there.`}
       </p>
       <Cta icon="point" onClick={() => dayTask.set({ kind: 'nominate', by: null })}>
         New <em>nomination</em>

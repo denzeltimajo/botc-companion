@@ -274,11 +274,12 @@ export function truthLine(game: Game, step: Step, answer: Answer): string | null
           ? 'There really are none in play.'
           : `In play: ${real.map((s) => `${name(s.id)} is the ${roleName(s.role!)}`).join(', ')}.`;
       }
-      return `${answer.targets
-        .map((id) => seatById(game, id))
-        .filter((s): s is Seat => s !== undefined)
-        .map((s) => `${name(s.id)} is the ${s.role ? roleName(s.role) : 'unknown'}`)
-        .join(', ')}.`;
+      const shown = answer.targets.map((id) => seatById(game, id)).filter((s): s is Seat => s !== undefined);
+      const line = `${shown.map((s) => `${name(s.id)} is the ${s.role ? roleName(s.role) : 'unknown'}`).join(', ')}.`;
+      // Without this, a true reading that names a character nobody holds looks like a mistake.
+      const stand = step.role === 'investigator' ? 'recluse' : 'spy';
+      const passing = answer.truthful && answer.role && !shown.some((s) => s.role === answer.role) && shown.some((s) => s.role === stand);
+      return passing ? `${line} The ${roleName(stand)} is passing as the ${roleName(answer.role!)}.` : line;
     }
     case 'chef':
       return `True count: ${chefCount(game, answer.registers)}.`;

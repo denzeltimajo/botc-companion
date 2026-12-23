@@ -13,3 +13,10 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  addEventListener('load', () => {
+    // Failing to register only means the app needs a connection.
+    navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+  });
+}

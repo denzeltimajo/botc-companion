@@ -16,6 +16,10 @@ export interface TokenFlags {
   voted?: boolean;
   /** Not available for the current choice. */
   muted?: boolean;
+  /** Has used today's nomination. */
+  nominated?: boolean;
+  /** Has been nominated today. */
+  accused?: boolean;
 }
 
 interface Props {
@@ -46,7 +50,7 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
   // By day only the announced state is shown, so an unannounced death cannot be read off the storyteller's phone.
   const dead = revealed ? !seat.alive : seat.shownDead;
   const evil = revealed && seat.role !== null && isEvilTeam(teamOf(seat.role));
-  const roomy = layout.token >= 58;
+  const roomy = layout.labelHeight >= 20;
   const marks = revealed ? seat.tokens : [];
 
   const cancel = () => clearTimeout(timer.current);
@@ -90,6 +94,12 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
         {dead && (
           <span className="token__vote" data-spent={seat.ghostVote ? undefined : ''}>
             <Icon name="hand" label={seat.ghostVote ? 'Has a vote left' : 'Vote used'} />
+          </span>
+        )}
+        {!revealed && (flags.nominated || flags.accused) && (
+          <span className="token__today">
+            {flags.nominated && <Icon name="point" label="Has nominated today" />}
+            {flags.accused && <Icon name="blade" label="Was nominated today" />}
           </span>
         )}
         {marks.length > 0 && (

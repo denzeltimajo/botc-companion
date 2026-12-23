@@ -1,5 +1,5 @@
 import type { ShowCard } from './cards';
-import { onTheBlock, votesNeeded } from './day';
+import { hasNominated, onTheBlock, votesNeeded, wasNominated } from './day';
 import type { Win, Game, RoleId } from './types';
 
 /**
@@ -57,6 +57,10 @@ export interface PublicSeat {
   dead: boolean;
   /** A dead player who has not used their last vote yet. */
   ghostVote: boolean;
+  /** Has used their nomination today. */
+  nominated: boolean;
+  /** Has been nominated today, and cannot be again. */
+  accused: boolean;
 }
 
 export interface PublicVote {
@@ -149,6 +153,8 @@ export function toPublicState(
       empty: s.kind === 'empty',
       dead: s.shownDead,
       ghostVote: s.ghostVote,
+      nominated: game.stage === 'day' && hasNominated(game, s.id),
+      accused: game.stage === 'day' && wasNominated(game, s.id),
     })),
     screenAt: controls.screenAt,
     flip: controls.flip,

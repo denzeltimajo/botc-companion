@@ -129,7 +129,8 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  grid-auto-rows: auto;
   padding-top: var(--safe-top);
   animation: fade 0.8s both;
 }
@@ -142,7 +143,8 @@
   border-width: max(1px, calc(var(--u) * 0.13));
 }
 .spot--town > span {
-  font-size: clamp(13px, calc(var(--t) * 0.175), 44px);
+  /* Wider ovals leave room for larger names. */
+  font-size: clamp(13px, calc(var(--t) * 0.195 * var(--aspect, 1)), 66px);
 }
 .spot--town[data-dead] {
   color: var(--faint);
@@ -178,7 +180,7 @@
 .spot__vote {
   position: absolute;
   top: -4%;
-  right: -9%;
+  right: calc(var(--t) * -0.05);
   display: grid;
   place-items: center;
   width: calc(var(--t) * 0.32);
@@ -200,6 +202,47 @@
   content: '';
   position: absolute;
   width: 100%;
+  height: 1.5px;
+  background: currentColor;
+  rotate: -45deg;
+}
+.spot__today {
+  position: absolute;
+  left: 50%;
+  bottom: 13%;
+  translate: -50% 0;
+  display: flex;
+  gap: calc(var(--t) * 0.06);
+}
+.spot__today .icon {
+  font-size: calc(var(--t) * 0.17);
+  --line: 6;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px calc(var(--u) * 3.2);
+  padding: 0 calc(var(--u) * 2) calc(var(--u) * 1.1);
+  color: var(--dim);
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+.legend span {
+  position: relative;
+  display: inline-flex;
+}
+.legend .icon {
+  font-size: 1.7em;
+  --line: 6;
+}
+.legend span[data-spent]::after {
+  content: '';
+  position: absolute;
+  inset: 50% -8% auto;
   height: 1.5px;
   background: currentColor;
   rotate: -45deg;
@@ -235,6 +278,9 @@
   font-size: min(calc(var(--u) * 13), calc(var(--cw) * 0.22), calc(var(--ch) * 0.34));
   padding-bottom: 0.06em;
   overflow-wrap: anywhere;
+}
+.hub:not(.hub--vote) .hub__name {
+  font-size: min(calc(var(--u) * 15), calc(var(--cw) * 0.24), calc(var(--ch) * 0.42));
 }
 .hub .caps {
   font-size: min(calc(var(--u) * 3.4), calc(var(--cw) * 0.075), calc(var(--ch) * 0.1));
@@ -382,4 +428,7 @@
 }
 .screen .reveal__oval {
   border-width: max(1px, calc(var(--u) * 0.13));
+}
+.scene__card .spot > span {
+  font-size: clamp(13px, calc(var(--t) * 0.195 * var(--aspect, 1)), 54px);
 }
