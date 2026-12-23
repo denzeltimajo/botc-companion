@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { assignRole, dealBag, fillBag, refreshBag, settleSecrets, startNight } from '../../src/game/game';
-import { seededRng } from '../../src/game/random';
+import { assignRole, dealBag, dealRest, fillBag, handPicked, markTold, removeSeat, settleSecrets, startNight, takeAllBack, toggleInBag } from '../../src/game/game';
+import { seededRng, type Rng } from '../../src/game/random';
 import { ROLES, alignmentOf, teamOf } from '../../src/game/roles';
-import { baseCounts, bluffPool, checkBag, countTeams, expectedCounts, generateBag, missingFromPool, rolesInPlay } from '../../src/game/setup';
-import { ROLE_IDS, type RoleId } from '../../src/game/types';
+import { baseCounts, bluffPool, checkBag, countTeams, drawRunsDry, expectedCounts, generateBag, rolesInPlay } from '../../src/game/setup';
+import { ROLE_IDS, type Game, type RoleId } from '../../src/game/types';
 import { createGame, newSeat } from '../../src/game/game';
 import { ALL, table } from './helpers';
 
@@ -58,108 +58,229 @@ describe('generateBag', () => {
   it('says what is wrong with a bad bag', () => {
     const check = checkBag(7, ['chef', 'empath', 'imp'], ALL);
     expect(check.ok).toBe(false);
-    expect(check.issues.join(' ')).toContain('4 more needed');
+    expect(check.missing).toBe(4);
     expect(checkBag(5, ['chef', 'empath', 'monk', 'imp', 'spy'], new Set<RoleId>([...ALL].filter((id) => id !== 'chef'))).issues.join(' ')).toContain('Chef');
   });
 });
 
-describe('choosing who can be drawn', () => {
-  const without = (...ids: RoleId[]) => new Set<RoleId>([...ALL].filter((id) => !ids.includes(id)));
+describe('drawing around what was picked by hand', () => {
+  const some = (rng: Rng, share: number) => ROLE_IDS.filter((id) => id === 'imp' || rng() < share);
 
-  it('never draws a character that was left out, whatever is left out', () => {
+  it('never draws a character that a draw may not use, and says when it runs dry', () => {
     for (let seed = 0; seed < 600; seed++) {
       const rng = seededRng(seed);
-      const pool = new Set<RoleId>(ROLE_IDS.filter((id) => id === 'imp' || rng() < 0.65));
+      const pool = new Set<RoleId>(some(rng, 0.3 + (seed % 7) / 10));
       const count = 5 + (seed % 11);
       const bag = generateBag(count, pool, rng, { believable: ALL });
       expect(bag.every((id) => pool.has(id))).toBe(true);
       expect(new Set(bag).size).toBe(bag.length);
-      // A standard bag whenever there is enough to draw from, and otherwise a plain list of what to allow.
-      expect(checkBag(count, bag, ALL).ok).toBe(missingFromPool(count, bag, pool).length === 0);
+      expect(drawRunsDry(count, bag, pool)).toBe(bag.length < count);
     }
   });
 
-  it('draws exactly the chosen characters when only that many are allowed', () => {
-    const chosen: RoleId[] = ['chef', 'empath', 'monk', 'virgin', 'slayer', 'drunk', 'saint', 'spy', 'imp'];
-    for (let seed = 0; seed < 50; seed++) expect(generateBag(9, new Set(chosen), seededRng(seed), { believable: ALL }).sort()).toEqual([...chosen].sort());
-  });
-
-  it('swaps out one character and leaves the rest of the bag alone', () => {
-    for (let seed = 0; seed < 300; seed++) {
-      const rng = seededRng(seed);
-      const bag = generateBag(9, ALL, rng);
-      const target = bag.find((id) => teamOf(id) === 'townsfolk')!;
-      const next = generateBag(9, without(target), rng, { keep: bag });
-      expect(next).not.toContain(target);
-      expect(next.filter((id) => bag.includes(id))).toHaveLength(8);
-      expect(checkBag(9, next, ALL).ok).toBe(true);
-      // Allowing something else afterwards changes nothing.
-      expect(generateBag(9, ALL, rng, { keep: next }).sort()).toEqual([...next].sort());
-    }
-  });
-
-  it('stays legal when the Baron is taken out', () => {
-    for (let seed = 0; seed < 300; seed++) {
-      const rng = seededRng(seed);
-      const bag = generateBag(8, ALL, rng);
-      if (!bag.includes('baron')) continue;
-      const next = generateBag(8, without('baron'), rng, { keep: bag });
-      expect(checkBag(8, next, ALL).ok).toBe(true);
-      expect(countTeams(next).outsider).toBe(1);
-    }
-  });
-
-  it('settles at once, so a page that keeps the bag in line never goes round in circles', () => {
+  it('keeps every pick, and still makes a standard game whenever the picks allow one', () => {
     for (let seed = 0; seed < 600; seed++) {
       const rng = seededRng(seed);
-      const pool = new Set<RoleId>(ROLE_IDS.filter((id) => id === 'imp' || rng() < 0.2 + (seed % 9) / 10));
-      const game = createGame(Array.from({ length: 5 + (seed % 11) }, (_, i) => newSeat('player', `P${i}`)));
-      if (seed % 2) fillBag(game, ALL, ALL, rng);
-      refreshBag(game, pool, ALL, rng);
-      const settled = [...game.bag];
-      expect(settled.every((id) => pool.has(id))).toBe(true);
-      for (let again = 0; again < 4; again++) refreshBag(game, pool, ALL, rng);
-      expect(game.bag).toEqual(settled);
+      const count = 5 + (seed % 11);
+      // Part of a standard game, so one can always be completed from it.
+      const chosen = generateBag(count, ALL, rng).filter((id) => id === 'baron' || (id !== 'imp' && rng() < 0.5));
+      const bag = generateBag(count, ALL, rng, { chosen });
+      expect(bag).toEqual(expect.arrayContaining(chosen));
+      expect(checkBag(count, bag, ALL).issues).toEqual([]);
     }
   });
 
-  it('says what to allow, team by team', () => {
-    const say = (count: number, ...pool: RoleId[]) => {
-      const set = new Set<RoleId>([...pool, 'imp']);
-      return missingFromPool(count, generateBag(count, set, seededRng(1), { believable: ALL }), set);
-    };
-    expect(say(5, 'chef', 'empath', 'monk', 'spy')).toEqual([]);
-    expect(say(5, 'chef', 'spy')).toEqual(['Allow 2 more Townsfolk.']);
-    expect(say(6, 'chef', 'empath', 'monk', 'virgin', 'spy')).toEqual(['Allow 1 more Outsider for a standard game.']);
-    expect(say(5, 'chef', 'empath', 'monk')).toEqual(['Allow 1 more Minion.']);
+  it('works around any picks at all, however odd', () => {
+    for (let seed = 0; seed < 600; seed++) {
+      const rng = seededRng(seed);
+      const count = 5 + (seed % 11);
+      const chosen = some(rng, rng()).filter((id) => id !== 'imp');
+      const bag = generateBag(count, ALL, rng, { chosen });
+      expect(bag).toEqual(expect.arrayContaining([...chosen, 'imp']));
+      expect(bag).toHaveLength(Math.max(count, chosen.length + 1));
+      expect(new Set(bag).size).toBe(bag.length);
+    }
   });
 
-  it('never finishes or clears a real bag that is being recorded by hand', () => {
-    const rng = seededRng(4);
-    const game = createGame(Array.from({ length: 7 }, (_, i) => newSeat('player', `P${i}`)));
-    assignRole(game, game.seats[0]!.id, 'chef', ALL, rng);
-    assignRole(game, game.seats[1]!.id, 'drunk', ALL, rng);
-    refreshBag(game, without('chef'), ALL, rng);
-    expect(game.seats.map((s) => s.role)).toEqual(['chef', 'drunk', null, null, null, null, null]);
-    // Complete, though not a standard bag: two Outsiders where there should be none.
-    (['saint', 'monk', 'virgin', 'spy', 'imp'] as const).forEach((role, i) => assignRole(game, game.seats[i + 2]!.id, role, ALL, rng));
-    refreshBag(game, without('mayor'), ALL, rng);
-    expect(game.seats.map((s) => s.role)).toEqual(['chef', 'drunk', 'saint', 'monk', 'virgin', 'spy', 'imp']);
+  it('does not draw a Baron whose Outsiders would no longer fit', () => {
+    const chosen: RoleId[] = ['chef', 'empath', 'monk', 'virgin', 'slayer'];
+    for (let seed = 0; seed < 300; seed++) expect(generateBag(8, ALL, seededRng(seed), { chosen })).not.toContain('baron');
   });
 
-  it('takes back dealt characters only when the bag really changed', () => {
-    const rng = seededRng(9);
-    const game = createGame(Array.from({ length: 7 }, (_, i) => newSeat('player', `P${i}`)));
+  it('makes room for the Outsiders when the Baron was picked', () => {
+    for (let seed = 0; seed < 100; seed++) expect(countTeams(generateBag(8, ALL, seededRng(seed), { chosen: ['baron'] }))).toEqual({ townsfolk: 3, outsider: 3, minion: 1, demon: 1 });
+  });
+
+  it('explains a game that is not standard, without calling it wrong', () => {
+    const odd = checkBag(6, ['chef', 'empath', 'spy', 'poisoner', 'saint', 'imp'], ALL);
+    expect(odd.issues).toEqual(['A standard game for 6 has 3 Townsfolk, 1 Outsider and 1 Minion. Yours is different, which is fine if you want it that way.']);
+    expect(checkBag(5, ['chef', 'empath', 'monk', 'virgin', 'spy', 'imp'], ALL).issues[0]).toBe('1 too many for this table. Tap one to take it out.');
+  });
+});
+
+describe('the bag and the people at the table', () => {
+  const setup = (count = 7, seed = 3) => {
+    const rng = seededRng(seed);
+    const game = createGame(Array.from({ length: count }, (_, i) => ({ ...newSeat('player', `P${i}`), id: `s${i}` })));
+    return { game, rng };
+  };
+  const held = (game: Game) => game.seats.map((s) => s.role);
+
+  it('puts in and takes out exactly the character that was tapped', () => {
+    const { game } = setup();
+    for (const id of ['chef', 'spy', 'imp', 'saint'] as const) toggleInBag(game, id);
+    expect(new Set(game.bag)).toEqual(new Set(['imp', 'chef', 'spy', 'saint']));
+    expect(game.picked).toEqual(['chef', 'spy', 'saint']);
+    toggleInBag(game, 'spy');
+    expect(new Set(game.bag)).toEqual(new Set(['imp', 'chef', 'saint']));
+    expect(game.picked).toEqual(['chef', 'saint']);
+  });
+
+  it('redraws everything except the picks', () => {
+    const { game, rng } = setup(9);
+    toggleInBag(game, 'spy');
+    toggleInBag(game, 'drunk');
+    const seen = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      fillBag(game, ALL, ALL, rng, game.picked);
+      expect(game.bag).toHaveLength(9);
+      expect(game.bag).toEqual(expect.arrayContaining(['spy', 'drunk', 'imp']));
+      expect(game.picked).toEqual(['spy', 'drunk']);
+      seen.add([...game.bag].sort().join());
+    }
+    expect(seen.size).toBeGreaterThan(20);
+  });
+
+  it('only takes a character from the player who held it', () => {
+    const { game, rng } = setup();
     fillBag(game, ALL, ALL, rng);
-    dealBag(game, ALL, rng);
-    const dealt = game.seats.map((s) => s.role);
-    refreshBag(game, ALL, ALL, rng);
-    refreshBag(game, without(...ROLE_IDS.filter((id) => !dealt.includes(id))), ALL, rng);
-    expect(game.seats.map((s) => s.role)).toEqual(dealt);
-    const townsfolk = dealt.find((id) => teamOf(id!) === 'townsfolk')!;
-    refreshBag(game, without(townsfolk), ALL, rng);
-    expect(game.bag).not.toContain(townsfolk);
-    expect(game.seats.every((s) => s.role === null && s.tokens.length === 0)).toBe(true);
+    dealBag(game, ALL, ALL, rng);
+    const before = held(game);
+    const at = before.findIndex((id) => teamOf(id!) === 'townsfolk');
+    markTold(game, `s${at}`);
+    toggleInBag(game, before[at]!);
+    expect(held(game)).toEqual(before.map((id, i) => (i === at ? null : id)));
+    expect(game.seats[at]).toMatchObject({ told: null, tokens: [] });
+  });
+
+  it('gives chosen characters to chosen players, and deals only the rest', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const { game, rng } = setup(9, seed);
+      fillBag(game, ALL, ALL, rng);
+      const minion = game.bag.find((id) => teamOf(id) === 'minion')!;
+      assignRole(game, 's4', 'imp', ALL, rng);
+      assignRole(game, 's0', minion, ALL, rng);
+      expect(held(game).filter((id) => id !== null)).toHaveLength(2);
+      expect(game.bag).toHaveLength(9);
+      dealRest(game, ALL, ALL, rng);
+      expect(held(game)[4]).toBe('imp');
+      expect(held(game)[0]).toBe(minion);
+      expect([...held(game)].sort()).toEqual([...game.bag].sort());
+    }
+  });
+
+  it('deals the others again around the players who were given theirs by hand', () => {
+    const { game, rng } = setup(9);
+    fillBag(game, ALL, ALL, rng);
+    assignRole(game, 's4', 'imp', ALL, rng);
+    dealRest(game, ALL, ALL, rng);
+    markTold(game, 's4');
+    const seen = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      dealBag(game, ALL, ALL, rng);
+      expect(game.seats[4]).toMatchObject({ role: 'imp', given: true, told: 'imp' });
+      expect(game.seats.filter((s) => s.given)).toHaveLength(1);
+      expect([...held(game)].sort()).toEqual([...game.bag].sort());
+      seen.add(held(game).join());
+    }
+    expect(seen.size).toBeGreaterThan(30);
+  });
+
+  it('never draws away a character that was given to someone by hand', () => {
+    const { game, rng } = setup(9);
+    fillBag(game, ALL, ALL, rng);
+    const drawn = game.bag.find((id) => teamOf(id) === 'townsfolk')!;
+    assignRole(game, 's2', drawn, ALL, rng);
+    expect(handPicked(game)).toEqual([drawn]);
+    for (let i = 0; i < 40; i++) {
+      fillBag(game, ALL, ALL, rng, handPicked(game));
+      expect(held(game)[2]).toBe(drawn);
+    }
+    // Taken back, it is an ordinary drawn character again.
+    assignRole(game, 's2', null, ALL, rng);
+    expect(handPicked(game)).toEqual([]);
+  });
+
+  it('deals a whole game around one choice, with nothing picked beforehand', () => {
+    for (let seed = 0; seed < 100; seed++) {
+      const { game, rng } = setup(8, seed);
+      assignRole(game, 's6', 'baron', ALL, rng);
+      dealRest(game, ALL, ALL, rng);
+      expect(held(game)[6]).toBe('baron');
+      expect(checkBag(8, held(game) as RoleId[], ALL).issues).toEqual([]);
+    }
+  });
+
+  it('keeps a hand-given mark with the player it was made for', () => {
+    const { game, rng } = setup(5);
+    (['chef', 'empath', 'monk', 'spy', 'imp'] as const).forEach((id) => toggleInBag(game, id));
+    dealRest(game, ALL, ALL, rng);
+    const [a, b] = [game.seats[0]!, game.seats[1]!];
+    assignRole(game, 's0', b.role, ALL, rng);
+    expect([a.given, b.given]).toEqual([true, false]);
+    assignRole(game, 's1', b.role, ALL, rng);
+    expect(b.given).toBe(true);
+    // Taking a character from someone while having none leaves them without, and without a mark.
+    assignRole(game, 's0', null, ALL, rng);
+    assignRole(game, 's0', b.role, ALL, rng);
+    expect(b).toMatchObject({ role: null, given: false });
+    takeAllBack(game);
+    expect(game.seats.every((s) => s.role === null && !s.given)).toBe(true);
+    expect(game.bag).toHaveLength(5);
+  });
+
+  it('follows people who leave or arrive after the deal', () => {
+    const { game, rng } = setup(9);
+    fillBag(game, ALL, ALL, rng);
+    dealBag(game, ALL, ALL, rng);
+    removeSeat(game, 's3');
+    expect(game.bag).toHaveLength(8);
+    expect([...held(game)].sort()).toEqual([...game.bag].sort());
+    const before = held(game);
+    game.seats.push({ ...newSeat('player', 'Late'), id: 'late' });
+    dealRest(game, ALL, ALL, rng);
+    expect(held(game).slice(0, 8)).toEqual(before);
+    expect(held(game)[8]).not.toBeNull();
+    expect(new Set(held(game)).size).toBe(9);
+  });
+
+  it('lets two players trade, and takes any character, in the bag or not', () => {
+    const { game, rng } = setup(5);
+    (['chef', 'empath', 'monk', 'spy', 'imp'] as const).forEach((role, i) => assignRole(game, `s${i}`, role, ALL, rng));
+    expect(game.bag).toHaveLength(5);
+    assignRole(game, 's0', 'imp', ALL, rng);
+    expect(held(game)).toEqual(['imp', 'empath', 'monk', 'spy', 'chef']);
+    assignRole(game, 's1', 'saint', ALL, rng);
+    expect(held(game)).toEqual(['imp', 'saint', 'monk', 'spy', 'chef']);
+    expect([...game.bag].sort()).toEqual(['chef', 'imp', 'monk', 'saint', 'spy']);
+  });
+
+  it('can take a character back without losing it from the game', () => {
+    const { game, rng } = setup(5);
+    (['chef', 'empath', 'monk', 'spy', 'imp'] as const).forEach((role, i) => assignRole(game, `s${i}`, role, ALL, rng));
+    assignRole(game, 's2', null, ALL, rng);
+    expect(held(game)).toEqual(['chef', 'empath', null, 'spy', 'imp']);
+    expect(game.bag).toContain('monk');
+    dealRest(game, ALL, ALL, rng);
+    expect(held(game)[2]).toBe('monk');
+  });
+
+  it('records a real bag seat by seat, starting from nothing', () => {
+    const { game, rng } = setup(5);
+    assignRole(game, 's0', 'chef', ALL, rng);
+    assignRole(game, 's3', 'drunk', ALL, rng);
+    expect(game.bag).toEqual(['chef', 'drunk']);
+    expect(held(game)).toEqual(['chef', null, null, 'drunk', null]);
   });
 });
 
@@ -169,7 +290,7 @@ describe('dealing', () => {
       const rng = seededRng(seed);
       const game = createGame(Array.from({ length: 5 + (seed % 11) }, (_, i) => newSeat('player', `P${i}`)));
       game.bag = generateBag(game.seats.length, ALL, rng);
-      dealBag(game, ALL, rng);
+      dealBag(game, ALL, ALL, rng);
       const inPlay = rolesInPlay(game);
       expect([...inPlay].sort()).toEqual([...game.bag].sort());
 

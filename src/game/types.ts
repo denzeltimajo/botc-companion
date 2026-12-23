@@ -62,6 +62,8 @@ export interface Seat {
   believes: RoleId | null;
   /** The character this player has been shown as their own. For a Drunk, the one they believe in. */
   told: RoleId | null;
+  /** The storyteller chose this player's character by hand, so dealing again leaves it alone. */
+  given: boolean;
   alive: boolean;
   /** What the town knows. Lags behind `alive` between a night kill and the morning announcement. */
   shownDead: boolean;
@@ -163,6 +165,8 @@ export interface Game {
   cycle: number;
   seats: Seat[];
   bag: RoleId[];
+  /** Characters the storyteller put in the bag by hand. A new draw leaves them alone. */
+  picked: RoleId[];
   bluffs: RoleId[];
   night: NightState;
   day: DayState;

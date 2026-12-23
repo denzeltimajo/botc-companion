@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { dropName, freeName, isFree, lookUp, pickName, pruneClaims, seatOf, viewFor, type Claims } from '../../src/game/claims';
-import { assignRole, commitTold, createGame, dealBag, markTold, newSeat, rematch, removeSeat, startNight } from '../../src/game/game';
+import { assignRole, commitTold, createGame, dealBag, dealRest, fillBag, markTold, newSeat, rematch, removeSeat, startNight, takeAllBack, toggleInBag } from '../../src/game/game';
 import { seededRng } from '../../src/game/random';
 import { ROLES } from '../../src/game/roles';
-import { actingRole, players, seatById } from '../../src/game/seating';
+import { actingRole, knowsCharacter, players, seatById } from '../../src/game/seating';
 import { generateBag } from '../../src/game/setup';
-import type { Game } from '../../src/game/types';
+import { ROLE_IDS, type Game } from '../../src/game/types';
 import { ALL, seat, table } from './helpers';
 
 const guide = { roles: ROLES.map((r) => r.id), tips: true };
@@ -120,7 +120,7 @@ describe('seeing a character', () => {
     expect(view(game, claims, 'b').you?.waiting).toBe(false);
     expect(lookUp(game, claims, 'a', false)?.role).toBe('monk');
 
-    dealBag(game, ALL, seededRng(5));
+    dealBag(game, ALL, ALL, seededRng(5));
     for (const device of ['a', 'b']) {
       const held = seatById(game, seatOf(claims, device))!;
       expect(view(game, claims, device).you?.waiting).toBe(true);
@@ -130,6 +130,29 @@ describe('seeing a character', () => {
     const next = rematch(game);
     expect(pruneClaims(next, claims)).toBe(claims);
     expect(view(next, claims, 'a')).toMatchObject({ dealt: false, you: { name: 'P0', waiting: false }, names: [] });
+  });
+
+  it('shows nobody a character while the storyteller is still giving them out', () => {
+    const game = setup();
+    const claims = pickName(game, {}, 'a', 's0')!;
+    assignRole(game, 's5', null, ALL, seededRng(1));
+    expect(view(game, claims, 'a')).toMatchObject({ dealt: false });
+    expect(lookUp(game, claims, 'a', true)).toBeNull();
+    dealRest(game, ALL, ALL, seededRng(1));
+    expect(view(game, claims, 'a')).toMatchObject({ dealt: true, you: { waiting: true } });
+    expect(lookUp(game, claims, 'a', true)?.role).toBe('chef');
+  });
+
+  it('leaves everyone who knows their character in the guide while someone else’s is changed', () => {
+    const game = setup();
+    let claims = look(game, {}, 'a', 's0');
+    claims = look(game, claims, 'b', 's5');
+    assignRole(game, 's5', null, ALL, seededRng(1));
+    expect(view(game, claims, 'a')).toMatchObject({ dealt: true, again: true, you: { waiting: false } });
+    expect(lookUp(game, claims, 'a', true)?.role).toBe('chef');
+    // The one it was taken from waits for the next, and cannot look the old one up.
+    expect(view(game, claims, 'b')).toMatchObject({ dealt: false, again: false, you: { waiting: false } });
+    expect(lookUp(game, claims, 'b', true)).toBeNull();
   });
 
   it('does not take a report about an old character for a new one', () => {
@@ -170,7 +193,7 @@ describe('what reaches players’ phones', () => {
       const count = 5 + (seed % 11);
       const game = createGame(Array.from({ length: count }, (_, i) => ({ ...newSeat('player', `Player ${i}`), id: `s${i}` })));
       game.bag = generateBag(count, ALL, rng);
-      dealBag(game, ALL, rng);
+      dealBag(game, ALL, ALL, rng);
       const devices = Array.from({ length: count + 3 }, (_, i) => `d${i}`);
       const saw = new Map<string, Set<string>>();
       let claims: Claims = {};
@@ -202,5 +225,46 @@ describe('what reaches players’ phones', () => {
       expect(new Set(seats).size).toBe(seats.length);
       expect(players(game).filter((s) => s.told !== null).map((s) => s.id).sort()).toEqual(seats.sort());
     }
+  });
+
+  it('only ever shows a character that is final, however much the storyteller moves them around', () => {
+    let looks = 0;
+    for (let seed = 0; seed < 80; seed++) {
+      const rng = seededRng(seed);
+      const count = 5 + (seed % 11);
+      const some = <T>(from: readonly T[]) => from[Math.floor(rng() * from.length)]!;
+      const game = createGame(Array.from({ length: count }, (_, i) => ({ ...newSeat('player', `Player ${i}`), id: `s${i}` })));
+      const devices = Array.from({ length: count }, (_, i) => `d${i}`);
+      let claims: Claims = {};
+      for (let turn = 0; turn < 200; turn++) {
+        const target = `s${Math.floor(rng() * count)}`;
+        const roll = rng();
+        if (roll < 0.12) assignRole(game, target, rng() < 0.3 ? null : some(ROLE_IDS), ALL, rng);
+        else if (roll < 0.16) toggleInBag(game, some(ROLE_IDS));
+        else if (roll < 0.18) fillBag(game, ALL, ALL, rng, game.picked);
+        else if (roll < 0.19) takeAllBack(game);
+        else if (roll < 0.3) dealRest(game, ALL, ALL, rng);
+        else if (roll < 0.6) claims = pickName(game, claims, some(devices), target) ?? claims;
+        else {
+          const device = some(devices);
+          const answer = lookUp(game, claims, device, rng() < 0.5);
+          if (answer) {
+            looks++;
+            claims = answer.claims;
+            const held = seatById(game, seatOf(claims, device))!;
+            expect(answer.role).toBe(actingRole(held));
+            if (!knowsCharacter(held)) expect(players(game).every((s) => s.role !== null)).toBe(true);
+            commitTold(game, held.id, answer.role);
+          }
+        }
+        for (const device of devices) {
+          const seen = view(game, claims, device);
+          expect(JSON.stringify(seen)).not.toMatch(ANY_CHARACTER);
+          const held = seatById(game, seatOf(claims, device));
+          if (held && knowsCharacter(held)) expect(seen).toMatchObject({ dealt: true, you: { waiting: false } });
+        }
+      }
+    }
+    expect(looks).toBeGreaterThan(1000);
   });
 });

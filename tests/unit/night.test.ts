@@ -179,7 +179,7 @@ describe('showing everyone their character', () => {
   it('starts over with a new deal', () => {
     const game = opening();
     for (const s of players(game)) markTold(game, s.id);
-    dealBag(game, ALL, seededRng(2));
+    dealBag(game, ALL, ALL, seededRng(2));
     expect(players(game).some(knowsCharacter)).toBe(false);
   });
 
@@ -419,7 +419,7 @@ describe('whole nights', () => {
       const rng = seededRng(seed);
       const game = createGame(Array.from({ length: 5 + (seed % 11) }, (_, i) => newSeat('player', `P${i}`)));
       game.bag = generateBag(game.seats.length, ALL, rng);
-      dealBag(game, ALL, rng);
+      dealBag(game, ALL, ALL, rng);
       for (let night = 0; night < 4 && alivePlayers(game).length > 2; night++) {
         startNight(game, ALL, rng);
         let guard = 0;

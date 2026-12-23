@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { act, enabledRoles, useGame } from '../../app/store';
+import { act, enabledRoles, listRole, useGame } from '../../app/store';
 import { TOKEN_LABEL, killSeat, placeToken, reviveSeat } from '../../game/effects';
 import { assignRole, markTold, setHerring } from '../../game/game';
 import { secureRng } from '../../game/random';
-import { roleName, teamOf } from '../../game/roles';
+import { roleName } from '../../game/roles';
 import { players, seatById, seatName } from '../../game/seating';
 import type { RoleId, TokenKind } from '../../game/types';
 import { HoldButton, IconButton, Pill, Segments, Sheet, Switch } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
+import { BeliefPicker } from './BeliefPicker';
 import { RolePicker } from './RolePicker';
 import { MarkIcon, RoleChip, markTitle } from './marks';
 import { showCards } from './session';
@@ -46,25 +47,13 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
         note={(role) => (holder(role) ? seatName(game, holder(role)!.id) : null)}
         onClose={() => setPicking(null)}
         onPick={(role) => {
+          listRole(role);
           act('Change character', (g) => assignRole(g, id, role, enabledRoles(), secureRng));
           setPicking(null);
         }}
       />
     );
-  if (picking === 'belief')
-    return (
-      <RolePicker
-        title={`${name} thinks they are the…`}
-        value={seat.believes}
-        options={(role) => teamOf(role) === 'townsfolk'}
-        note={(role) => (holder(role) ? `${seatName(game, holder(role)!.id)} really is` : null)}
-        onClose={() => setPicking(null)}
-        onPick={(role) => {
-          act('Change belief', (g) => void (seatById(g, id)!.believes = role));
-          setPicking(null);
-        }}
-      />
-    );
+  if (picking === 'belief') return <BeliefPicker id={id} onClose={() => setPicking(null)} />;
 
   // By day, what the town has been told. An unannounced death must not show here either.
   const alive = open ? seat.alive : !seat.shownDead;

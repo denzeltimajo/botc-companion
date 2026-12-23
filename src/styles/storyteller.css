@@ -82,6 +82,7 @@
   margin-top: 18px;
 }
 .title {
+  position: relative;
   display: grid;
   gap: 14px;
   padding-bottom: 4px;
@@ -98,13 +99,34 @@
 .title .micro {
   color: var(--accent);
 }
+.title > .icon-button {
+  position: absolute;
+  top: 0;
+  right: -10px;
+}
 .page__next {
   position: sticky;
   bottom: -28px;
   z-index: 3;
   padding: 26px 0 16px;
   margin-bottom: -28px;
-  background: linear-gradient(transparent, var(--bg) 30%);
+  background: linear-gradient(transparent, var(--bg) 26px);
+}
+.page__next--two {
+  display: grid;
+  gap: 8px;
+}
+.page__next .issues {
+  grid-column: 1 / -1;
+  max-height: 26dvh;
+  overflow: hidden auto;
+  padding: 9px 12px 10px;
+  border: 1px solid currentColor;
+}
+.page__next--two .cta--quiet {
+  min-height: 50px;
+  background: var(--bg);
+  font-size: 22px;
 }
 .fine {
   font-size: 13px;
@@ -272,28 +294,12 @@ h3.micro + .chips {
 
 /* Characters -------------------------------------------------------------------------------- */
 
-/* Three states share one grid: in the bag, can be drawn, left out. */
-.legend-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-}
-.legend-row li {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.legend-row i {
-  width: 18px;
-  height: 14px;
-  border: 1px solid var(--townsfolk);
-}
-.legend-row i[data-state='drawn'] {
-  background: var(--townsfolk);
-}
-.legend-row i[data-state='out'] {
-  border-style: dashed;
-  border-color: var(--faint);
+/* Every tile has two controls that never do each other's job: the tile itself, and the dice in its corner. */
+.inline-icon {
+  display: inline-block;
+  font-size: 1.25em;
+  vertical-align: -0.24em;
+  --line: 6;
 }
 .roster header {
   display: grid;
@@ -315,10 +321,17 @@ h3.micro + .chips {
   grid-row: 1 / span 2;
   grid-column: 2;
   display: flex;
+  align-items: center;
   border: 1px solid var(--hair);
 }
+.roster__all .icon {
+  margin: 0 4px 0 9px;
+  font-size: 19px;
+  color: var(--dim);
+  --line: 6;
+}
 .roster__all button {
-  min-width: 52px;
+  min-width: 46px;
   min-height: 40px;
   text-align: center;
 }
@@ -330,66 +343,286 @@ h3.micro + .chips {
 }
 .roster ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   padding: 1px 0 0 1px;
 }
 .roster li {
+  position: relative;
   margin: -1px 0 0 -1px;
   border: 1px solid var(--hair);
   background: var(--bg);
-}
-.roster li button {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 100%;
-  min-height: 60px;
-  padding: 8px;
-  font-size: clamp(15.5px, 4.35vw, 18px);
-  text-align: left;
   transition:
     background 0.2s,
     color 0.2s;
 }
-.roster li .caps {
-  flex: 1;
-  min-width: 0;
-}
-.roster li .icon {
-  font-size: 32px;
-  color: var(--team);
-}
-/* In the corner, clear of even the longest name. */
-.roster li .roster__state {
-  position: absolute;
-  top: 5px;
-  right: 6px;
-}
-.roster li .icon.roster__state {
-  font-size: 14px;
-  --line: 11;
-}
-.roster li button[data-state='drawn'] {
+.roster li[data-in] {
   background: var(--team);
   color: var(--on-team);
 }
-.roster li button[data-state='drawn'] .icon {
+.roster__pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: space-between;
+  align-items: end;
+  gap: 8px 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 84px;
+  padding: 9px 10px 10px;
+  font-size: clamp(16px, 4.6vw, 19px);
+  line-height: 1;
+  text-align: left;
+}
+.roster__pick > .icon:first-child {
+  grid-column: 1 / -1;
+  font-size: 34px;
+  color: var(--team);
+}
+.roster li[data-in] .roster__pick > .icon {
   color: inherit;
 }
-.roster li button[data-state='out'] {
+.roster__pick .roster__check {
+  font-size: 17px;
+  --line: 11;
+}
+.roster__pick small {
+  grid-column: 1 / -1;
+  font-size: 10px;
+  color: var(--dim);
+}
+.roster li[data-in] .roster__pick small {
+  color: inherit;
+}
+.roster__dice {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 46px;
+}
+.roster__dice .icon {
+  font-size: 24px;
+  --line: 5.4;
+}
+.roster__dice[aria-pressed='false'] {
   color: var(--faint);
 }
-.roster li button[data-state='out'] .icon {
+.roster li[data-in] .roster__dice[aria-pressed='false'] {
+  color: color-mix(in srgb, var(--on-team) 55%, var(--team));
+}
+.roster__dice[aria-pressed='false']::after {
+  content: '';
+  position: absolute;
+  width: 32px;
+  height: 1.6px;
+  background: currentColor;
+  rotate: -45deg;
+}
+
+/* Who gets what: the people above, the characters within reach of a thumb. */
+.overlay.assign {
+  display: grid;
+  /* At least two people stay in view. The characters below give way first. */
+  grid-template-rows: auto minmax(106px, 1fr) minmax(0, auto);
+  padding: 0;
+}
+.assign > * {
+  width: 100%;
+  max-width: 680px;
+  margin-inline: auto;
+}
+.assign > header {
+  position: relative;
+  padding: calc(16px + var(--safe-top)) var(--gutter) 10px;
+}
+.assign > header .display {
+  font-size: clamp(38px, 11.5vw, 64px);
+}
+.assign > header .micro {
+  margin-top: 6px;
+}
+.assign > header .icon-button {
+  position: absolute;
+  top: calc(10px + var(--safe-top));
+  right: 8px;
+}
+.assign__players {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--gutter);
+  border-top: 1px solid var(--hair);
+}
+.assign__players li {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--hair);
+}
+.assign__players li > button:first-child {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 0;
+  text-align: left;
+}
+.assign__players button > span {
+  flex: none;
+  white-space: nowrap;
+}
+.assign__players b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.assign__players li:has(> button[aria-pressed='true']) {
+  margin-inline: calc(var(--gutter) * -1);
+  padding-inline: var(--gutter);
+  background: rgb(255 255 255 / 0.13);
+}
+.assign__role {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 19px;
+  white-space: nowrap;
+}
+.assign__role > span:not(.icon) {
+  display: grid;
+  line-height: 1.05;
+}
+.assign__role small {
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--dim);
+}
+.assign__role .icon {
+  font-size: 28px;
+  color: var(--team);
+}
+.assign__role .assign__check {
+  font-size: 15px;
+  color: inherit;
+  --line: 11;
+}
+.assign__shut {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 18px;
+  padding: 0 var(--gutter) 12dvh;
+  text-align: center;
+}
+.assign__shut > .icon {
+  font-size: 58px;
+  color: var(--dim);
+}
+.assign__shut p {
+  max-width: 30ch;
+}
+.assign__shut .unlock {
+  width: 100%;
+  max-width: 420px;
+}
+.assign__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px var(--gutter) calc(14px + var(--safe-bottom));
+  border-top: 1px solid var(--fg);
+}
+.assign__panel > * {
+  flex: none;
+}
+.assign__panel h3 {
+  font-size: clamp(21px, 6.4vw, 25px);
+  overflow-wrap: anywhere;
+}
+.assign__panel .assign__offer {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 98px;
+  max-height: 33dvh;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.assign__offer button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 4px 12px 5px 8px;
+  border: 1px solid var(--team, var(--hair));
+  font-size: 18px;
+}
+.assign__offer button:active {
+  background: var(--team, var(--fg));
+  color: var(--on-team);
+}
+.assign__offer .icon {
+  font-size: 28px;
+  color: var(--team, inherit);
+}
+.assign__offer button:active .icon {
   color: inherit;
 }
-.roster li button[data-state='out'] .caps {
-  text-decoration: line-through;
-  text-decoration-thickness: 1px;
+.assign__offer button[data-held] {
+  border-color: var(--hair);
 }
-.roster small {
-  font-size: 10px;
+.assign__offer small {
+  color: var(--dim);
+}
+.assign__offer .assign__other .icon {
+  font-size: 20px;
+}
+.assign__foot {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.assign__foot .pill {
+  padding-inline: clamp(9px, 3.6vw, 18px);
+}
+/* A phone on its side: people on the left, characters on the right. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .overlay.assign {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .assign > * {
+    max-width: none;
+  }
+  .assign > header,
+  .assign__shut {
+    grid-column: 1 / -1;
+  }
+  .assign > header {
+    padding-top: 8px;
+  }
+  .assign > header .display {
+    font-size: 34px;
+  }
+  .assign__shut {
+    padding-bottom: 12px;
+  }
+  .assign__shut > .icon {
+    display: none;
+  }
+  .assign__panel {
+    overflow: hidden auto;
+    border-top: 1px solid var(--hair);
+    border-left: 1px solid var(--hair);
+  }
+  .assign__panel .assign__offer {
+    max-height: none;
+  }
 }
 
 .picker + .picker {
@@ -1610,6 +1843,17 @@ input[type='range']::-moz-range-thumb {
   .step > .icon,
   .step > .tint > .icon {
     font-size: 44px;
+  }
+  .page__next--two {
+    grid-template-columns: 1fr 1fr;
+  }
+  .page__next--two .cta {
+    gap: 8px;
+    padding-inline: 12px;
+    font-size: 19px;
+  }
+  .page__next--two .cta .icon {
+    font-size: 26px;
   }
   .step h2,
   .dock__line {

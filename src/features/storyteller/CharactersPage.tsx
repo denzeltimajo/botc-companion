@@ -1,119 +1,130 @@
-import { useEffect } from 'react';
-import { act, allowRoles, drawPool, enabledRoles, useGame, useSettings } from '../../app/store';
-import { dealBag, fillBag, refreshBag } from '../../game/game';
+import { useState } from 'react';
+import { act, allowRoles, drawPool, enabledRoles, gameStore, listRole, undo, useGame, useSettings } from '../../app/store';
+import { clearBag, dealRest, fillBag, handPicked, toggleInBag } from '../../game/game';
 import { secureRng } from '../../game/random';
 import { ROLES, TEAMS, TEAM_LABEL } from '../../game/roles';
 import { players } from '../../game/seating';
-import { MAX_PLAYERS, MIN_PLAYERS, checkBag, missingFromPool } from '../../game/setup';
+import { MAX_PLAYERS, MIN_PLAYERS, checkBag, drawRunsDry } from '../../game/setup';
 import type { RoleId } from '../../game/types';
-import { Cta, Pill } from '../../ui/Controls';
+import { Cta, IconButton, Pill } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
+import { AssignSheet } from './AssignSheet';
 import { PageTitle } from './PageTitle';
 import { openStore, tabStore } from './session';
 
-/** Before the game. The storyteller decides which characters can come up, and the bag is drawn from those at random. */
+/**
+ * Before the game: which characters are in it. Two separate things are decided here, with a control each.
+ * Tapping a character puts it in the game or takes it out. The dice next to it only says whether a random draw may use it.
+ */
 export function CharactersPage() {
-  const bag = useGame((g) => g.bag);
-  const count = useGame((g) => players(g).length);
-  const dealt = useGame((g) => players(g).some((s) => s.role !== null));
+  const game = useGame((g) => g);
+  const lastChange = gameStore.use((s) => s.past[s.past.length - 1]?.label);
   const enabled = useSettings((s) => s.enabled);
   const leftOut = useSettings((s) => s.leftOut);
+  const [assigning, setAssigning] = useState(false);
+
+  const everyone = players(game);
+  const count = everyone.length;
   const playable = count >= MIN_PLAYERS && count <= MAX_PLAYERS;
-  const canBeDrawn = (id: RoleId) => enabled.includes(id) && !leftOut.includes(id);
+  // The Demon is always in, even before anything has been picked.
+  const cast: RoleId[] = game.bag.includes('imp') ? game.bag : [...game.bag, 'imp'];
+  const picked = handPicked(game);
+  const drawable = (id: RoleId) => enabled.includes(id) && !leftOut.includes(id);
+  const check = checkBag(count, cast, enabledRoles());
+  const untouched = cast.length === 1;
+  const byChance = cast.filter((id) => id !== 'imp' && !picked.includes(id)).length;
+  const runsDry = playable && drawRunsDry(count, cast, drawPool());
+  const notes = runsDry ? ['Too few characters may be drawn to fill this table. Turn on more dice, or pick the rest yourself.', ...check.issues] : check.issues;
 
-  // Keeps a bag ready as players come and go, and as characters are switched off in the guide.
-  // Opening this page never takes back characters that have already been handed out.
-  useEffect(() => {
-    if (playable && !dealt) act('Draw characters', (g) => refreshBag(g, drawPool(), enabledRoles(), secureRng));
-  }, [playable, dealt, count, bag, enabled, leftOut]);
-
-  const allow = (ids: RoleId[], allowed: boolean) => {
-    allowRoles(ids, allowed);
-    if (playable) act('Change who can be drawn', (g) => refreshBag(g, drawPool(), enabledRoles(), secureRng));
+  const draw = (stay: readonly RoleId[]) => act('Draw characters', (g) => fillBag(g, drawPool(), enabledRoles(), secureRng, stay));
+  const toGrimoire = () => {
+    openStore.set(false);
+    tabStore.set('grimoire');
   };
-
-  const check = checkBag(count, bag, enabledRoles());
-  const unseated = count - bag.length;
-  const missing = playable && !dealt ? missingFromPool(count, bag, drawPool()) : [];
-  const notes =
-    dealt && playable && unseated > 0
-      ? [`${unseated} ${unseated === 1 ? 'player has' : 'players have'} no character yet. Tap their ${unseated === 1 ? 'seat' : 'seats'} in the Grimoire, or draw again to start over.`]
-      : missing.length > 0
-        ? missing
-        : check.issues;
+  const deal = () => {
+    act('Deal characters', (g) => dealRest(g, drawPool(), enabledRoles(), secureRng));
+    toGrimoire();
+  };
+  const without = everyone.filter((s) => s.role === null).length;
+  const extra = cast.length - count;
 
   return (
     <div className="page grain">
-      <PageTitle lines={['Fill', 'the bag']} note={`${bag.length} of ${count} drawn`} />
-      <p>Tap a character to choose whether it can be drawn. Only you see this. The players’ guide does not change.</p>
+      <PageTitle lines={['Fill', 'the bag']} note={`${cast.length} of ${count} in the game`}>
+        <IconButton icon="undo" label={lastChange ? `Undo: ${lastChange}` : 'Nothing to undo'} disabled={!lastChange} onClick={undo} />
+      </PageTitle>
+      <p>
+        Tap a character to put it in the game or take it out. The <Icon name="dice" label="dice" className="inline-icon" /> on it only decides whether a random draw may
+        use it.
+      </p>
 
-      <ul className="legend-row micro" aria-hidden="true">
-        <li>
-          <i data-state="drawn" /> In the bag
-        </li>
-        <li>
-          <i data-state="allowed" /> Can be drawn
-        </li>
-        <li>
-          <i data-state="out" /> Left out
-        </li>
-      </ul>
-
-      {notes.length > 0 && (
-        <ul className="issues">
-          {notes.map((note) => (
-            <li key={note}>{note}</li>
-          ))}
-        </ul>
-      )}
       <div className="actions">
-        <Pill icon="dice" onClick={() => act('Draw characters', (g) => fillBag(g, drawPool(), enabledRoles(), secureRng))} disabled={!playable}>
-          Draw again
+        {byChance > 0 && check.missing === 0 && (
+          <Pill icon="dice" onClick={() => draw(picked)} disabled={!playable}>
+            {picked.length > 0 ? `Draw the other ${byChance} again` : 'Draw again'}
+          </Pill>
+        )}
+        <Pill icon="close" onClick={() => act('Clear the bag', clearBag)} disabled={untouched}>
+          Clear
         </Pill>
       </div>
 
       {TEAMS.map((team) => {
         const roles = ROLES.filter((r) => r.team === team);
-        const listed = roles.filter((r) => enabled.includes(r.id)).map((r) => r.id);
-        const allowed = listed.filter(canBeDrawn);
+        const dice = roles.filter((r) => drawable(r.id)).length;
         return (
           <section key={team} className="roster" data-team={team}>
             <header>
               <h2 className="caps tint">{TEAM_LABEL[team].many}</h2>
-              <p className="micro" data-off={check.counts[team] === check.expected[team] ? undefined : ''}>
-                {check.counts[team]} / {check.expected[team]} drawn
-                {team !== 'demon' && <span className="dim"> from {allowed.length}</span>}
+              <p className="micro" data-off={check.counts[team] > check.expected[team] ? '' : undefined}>
+                {check.counts[team]} <span className="dim">of {check.expected[team]}</span>
               </p>
               {team !== 'demon' && (
-                <span className="roster__all">
-                  <button type="button" className="micro" disabled={allowed.length === listed.length} onClick={() => allow(listed, true)} aria-label={`Allow all ${TEAM_LABEL[team].many}`}>
+                <span className="roster__all" role="group" aria-label={`Random draw, ${TEAM_LABEL[team].many}`}>
+                  <Icon name="dice" />
+                  <button type="button" className="micro" disabled={dice === roles.length} onClick={() => allowRoles(roles.map((r) => r.id), true)}>
                     All
                   </button>
-                  <button type="button" className="micro" disabled={allowed.length === 0} onClick={() => allow(listed, false)} aria-label={`Leave out all ${TEAM_LABEL[team].many}`}>
+                  <button type="button" className="micro" disabled={dice === 0} onClick={() => allowRoles(roles.map((r) => r.id), false)}>
                     None
                   </button>
                 </span>
               )}
             </header>
             <ul>
-              {roles.map((role) => {
-                const on = canBeDrawn(role.id);
-                const drawn = bag.includes(role.id);
-                const hidden = !enabled.includes(role.id);
+              {roles.map(({ id, name }) => {
+                const isIn = cast.includes(id);
+                const byHand = picked.includes(id);
+                const may = drawable(id);
                 return (
-                  <li key={role.id}>
+                  <li key={id} data-in={isIn ? '' : undefined}>
                     <button
                       type="button"
-                      data-state={drawn ? 'drawn' : on ? 'allowed' : 'out'}
-                      aria-pressed={on}
-                      aria-label={`${role.name}, ${drawn ? 'in the bag' : on ? 'can be drawn' : hidden ? 'switched off in the guide' : 'left out'}`}
-                      disabled={role.id === 'imp'}
-                      onClick={() => allow([role.id], !on)}
+                      className="roster__pick"
+                      aria-pressed={isIn}
+                      aria-label={`${name}, ${isIn ? (byHand ? 'in the game, picked by you' : 'in the game') : 'not in the game'}`}
+                      disabled={id === 'imp'}
+                      onClick={() => {
+                        if (!isIn) listRole(id);
+                        act(isIn ? `Take out the ${name}` : `Put in the ${name}`, (g) => toggleInBag(g, id));
+                      }}
                     >
-                      <RoleIcon role={role.id} line={4} />
-                      <span className="caps">{role.name}</span>
-                      {drawn ? <Icon name="check" className="roster__state" /> : hidden && <small className="micro roster__state">Off</small>}
+                      <RoleIcon role={id} line={4} />
+                      <span className="caps">{name}</span>
+                      {isIn && (byHand || id === 'imp') && <Icon name="check" className="roster__check" />}
+                      {!enabled.includes(id) && <small className="micro">Not in the guide</small>}
                     </button>
+                    {id !== 'imp' && (
+                      <button
+                        type="button"
+                        className="roster__dice"
+                        aria-pressed={may}
+                        aria-label={`${name} ${may ? 'may be drawn at random' : 'is never drawn at random'}`}
+                        onClick={() => allowRoles([id], !may)}
+                      >
+                        <Icon name="dice" />
+                      </button>
+                    )}
                   </li>
                 );
               })}
@@ -121,23 +132,47 @@ export function CharactersPage() {
           </section>
         );
       })}
-      <p className="fine dim">
-        Leave exactly as many as you need and you have picked the bag by hand. Characters marked Off are switched off in Guide, so players do not see
-        them either.
-      </p>
+      <p className="fine dim">A check marks what you picked yourself. Those stay when you draw again. Players never see any of this.</p>
 
-      <div className="page__next">
-        <Cta
-          disabled={!playable || bag.length !== count}
-          onClick={() => {
-            act('Deal characters', (g) => dealBag(g, enabledRoles(), secureRng));
-            openStore.set(false);
-            tabStore.set('grimoire');
-          }}
-        >
-          Deal <em>them out</em>
+      <div className="page__next page__next--two">
+        {/* Down here, so that a note coming or going never moves the tiles under a finger. */}
+        {notes.length > 0 && (
+          <ul className="issues">
+            {notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        )}
+        {check.missing > 0 || !playable ? (
+          <Cta icon="dice" disabled={!playable || runsDry} onClick={() => draw(cast)}>
+            Draw <em>{untouched || !playable ? 'all at random' : `the other ${check.missing}`}</em>
+          </Cta>
+        ) : extra > 0 ? (
+          <Cta disabled onClick={() => {}}>
+            Take <em>{extra} out</em>
+          </Cta>
+        ) : without > 0 ? (
+          <Cta icon="dice" onClick={deal}>
+            Deal <em>{without === count ? 'at random' : 'the rest'}</em>
+          </Cta>
+        ) : (
+          <Cta onClick={toGrimoire}>
+            To <em>the grimoire</em>
+          </Cta>
+        )}
+        <Cta quiet icon="players" disabled={!playable} onClick={() => setAssigning(true)}>
+          Who <em>gets what</em>
         </Cta>
       </div>
+
+      {assigning && (
+        <AssignSheet
+          onClose={(finished) => {
+            setAssigning(false);
+            if (finished) toGrimoire();
+          }}
+        />
+      )}
     </div>
   );
 }

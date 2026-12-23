@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { act, enabledRoles, gameStore, replaceGame, setControls, undo, useGame, useSettings } from '../../app/store';
+import { act, drawPool, enabledRoles, gameStore, replaceGame, setControls, undo, useGame, useSettings } from '../../app/store';
 import { useHeld } from '../../app/hooks';
 import { hasNominated, onTheBlock, votesNeeded, votesToBlock, wasNominated } from '../../game/day';
-import { createGame, currentStep, dealBag, rematch, startNight } from '../../game/game';
+import { createGame, currentStep, dealBag, dealRest, rematch, startNight } from '../../game/game';
 import { choiceOf, nightSteps, pairTeamOf, progress } from '../../game/night';
 import { secureRng } from '../../game/random';
 import { alivePlayers, knowsCharacter, players, seatById, seatName } from '../../game/seating';
+import { MIN_PLAYERS, checkBag, drawRunsDry } from '../../game/setup';
 import type { Game } from '../../game/types';
 import { Cta, IconButton, Pill, Switch } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { SeatRing } from '../../ui/SeatRing';
+import { AssignSheet } from './AssignSheet';
 import { CardsSheet } from './CardsSheet';
 import { DayDock, dayTask, tapByDay } from './DayDock';
 import { GrimoireToken, type TokenFlags } from './GrimoireToken';
@@ -31,6 +33,7 @@ export function GrimoirePage() {
   const [cards, setCards] = useState(false);
   const [passing, setPassing] = useState(false);
   const [joining, setJoining] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const { held, props: hold } = useHeld();
 
   const { stage } = game;
@@ -145,7 +148,7 @@ export function GrimoirePage() {
         ) : stage === 'over' ? (
           <OverDock game={game} />
         ) : (
-          <SetupDock game={game} dealt={dealt} open={open} onPass={() => setPassing(true)} onJoin={() => setJoining(true)} />
+          <SetupDock game={game} dealt={dealt} open={open} onPass={() => setPassing(true)} onJoin={() => setJoining(true)} onAssign={() => setAssigning(true)} />
         )}
       </section>
 
@@ -153,6 +156,7 @@ export function GrimoirePage() {
       {cards && <CardsSheet onClose={() => setCards(false)} />}
       {passing && <PassAround onClose={() => setPassing(false)} />}
       {joining && <JoinSheet onClose={() => setJoining(false)} />}
+      {assigning && <AssignSheet onClose={() => setAssigning(false)} />}
     </div>
   );
 }
@@ -218,7 +222,8 @@ const Covered = () => (
   </div>
 );
 
-function SetupDock({ game, dealt, open, onPass, onJoin }: { game: Game; dealt: boolean; open: boolean; onPass: () => void; onJoin: () => void }) {
+function SetupDock(props: { game: Game; dealt: boolean; open: boolean; onPass: () => void; onJoin: () => void; onAssign: () => void }) {
+  const { game, dealt, open, onPass, onJoin, onAssign } = props;
   const everyone = players(game);
   const missing = everyone.filter((s) => s.role === null).length;
   const unaware = everyone.filter((s) => !knowsCharacter(s)).length;
@@ -233,46 +238,101 @@ function SetupDock({ game, dealt, open, onPass, onJoin }: { game: Game; dealt: b
         </Cta>
       </div>
     );
+
+  const lacking = MIN_PLAYERS - everyone.length;
+  const full = game.bag.length === everyone.length && lacking <= 0;
+  const deal = () => act('Deal characters', (g) => dealRest(g, drawPool(), enabledRoles(), secureRng));
+  const who = (
+    <Pill icon="players" onClick={onAssign}>
+      Who gets what
+    </Pill>
+  );
+  const onlyWho = <div className="actions">{who}</div>;
   if (!dealt)
     return (
       <div className="dock__panel">
         <h2 className="caps dock__line">
-          Nobody has <em>a character yet</em>
+          {full ? (
+            <>
+              The characters <em>are picked</em>
+            </>
+          ) : (
+            <>
+              Nobody has <em>a character yet</em>
+            </>
+          )}
         </h2>
-        <p className="dim">Deal from the app, or tap each seat to record characters drawn from a real bag.</p>
-        <Cta onClick={() => tabStore.set('characters')}>
-          Fill <em>the bag</em>
-        </Cta>
+        <p className="dim">
+          {full
+            ? 'Deal them at random, or choose who gets what.'
+            : 'Pick the characters, then deal them. Or choose who gets what, for example to enter what everyone drew from a real bag.'}
+        </p>
+        {onlyWho}
+        {full ? (
+          <Cta icon="dice" onClick={deal}>
+            Deal <em>at random</em>
+          </Cta>
+        ) : (
+          <Cta onClick={() => tabStore.set('characters')}>
+            Pick <em>characters</em>
+          </Cta>
+        )}
       </div>
     );
+  if (missing > 0) {
+    // The draw may use too few characters to give everyone one, or there are more in the bag than people.
+    const stuck = lacking > 0 || game.bag.length > everyone.length || drawRunsDry(everyone.length, game.bag, drawPool());
+    return (
+      <div className="dock__panel">
+        <h2 className="caps dock__line">
+          {missing} <em>without a character</em>
+        </h2>
+        <p className="dim">The others keep what they have.</p>
+        {onlyWho}
+        {stuck ? (
+          <Cta onClick={() => tabStore.set('characters')}>
+            Pick <em>characters</em>
+          </Cta>
+        ) : (
+          <Cta icon="dice" onClick={deal}>
+            Deal <em>the rest</em>
+          </Cta>
+        )}
+      </div>
+    );
+  }
+
+  const byHand = everyone.filter((s) => s.given).length;
+  const noDemon = !everyone.some((s) => s.role === 'imp');
   return (
     <div className="dock__panel">
-      {missing === 0 && (
-        <button type="button" className="scan-card" data-theme="day" onClick={onJoin}>
-          <Icon name="qr" line={4.4} />
-          <span>
-            <span className="caps">
-              Players scan <em>to see who they are</em>
-            </span>
-            <small>
-              {unaware === 0
-                ? 'Everyone has seen their character'
-                : unaware === everyone.length
-                  ? 'All at once, each on their own phone'
-                  : `${everyone.length - unaware} of ${everyone.length} have seen theirs`}
-            </small>
+      <button type="button" className="scan-card" data-theme="day" onClick={onJoin}>
+        <Icon name="qr" line={4.4} />
+        <span>
+          <span className="caps">
+            Players scan <em>to see who they are</em>
           </span>
-        </button>
-      )}
+          <small>
+            {unaware === 0
+              ? 'Everyone has seen their character'
+              : unaware === everyone.length
+                ? 'All at once, each on their own phone'
+                : `${everyone.length - unaware} of ${everyone.length} have seen theirs`}
+          </small>
+        </span>
+      </button>
       <div className="actions">
+        {who}
         <Pill icon="phone" onClick={onPass}>
           Pass the phone
         </Pill>
-        <Pill icon="dice" onClick={() => act('Deal again', (g) => dealBag(g, enabledRoles(), secureRng))} disabled={game.bag.length !== everyone.length}>
-          Deal again
-        </Pill>
+        {byHand < everyone.length && (
+          <Pill icon="dice" onClick={() => act('Deal again', (g) => dealBag(g, drawPool(), enabledRoles(), secureRng))}>
+            {byHand > 0 ? 'Deal the others again' : 'Deal again'}
+          </Pill>
+        )}
       </div>
-      {missing === 0 && unaware > 0 && (
+      {unaware > 0 && (
         <p>
           {unaware === everyone.length
             ? 'Anyone who does not scan is shown their character by you when night one opens, while all eyes are closed.'
@@ -281,7 +341,14 @@ function SetupDock({ game, dealt, open, onPass, onJoin }: { game: Game; dealt: b
       )}
       <p className="fine dim">Hold a seat to open it at any time. The eye covers and shows everyone.</p>
       {open ? (
-        <Secrets />
+        <>
+          <Secrets />
+          {checkBag(everyone.length, game.bag, enabledRoles()).issues.map((issue) => (
+            <p key={issue} className="fine dim">
+              {issue}
+            </p>
+          ))}
+        </>
       ) : (
         <button type="button" className="covered-line micro" onClick={() => openStore.set(true)}>
           <Icon name="eye-closed" /> Characters are covered. Tap to check them.
@@ -290,14 +357,20 @@ function SetupDock({ game, dealt, open, onPass, onJoin }: { game: Game; dealt: b
       <Cta
         className="cta--stay"
         icon="moon"
-        disabled={missing > 0}
+        disabled={noDemon || lacking > 0}
         onClick={() => {
           openStore.set(true);
           act('Begin the first night', (g) => startNight(g, enabledRoles(), secureRng));
         }}
       >
-        {missing > 0 ? (
-          <>{missing} without a character</>
+        {lacking > 0 ? (
+          <>
+            {lacking} more <em>to play</em>
+          </>
+        ) : noDemon ? (
+          <>
+            Nobody is <em>the Imp</em>
+          </>
         ) : (
           <>
             Begin <em>night one</em>

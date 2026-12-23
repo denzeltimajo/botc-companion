@@ -1,7 +1,7 @@
 import { checkWin, emptyDay, execute } from './day';
 import { clearTokens, log, placeToken } from './effects';
 import { autoAnswer, commitStep, nightSteps, type Step } from './night';
-import { checkBag, dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
+import { dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
 import { actingRole, seatById, seatName, players } from './seating';
 import { shuffle, uid, type Rng } from './random';
 import type { Game, NightState, RoleId, Seat, Win } from './types';
@@ -15,6 +15,7 @@ export const newSeat = (kind: Seat['kind'], name = ''): Seat => ({
   role: null,
   believes: null,
   told: null,
+  given: false,
   alive: true,
   shownDead: false,
   ghostVote: true,
@@ -30,6 +31,7 @@ export const createGame = (seats: Seat[] = []): Game => ({
   cycle: 0,
   seats,
   bag: [],
+  picked: [],
   bluffs: [],
   night: emptyNight(),
   day: emptyDay(),
@@ -61,6 +63,7 @@ export function addNames(game: Game, text: string): number {
 
 export function removeSeat(game: Game, id: string): void {
   game.seats = game.seats.filter((s) => s.id !== id);
+  tidyBag(game);
 }
 
 export function moveSeat(game: Game, id: string, to: number): void {
@@ -74,6 +77,7 @@ export function setSeatKind(game: Game, id: string, kind: Seat['kind']): void {
   const seat = seatById(game, id);
   if (!seat || seat.kind === kind) return;
   Object.assign(seat, { ...newSeat(kind, kind === 'empty' ? '' : seat.name), id });
+  tidyBag(game);
 }
 
 export function shuffleSeats(game: Game, rng: Rng): void {
@@ -82,42 +86,74 @@ export function shuffleSeats(game: Game, rng: Rng): void {
 
 // Characters ------------------------------------------------------------------------------------
 
-/**
- * Puts a random legal set in the bag, drawn only from `pool`. Characters in `keep` stay if they still fit.
- * A different bag takes back whatever was dealt from the old one.
- */
-export function fillBag(game: Game, pool: ReadonlySet<RoleId>, enabled: ReadonlySet<RoleId>, rng: Rng, keep: readonly RoleId[] = []): void {
-  const bag = generateBag(players(game).length, pool, rng, { keep, believable: enabled });
-  if (bag.length === game.bag.length && bag.every((id) => game.bag.includes(id))) return;
-  game.bag = bag;
-  game.bluffs = [];
-  for (const seat of players(game)) Object.assign(seat, { role: null, believes: null, told: null, tokens: [] });
+function takeBack(seat: Seat): void {
+  Object.assign(seat, { role: null, believes: null, told: null, given: false, tokens: [] });
 }
 
-/**
- * Brings the bag back in line after the table, or the characters that can be drawn, have changed.
- * Swaps out what no longer fits and leaves the rest alone. Does nothing when all is well.
- */
-export function refreshBag(game: Game, pool: ReadonlySet<RoleId>, enabled: ReadonlySet<RoleId>, rng: Rng): void {
+/** Once everyone has a character, those are the game. Anything left over goes back in the box. */
+function tidyBag(game: Game): void {
   const everyone = players(game);
-  const dealt = everyone.some((s) => s.role !== null);
-  // Someone is recording a real bag seat by seat. That is not ours to finish.
-  if (dealt && game.bag.length !== everyone.length) return;
-  const fits = game.bag.every((id) => pool.has(id));
-  if (fits && (dealt || checkBag(everyone.length, game.bag, enabled).ok)) return;
-  fillBag(game, pool, enabled, rng, game.bag);
+  if (game.stage !== 'setup' || everyone.length === 0 || everyone.some((s) => s.role === null)) return;
+  game.bag = everyone.map((s) => s.role!);
+  game.picked = game.picked.filter((id) => game.bag.includes(id));
 }
 
-/** Hands the bag out at random, then settles everything the storyteller has to decide before night one. */
-export function dealBag(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): void {
-  const order = dealOrder(game.bag, rng);
-  players(game).forEach((seat, i) => {
-    seat.role = order[i] ?? null;
-    seat.believes = null;
-    seat.told = null;
-    seat.tokens = [];
-  });
+/** What a new draw may not replace: characters picked by hand, and the ones given to a player by hand. */
+export const handPicked = (game: Game): RoleId[] => [...new Set([...game.picked, ...players(game).flatMap((s) => (s.given && s.role ? [s.role] : []))])];
+
+/** Everyone hands their character back. What is in the bag stays the same. */
+export function takeAllBack(game: Game): void {
+  for (const seat of players(game)) takeBack(seat);
+}
+
+/** Puts a character in the game, or takes it out again. Players who hold something else are not touched. */
+export function toggleInBag(game: Game, role: RoleId): void {
+  // There is always a Demon.
+  if (!game.bag.includes('imp')) game.bag.push('imp');
+  if (role === 'imp') return;
+  if (!game.bag.includes(role)) {
+    game.bag.push(role);
+    game.picked.push(role);
+    return;
+  }
+  game.bag = game.bag.filter((id) => id !== role);
+  game.picked = game.picked.filter((id) => id !== role);
+  for (const seat of players(game)) if (seat.role === role) takeBack(seat);
+}
+
+/** Empties the bag down to the Demon. */
+export function clearBag(game: Game): void {
+  game.bag = ['imp'];
+  game.picked = [];
+  takeAllBack(game);
+}
+
+/**
+ * Fills the bag at random from `pool`. Characters in `stay` are kept, and everything else that was in it goes back.
+ * Players keep what they have as long as it is still in the game.
+ */
+export function fillBag(game: Game, pool: ReadonlySet<RoleId>, enabled: ReadonlySet<RoleId>, rng: Rng, stay: readonly RoleId[] = []): void {
+  game.bag = generateBag(players(game).length, pool, rng, { chosen: stay, believable: enabled });
+  game.picked = game.picked.filter((id) => game.bag.includes(id));
+  for (const seat of players(game)) if (seat.role && !game.bag.includes(seat.role)) takeBack(seat);
+}
+
+/** Gives everyone who has nothing yet a character at random, after filling the bag up if there are too few in it. */
+export function dealRest(game: Game, pool: ReadonlySet<RoleId>, enabled: ReadonlySet<RoleId>, rng: Rng): void {
+  const everyone = players(game);
+  if (game.bag.length < everyone.length) fillBag(game, pool, enabled, rng, game.bag);
+  const left = dealOrder(
+    game.bag.filter((id) => !everyone.some((s) => s.role === id)),
+    rng,
+  );
+  for (const seat of everyone) if (seat.role === null) seat.role = left.shift() ?? null;
   settleSecrets(game, enabled, rng);
+}
+
+/** Deals everyone a character at random, except the players who were given theirs by hand. */
+export function dealBag(game: Game, pool: ReadonlySet<RoleId>, enabled: ReadonlySet<RoleId>, rng: Rng): void {
+  for (const seat of players(game)) if (!seat.given) takeBack(seat);
+  dealRest(game, pool, enabled, rng);
 }
 
 /** Drunk's belief, red herring and Demon bluffs. Keeps choices that are still valid. */
@@ -149,10 +185,16 @@ export function setHerring(game: Game, seatId: string | null): void {
 /** Gives a player a character by hand. A character already held elsewhere trades places. */
 export function assignRole(game: Game, seatId: string, role: RoleId | null, enabled: ReadonlySet<RoleId>, rng: Rng): void {
   const seat = seatById(game, seatId);
-  if (!seat || seat.role === role) return;
+  if (!seat) return;
+  if (seat.role === role) {
+    // Chosen on purpose, even though it was theirs already.
+    if (game.stage === 'setup' && role) seat.given = true;
+    return;
+  }
   if (game.stage === 'setup' && role) {
     const holder = players(game).find((s) => s.role === role);
-    if (holder) {
+    if (holder && !seat.role) takeBack(holder);
+    else if (holder) {
       holder.role = seat.role;
       if (holder.role !== 'drunk') holder.believes = null;
     }
@@ -160,7 +202,10 @@ export function assignRole(game: Game, seatId: string, role: RoleId | null, enab
   seat.role = role;
   if (role !== 'drunk') seat.believes = null;
   if (game.stage === 'setup') {
-    game.bag = players(game).flatMap((s) => (s.role ? [s.role] : []));
+    if (role) seat.given = true;
+    else takeBack(seat);
+    if (role && !game.bag.includes(role)) game.bag.push(role);
+    tidyBag(game);
     settleSecrets(game, enabled, rng);
   } else if (role === 'drunk' && !seat.believes) {
     seat.believes = pickBelief(game, enabled, rng);

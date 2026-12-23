@@ -61,7 +61,8 @@ interface GameState {
 
 const isGame = (value: unknown): value is Game => isObject(value) && value.v === 1 && Array.isArray(value.seats);
 
-export const gameStore = createStore<GameState>({ game: read(GAME_KEY, isGame) ?? createGame(), past: [] });
+// A game saved by an older version of the app may lack something newer.
+export const gameStore = createStore<GameState>({ game: { ...createGame(), ...read(GAME_KEY, isGame) }, past: [] });
 
 let saving: ReturnType<typeof setTimeout> | undefined;
 function saveSoon(): void {
@@ -198,6 +199,12 @@ export function allowRoles(ids: readonly RoleId[], allowed: boolean): void {
     leftOut: ROLE_IDS.filter((id) => (changes(id) ? !allowed : leftOut.includes(id))),
     enabled: allowed ? ROLE_IDS.filter((id) => enabled.includes(id) || changes(id)) : enabled,
   });
+}
+
+/** Lists a character in the players' guide, because it is about to be in the game. */
+export function listRole(id: RoleId): void {
+  const { enabled } = settingsStore.get();
+  if (!enabled.includes(id)) setSettings({ enabled: ROLE_IDS.filter((r) => r === id || enabled.includes(r)) });
 }
 
 // What is on screen right now -------------------------------------------------------------------

@@ -54,7 +54,7 @@ describe('public screen privacy', () => {
       const rng = seededRng(seed);
       const game = createGame(Array.from({ length: 5 + (seed % 11) }, (_, i) => newSeat('player', `Player ${i}`)));
       game.bag = generateBag(game.seats.length, ALL, rng);
-      dealBag(game, ALL, rng);
+      dealBag(game, ALL, ALL, rng);
       expectNoSecrets(game);
       for (let night = 0; night < 3 && alivePlayers(game).length > 3; night++) {
         startNight(game, ALL, rng);
