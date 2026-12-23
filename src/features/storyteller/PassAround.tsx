@@ -43,9 +43,9 @@ function Round({ onClose }: { onClose: () => void }) {
         <IconButton icon="close" label="Stop passing the phone" onClick={onClose} />
       </header>
       {held ? (
-        <div className="pass__role" aria-live="assertive">
-          <RoleIcon role={role.id} line={2.6} />
-          <p className="display">{role.name}</p>
+        <div className="pass__role" aria-live="assertive" data-team={role.team}>
+          <RoleIcon role={role.id} line={2.6} className="tint" />
+          <p className="display tint">{role.name}</p>
           <p>{role.ability}</p>
         </div>
       ) : (

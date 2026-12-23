@@ -59,7 +59,7 @@ export function Guide({ code }: { code: string }) {
           if (group.length === 0) return null;
           return (
             <section key={team} data-team={team}>
-              <h2 className="caps">
+              <h2 className="caps tint">
                 {TEAM_LABEL[team].many} <span className="numeral">{group.length}</span>
               </h2>
               <ul>
@@ -147,7 +147,7 @@ export function Guide({ code }: { code: string }) {
               <ol>
                 {order.map((id) => (
                   <li key={id}>
-                    <RoleIcon role={id} line={5} /> {roleName(id)}
+                    <RoleIcon role={id} line={5} tint /> {roleName(id)}
                   </li>
                 ))}
               </ol>
@@ -169,12 +169,12 @@ export function Guide({ code }: { code: string }) {
   );
 }
 
-/** Each card a shade darker than the last, from the first Townsfolk down to the Demon. */
+/** Paper tinted by team, each card a shade darker than the last, from the first Townsfolk down to the Demon. */
 function RoleCard({ role, index, total, tips, open, onToggle }: { role: Role; index: number; total: number; tips: boolean; open: boolean; onToggle: () => void }) {
-  const shade = 96 - (index / Math.max(1, total - 1)) * 34;
+  const shade = 95 - (index / Math.max(1, total - 1)) * 16;
   const good = role.team === 'townsfolk' || role.team === 'outsider';
   return (
-    <article id={`role-${role.id}`} className="rolecard" data-team={role.team} style={{ '--shade': `${shade.toFixed(1)}%` } as CSSProperties}>
+    <article id={`role-${role.id}`} className="rolecard" data-team={role.team} data-theme={role.team === 'demon' ? 'night' : 'day'} style={{ '--shade': `${shade.toFixed(1)}%` } as CSSProperties}>
       <span className="numeral rolecard__number" aria-hidden="true">
         {index + 1}
       </span>

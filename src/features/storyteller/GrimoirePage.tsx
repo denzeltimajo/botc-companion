@@ -17,7 +17,7 @@ import { NightDock } from './NightDock';
 import { PassAround } from './PassAround';
 import { SeatSheet } from './SeatSheet';
 import { Secrets } from './Secrets';
-import { editAnswer, openStore, tabStore } from './session';
+import { editAnswer, openStore, pickTargets, tabStore } from './session';
 
 export function GrimoirePage() {
   const game = useGame((g) => g);
@@ -47,8 +47,7 @@ export function GrimoirePage() {
     if (choice) {
       if (choice.notSelf && step.seats.includes(id)) return true;
       const had = answer.targets.includes(id);
-      const targets = had ? answer.targets.filter((t) => t !== id) : [...answer.targets, id].slice(-choice.count);
-      editAnswer(step, { targets }, true, `Choose ${seatName(game, id)}`);
+      pickTargets(step, had ? answer.targets.filter((t) => t !== id) : [...answer.targets, id].slice(-choice.count));
       return true;
     }
     if (pairTeamOf(step)) {
@@ -70,8 +69,8 @@ export function GrimoirePage() {
 
   const flagsFor = (id: string): TokenFlags => {
     if (step) {
-      if (!revealed) return {};
-      return { awake: step.seats.includes(id), target: answer?.targets.includes(id) ?? false };
+      // Covered, only whose turn it is. Who they chose would say which character they are.
+      return { awake: step.seats.includes(id), target: revealed && (answer?.targets.includes(id) ?? false) };
     }
     const today = byDay ? { nominated: hasNominated(game, id), accused: wasNominated(game, id) } : {};
     if (vote)
@@ -186,7 +185,9 @@ function Centre({ game, revealed }: { game: Game; revealed: boolean }) {
   if (stage === 'over')
     return (
       <div className="centre">
-        <span className="display">{game.win?.team === 'evil' ? 'Evil wins' : 'Good wins'}</span>
+        <span className="display tint" data-team={game.win?.team === 'evil' ? 'demon' : 'townsfolk'}>
+          {game.win?.team === 'evil' ? 'Evil wins' : 'Good wins'}
+        </span>
       </div>
     );
   const count = players(game).length;

@@ -35,7 +35,7 @@ export function SecretsPage() {
               {held.map((seat) => (
                 <li key={seat.id} data-dead={seat.alive ? undefined : ''}>
                   <span className="inplay__role">
-                    <RoleIcon role={seat.role!} line={4.4} />
+                    <RoleIcon role={seat.role!} line={4.4} tint />
                     <span className="caps">{identity(seat)}</span>
                   </span>
                   <span>{seatName(game, seat.id)}</span>

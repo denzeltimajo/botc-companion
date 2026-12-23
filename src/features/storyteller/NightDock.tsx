@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { act, createStore, enabledRoles, setSettings, useGame, useSettings } from '../../app/store';
+import { act, createStore, enabledRoles, setSettings, showingStore, useGame, useSettings } from '../../app/store';
 import type { ShowCard } from '../../game/cards';
 import { currentStep, finishStep, goToStep, previousStep, startDay } from '../../game/game';
 import { aliveDemon, isPoisoned, players, seatById, seatName } from '../../game/seating';
@@ -25,11 +25,11 @@ import { Cta, IconButton, Pill, Segments } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { RolePicker } from './RolePicker';
 import { NamePills, RoleChip } from './marks';
-import { editAnswer, linkStore, showCards, stopShowing } from './session';
+import { editAnswer, linkStore, setTargets, showStep, stopShowing } from './session';
 
-/** Steps whose cards have been shown, so the main button can move on to Next. */
+/** Cards that have been shown, so the main button can move on to Next. Once anything on them changes, they have not. */
 const shownStore = createStore<ReadonlySet<string>>(new Set());
-const shownKey = (game: Game, step: Step, part: string) => `${game.id}/${game.cycle}/${step.key}/${part}`;
+const shownKey = (game: Game, step: Step, cards: ShowCard[]) => `${game.id}/${game.cycle}/${step.key}/${JSON.stringify(cards)}`;
 const markShown = (key: string): void => shownStore.set(new Set([...shownStore.get(), key]));
 
 const INSTRUCTION: Partial<Record<RoleId, string>> = {
@@ -52,7 +52,6 @@ export function NightDock() {
   const at = steps.findIndex((s) => s.key === step.key);
   const answer = game.night.answers[step.key];
   const done = game.night.done.includes(step.key);
-  const viewer = step.seats[0];
   const names = step.seats.map((id) => seatName(game, id)).join(', ');
 
   // Normally prepared on arrival. Changing characters by hand can land here on a step that was never visited.
@@ -67,16 +66,18 @@ export function NightDock() {
   const next = () => act(`Finish ${stepTitle(step)}`, (g) => finishStep(g, enabledRoles(), secureRng));
   const upcoming = steps.slice(at + 1).find((s) => !game.night.done.includes(s.key)) ?? steps[steps.length - 1]!;
 
-  const cards = cardsFor(game, step, answer);
-  const question = cards.filter((c) => c.kind === 'choose');
-  const answers = cards.filter((c) => c.kind !== 'choose');
+  const answers = cardsFor(game, step, answer).filter((c) => c.kind !== 'choose');
+  const tells = answers.length > 0;
   const waiting = !done && isWaiting(step, answer);
-  const infoKey = shownKey(game, step, 'info');
+  const infoKey = shownKey(game, step, answers);
   const infoShown = shown.has(infoKey) || done;
+  const onScreen = showOn === 'screen' && linked;
+  // The question is up on the public screen, and the player is pointing. The storyteller's part is to tap those seats.
+  const asking = showingStore.use((s) => s?.on === 'screen' && s.step === step.key && s.part === 'question');
 
-  const show = (list: ShowCard[], key?: string) => {
-    showCards(list, { step: step.key, ...(viewer ? { viewer } : {}) });
-    if (key) markShown(key);
+  const tell = () => {
+    showStep(step, 'answer');
+    markShown(infoKey);
   };
 
   let main: ReactNode;
@@ -92,16 +93,41 @@ export function NightDock() {
         Wake <em>everyone</em>
       </Cta>
     );
+  else if (waiting && asking)
+    main = (
+      <p className="cta cta--quiet caps" role="status">
+        <span>
+          Tap who <em>{names}</em> points at
+        </span>
+        <Icon name="point" />
+      </p>
+    );
   else if (waiting)
     main = (
-      <Cta icon="hand" onClick={() => show(question)}>
-        Let <em>{names}</em> choose
+      <Cta icon={onScreen ? 'screen' : 'hand'} onClick={() => showStep(step, 'question')}>
+        {onScreen ? (
+          <>
+            Ask <em>{names}</em>
+          </>
+        ) : (
+          <>
+            Let <em>{names}</em> choose
+          </>
+        )}
       </Cta>
     );
-  else if (answers.length > 0 && !infoShown)
+  else if (tells && !infoShown)
     main = (
-      <Cta icon={showOn === 'screen' && linked ? 'screen' : 'phone'} onClick={() => show(answers, infoKey)}>
-        Show <em>{names}</em>
+      <Cta icon={onScreen ? 'screen' : 'phone'} onClick={tell}>
+        {pickedBy(step) ? (
+          <>
+            Show <em>result</em>
+          </>
+        ) : (
+          <>
+            Show <em>{names}</em>
+          </>
+        )}
       </Cta>
     );
   else
@@ -125,7 +151,10 @@ export function NightDock() {
               { value: 'phone', label: <Icon name="phone" />, name: 'On this phone' },
               { value: 'screen', label: <Icon name="screen" />, name: 'On the public screen' },
             ]}
-            onChange={(value) => setSettings({ showOn: value })}
+            onChange={(value) => {
+              stopShowing();
+              setSettings({ showOn: value });
+            }}
           />
         )}
       </header>
@@ -139,12 +168,19 @@ export function NightDock() {
         <IconButton icon="arrow-left" label="Previous step" disabled={at === 0} onClick={() => act(null, (g) => previousStep(g, enabledRoles(), secureRng))} />
         {main}
         {step.type !== 'dawn' && step.type !== 'dusk' && (
-          <IconButton icon={infoShown && answers.length > 0 ? 'phone' : 'arrow'} label={infoShown && answers.length > 0 ? 'Show again' : 'Skip to the next step'} onClick={() => (infoShown && answers.length > 0 ? show(answers) : next())} />
+          <IconButton
+            icon={infoShown && tells ? (onScreen ? 'screen' : 'phone') : 'arrow'}
+            label={infoShown && tells ? 'Show again' : 'Skip to the next step'}
+            onClick={infoShown && tells ? tell : next}
+          />
         )}
       </footer>
     </>
   );
 }
+
+/** The player makes a choice first, and is then told something about it. */
+const pickedBy = (step: Step): boolean => step.role === 'fortuneteller' || step.role === 'ravenkeeper';
 
 function stepTitle(step: Step): string {
   switch (step.type) {
@@ -192,7 +228,15 @@ function StepHeading({ game, step }: { game: Game; step: Step }) {
     );
   return (
     <div className="step">
-      {step.type === 'role' && step.role ? <RoleIcon role={step.role} line={3.6} /> : step.type === 'minions' ? <Icon name="players" line={3.6} /> : <RoleIcon role="imp" line={3.6} />}
+      {step.type === 'role' && step.role ? (
+        <RoleIcon role={step.role} line={3.6} tint />
+      ) : step.type === 'minions' ? (
+        <span data-team="minion" className="tint">
+          <Icon name="players" line={3.6} />
+        </span>
+      ) : (
+        <RoleIcon role="imp" line={3.6} tint />
+      )}
       <div>
         <h2 className="caps">{step.type === 'become' ? 'New Demon' : stepTitle(step)}</h2>
         <p className="step__who">
@@ -248,6 +292,7 @@ function StepBody({ game, step, answer, done }: { game: Game; step: Step; answer
   const registers = relevantRegisters(game, step, answer);
   const truth = givesInfo(step) ? truthLine(game, step, answer) : null;
   const ready = !choice || answer.targets.length >= choice.count;
+  const random = () => setTargets(step, randomTargets(game, step, secureRng), 'Choose at random');
   const showsRole = step.role === 'undertaker' || step.role === 'ravenkeeper';
 
   if (done)
@@ -264,11 +309,27 @@ function StepBody({ game, step, answer, done }: { game: Game; step: Step; answer
       {choice && (
         <div className="line">
           <p className="picked">
-            {answer.targets.length > 0 ? <b>{answer.targets.map(name).join(' + ')}</b> : <span className="dim">Tap {choice.count === 2 ? 'two seats' : 'a seat'}, or</span>}
+            {answer.targets.length === 0 ? (
+              <span className="dim">Tap {choice.count === 2 ? 'two seats' : 'a seat'}, or</span>
+            ) : (
+              <>
+                <b>{answer.targets.map(name).join(' + ')}</b>
+                {!ready && <span className="dim"> and…</span>}
+              </>
+            )}
           </p>
-          <Pill icon="dice" onClick={() => editAnswer(step, { targets: randomTargets(game, step, secureRng) }, true, 'Choose at random')}>
-            {ready ? 'Another' : 'Pick at random'}
-          </Pill>
+          {answer.targets.length === 0 ? (
+            <Pill icon="dice" onClick={random}>
+              Pick at random
+            </Pill>
+          ) : (
+            <>
+              <IconButton icon="dice" label="Pick at random" onClick={random} />
+              <Pill icon="close" onClick={() => setTargets(step, [], 'Clear the choice')}>
+                Clear
+              </Pill>
+            </>
+          )}
         </div>
       )}
 

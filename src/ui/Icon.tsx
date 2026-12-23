@@ -1,3 +1,4 @@
+import { teamOf } from '../game/roles';
 import type { RoleId } from '../game/types';
 
 const files = import.meta.glob<string>('../icons/*/*.svg', { query: '?raw', import: 'default', eager: true });
@@ -17,7 +18,7 @@ interface Props {
   label?: string;
 }
 
-function Drawing({ id, className, line, label }: Props & { id: string }) {
+function Drawing({ id, className, line, label, team }: Props & { id: string; team?: string }) {
   return (
     <svg
       viewBox="0 0 96 96"
@@ -26,6 +27,7 @@ function Drawing({ id, className, line, label }: Props & { id: string }) {
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
+      data-team={team}
       dangerouslySetInnerHTML={{ __html: shapes.get(id) ?? '' }}
     />
   );
@@ -39,4 +41,8 @@ export type IconName =
   | 'spent' | 'stop' | 'sun' | 'timer' | 'token' | 'trash' | 'turn' | 'undo' | 'voice' | 'volume';
 
 export const Icon = ({ name, ...rest }: Props & { name: IconName }) => <Drawing id={`ui/${name}`} {...rest} />;
-export const RoleIcon = ({ role, ...rest }: Props & { role: RoleId }) => <Drawing id={`roles/${role}`} {...rest} />;
+
+/** A character's drawing. `tint` colors it by team, for places where the character is not a secret. */
+export const RoleIcon = ({ role, tint, className, ...rest }: Props & { role: RoleId; tint?: boolean }) => (
+  <Drawing id={`roles/${role}`} className={`${tint ? 'tint ' : ''}${className ?? ''}`} {...(tint ? { team: teamOf(role) } : {})} {...rest} />
+);

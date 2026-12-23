@@ -1,7 +1,7 @@
 import { checkWin, emptyDay, execute } from './day';
 import { clearTokens, log, placeToken } from './effects';
 import { autoAnswer, commitStep, nightSteps, type Step } from './night';
-import { dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
+import { checkBag, dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
 import { seatById, seatName, players } from './seating';
 import { shuffle, uid, type Rng } from './random';
 import type { Game, NightState, RoleId, Seat, Win } from './types';
@@ -81,8 +81,30 @@ export function shuffleSeats(game: Game, rng: Rng): void {
 
 // Characters ------------------------------------------------------------------------------------
 
-export function fillBag(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): void {
-  game.bag = generateBag(players(game).length, enabled, rng);
+/**
+ * Puts a random legal set in the bag, drawn only from `pool`. Characters in `keep` stay if they still fit.
+ * A different bag takes back whatever was dealt from the old one.
+ */
+export function fillBag(game: Game, pool: ReadonlySet<RoleId>, enabled: ReadonlySet<RoleId>, rng: Rng, keep: readonly RoleId[] = []): void {
+  const bag = generateBag(players(game).length, pool, rng, { keep, believable: enabled });
+  if (bag.length === game.bag.length && bag.every((id) => game.bag.includes(id))) return;
+  game.bag = bag;
+  game.bluffs = [];
+  for (const seat of players(game)) Object.assign(seat, { role: null, believes: null, tokens: [] });
+}
+
+/**
+ * Brings the bag back in line after the table, or the characters that can be drawn, have changed.
+ * Swaps out what no longer fits and leaves the rest alone. Does nothing when all is well.
+ */
+export function refreshBag(game: Game, pool: ReadonlySet<RoleId>, enabled: ReadonlySet<RoleId>, rng: Rng): void {
+  const everyone = players(game);
+  const dealt = everyone.some((s) => s.role !== null);
+  // Someone is recording a real bag seat by seat. That is not ours to finish.
+  if (dealt && game.bag.length !== everyone.length) return;
+  const fits = game.bag.every((id) => pool.has(id));
+  if (fits && (dealt || checkBag(everyone.length, game.bag, enabled).ok)) return;
+  fillBag(game, pool, enabled, rng, game.bag);
 }
 
 /** Hands the bag out at random, then settles everything the storyteller has to decide before night one. */

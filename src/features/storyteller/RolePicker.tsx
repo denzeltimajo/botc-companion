@@ -28,7 +28,7 @@ export function RolePicker({ title, value, onPick, onClose, options = () => true
             <ul>
               {roles.map((role) => (
                 <li key={role.id}>
-                  <button type="button" aria-pressed={role.id === value} onClick={() => onPick(role.id)}>
+                  <button type="button" data-team={team} aria-pressed={role.id === value} onClick={() => onPick(role.id)}>
                     <RoleIcon role={role.id} line={4.4} />
                     <span className="caps">{role.name}</span>
                     {note?.(role.id) && <small>{note(role.id)}</small>}

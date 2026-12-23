@@ -74,6 +74,13 @@
   --key-ink: #000;
   --accent: var(--pale);
   --blood: #ff7159;
+  /* Good is blue, evil is red, two shades of each. Chosen to stay apart for color-blind players too. */
+  --townsfolk: #6aa5ff;
+  --outsider: #97e6f2;
+  --minion: #ff9c92;
+  --demon: #f7382c;
+  /* Drawn on top of a team color. */
+  --on-team: #000;
   --veil: rgb(0 0 0 / 0.42);
 }
 
@@ -90,7 +97,26 @@
   --key-ink: var(--pale);
   --accent: #000;
   --blood: #a3200f;
+  --townsfolk: #1a4fae;
+  --outsider: #0b7089;
+  --minion: #c0392b;
+  --demon: #72081a;
+  --on-team: #fff;
   --veil: rgb(233 233 228 / 0.62);
+}
+
+/* Anything that belongs to a character says which team, and picks up the color from here. */
+[data-team='townsfolk'] {
+  --team: var(--townsfolk);
+}
+[data-team='outsider'] {
+  --team: var(--outsider);
+}
+[data-team='minion'] {
+  --team: var(--minion);
+}
+[data-team='demon'] {
+  --team: var(--demon);
 }
 
 /* Reset ------------------------------------------------------------------------------------- */
@@ -226,6 +252,10 @@ a {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.tint {
+  color: var(--team);
 }
 
 /* Icons take their size from the text and their weight from --line. */

@@ -306,14 +306,19 @@ const inSeatOrder = (game: Game, ids: readonly string[]): string[] =>
 export function cardsFor(game: Game, step: Step, answer: Answer | undefined): ShowCard[] {
   if (step.type === 'minions') {
     const demons = players(game).filter((s) => s.role === 'imp');
-    const cards: ShowCard[] = [{ kind: 'seats', lead: 'This is the Demon', seats: demons.map((s) => s.id) }];
-    if (step.seats.length > 1) cards.push({ kind: 'seats', lead: 'These are the Minions', seats: inSeatOrder(game, step.seats) });
+    const cards: ShowCard[] = [{ kind: 'seats', lead: 'This is the Demon', seats: demons.map((s) => s.id), team: 'demon' }];
+    if (step.seats.length > 1) cards.push({ kind: 'seats', lead: 'These are the Minions', seats: inSeatOrder(game, step.seats), team: 'minion' });
     return cards;
   }
   if (step.type === 'demon') {
     const minions = players(game).filter((s) => s.role !== null && teamOf(s.role) === 'minion');
     return [
-      { kind: 'seats', lead: minions.length === 1 ? 'This is your Minion' : 'These are your Minions', seats: minions.map((s) => s.id) },
+      {
+        kind: 'seats',
+        lead: minions.length === 1 ? 'This is your Minion' : 'These are your Minions',
+        seats: minions.map((s) => s.id),
+        team: 'minion',
+      },
       { kind: 'roles', lead: 'These characters are not in play', roles: [...game.bluffs] },
     ];
   }
@@ -340,7 +345,7 @@ export function cardsFor(game: Game, step: Step, answer: Answer | undefined): Sh
       break;
     case 'empath':
       if (answer.number !== null)
-        cards.push({ kind: 'number', n: answer.number, note: 'of your two living neighbors are evil' });
+        cards.push({ kind: 'number', n: answer.number, note: `of your two living neighbors ${answer.number === 1 ? 'is' : 'are'} evil` });
       break;
     case 'fortuneteller':
       if (answer.yes !== null)

@@ -33,7 +33,7 @@ export const identity = (seat: Seat): string =>
 export function RoleChip({ role, onClick, children }: { role: RoleId | null; onClick?: () => void; children?: React.ReactNode }) {
   const inner = (
     <>
-      {role ? <RoleIcon role={role} line={4.6} /> : <Icon name="help" />}
+      {role ? <RoleIcon role={role} line={4.6} tint /> : <Icon name="help" />}
       <span className="caps">{children ?? (role ? roleName(role) : 'Choose')}</span>
       {onClick && <Icon name="pencil" className="chip__edit" />}
     </>

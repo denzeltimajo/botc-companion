@@ -109,8 +109,10 @@ export const useGame = <S>(select: (game: Game) => S): S => gameStore.use((s) =>
 // Settings --------------------------------------------------------------------------------------
 
 export interface Settings {
-  /** Characters allowed in this game and listed in the players' guide. */
+  /** Characters in this game as far as the players know: the ones listed in their guide. */
   enabled: RoleId[];
+  /** Characters the storyteller has quietly left out of the random draw. Players still see them in the guide. */
+  leftOut: RoleId[];
   /** Tips and tricks in the players' guide. */
   tips: boolean;
   /** Where cards for woken players appear. */
@@ -128,6 +130,7 @@ const SETTINGS_KEY = 'belfry.settings';
 
 const defaultSettings = (): Settings => ({
   enabled: [...ROLE_IDS],
+  leftOut: [],
   tips: true,
   showOn: 'phone',
   glow: 0.6,
@@ -144,6 +147,7 @@ function loadSettings(): Settings {
     ...base,
     ...saved,
     enabled: Array.isArray(saved.enabled) ? ROLE_IDS.filter((id) => saved.enabled!.includes(id) || id === 'imp') : base.enabled,
+    leftOut: Array.isArray(saved.leftOut) ? ROLE_IDS.filter((id) => saved.leftOut!.includes(id) && id !== 'imp') : base.leftOut,
     controls: { ...base.controls, ...saved.controls, timer: null },
   };
 }
@@ -176,6 +180,23 @@ export function toggleRole(id: RoleId): void {
   setSettings({ enabled: ROLE_IDS.filter((r) => (r === id ? !enabled.includes(r) : enabled.includes(r))) });
 }
 
+/** Characters the random draw may use. */
+export function drawPool(): ReadonlySet<RoleId> {
+  const { enabled, leftOut } = settingsStore.get();
+  return new Set(enabled.filter((id) => !leftOut.includes(id)));
+}
+
+/** Lets characters into the random draw, or leaves them out. Letting in one that is switched off in the guide switches it on. */
+export function allowRoles(ids: readonly RoleId[], allowed: boolean): void {
+  const { enabled, leftOut } = settingsStore.get();
+  // There is only one Demon, so it is always in.
+  const changes = (id: RoleId) => ids.includes(id) && id !== 'imp';
+  setSettings({
+    leftOut: ROLE_IDS.filter((id) => (changes(id) ? !allowed : leftOut.includes(id))),
+    enabled: allowed ? ROLE_IDS.filter((id) => enabled.includes(id) || changes(id)) : enabled,
+  });
+}
+
 // What is on screen right now -------------------------------------------------------------------
 
 export interface Showing {
@@ -184,6 +205,8 @@ export interface Showing {
   on: 'phone' | 'screen';
   /** The night step this belongs to, so a choice made on the card can be filed. */
   step: string | null;
+  /** Asking the player to choose, or telling them something. Null for a card that belongs to no step. */
+  part: 'question' | 'answer' | null;
   /** Who is looking at it. */
   viewer: string | null;
 }

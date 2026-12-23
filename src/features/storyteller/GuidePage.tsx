@@ -86,7 +86,7 @@ export function GuidePage() {
             {roles.map((role) => (
               <Switch key={role.id} checked={enabled.includes(role.id)} disabled={role.id === 'imp'} onChange={() => toggleRole(role.id)}>
                 <span className="switches__role">
-                  <RoleIcon role={role.id} line={4.2} />
+                  <RoleIcon role={role.id} line={4.2} tint />
                   <span className="caps">{role.name}</span>
                 </span>
               </Switch>

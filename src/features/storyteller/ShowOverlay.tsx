@@ -31,7 +31,9 @@ export function ShowOverlay() {
   const card = currentCard(showing);
 
   useEffect(() => {
-    setPicked([]);
+    // Carries on from any seat the storyteller has already tapped.
+    const opened = currentCard(showing);
+    setPicked(opened?.kind === 'choose' ? (opened.picked ?? []) : []);
     setLocked(false);
   }, [showing]);
 

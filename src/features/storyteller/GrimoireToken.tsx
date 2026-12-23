@@ -3,7 +3,7 @@ import { seatName } from '../../game/seating';
 import type { Game, Seat } from '../../game/types';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import type { RingLayout } from '../../ui/SeatRing';
-import { isEvilTeam, roleName, teamOf } from '../../game/roles';
+import { roleName, teamOf } from '../../game/roles';
 import { MarkIcon, identity, markTitle } from './marks';
 
 export interface TokenFlags {
@@ -49,7 +49,6 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
 
   // By day only the announced state is shown, so an unannounced death cannot be read off the storyteller's phone.
   const dead = revealed ? !seat.alive : seat.shownDead;
-  const evil = revealed && seat.role !== null && isEvilTeam(teamOf(seat.role));
   const roomy = layout.labelHeight >= 20;
   const marks = revealed ? seat.tokens : [];
 
@@ -59,13 +58,14 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
       type="button"
       className="token"
       data-revealed={revealed ? '' : undefined}
-      data-evil={evil ? '' : undefined}
+      data-team={revealed && seat.role ? teamOf(seat.role) : undefined}
       data-dead={dead ? '' : undefined}
       data-awake={flags.awake ? '' : undefined}
       data-target={flags.target ? '' : undefined}
       data-current={flags.current ? '' : undefined}
       data-voted={flags.voted ? '' : undefined}
       data-muted={flags.muted ? '' : undefined}
+      aria-pressed={flags.target ? true : undefined}
       aria-label={[name, revealed ? identity(seat) : null, dead ? 'dead' : null, flags.voted ? 'voted' : null].filter(Boolean).join(', ')}
       onPointerDown={() => {
         held.current = false;

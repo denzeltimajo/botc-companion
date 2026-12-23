@@ -79,8 +79,10 @@ function NightCard({ state }: { state: PublicState }) {
     believes: secrets.get(s.id)?.believes ?? null,
     tokens: secrets.get(s.id)?.tokens ?? [],
   }));
+  // A new card fades in. A seat being marked on the same card does not.
+  const same = JSON.stringify(state.card, (field, value: unknown) => (field === 'picked' ? undefined : value));
   return (
-    <div className="scene__card" key={JSON.stringify(state.card)}>
+    <div className="scene__card" key={same}>
       <PlayerCard card={state.card} seats={seats} place={place(state)} large />
     </div>
   );
@@ -271,7 +273,7 @@ function Centre({ state }: { state: PublicState }): ReactNode {
     case 'over':
       return (
         <div className="hub">
-          <p className="display hub__title">
+          <p className="display hub__title tint" data-team={state.win?.team === 'evil' ? 'demon' : 'townsfolk'}>
             <Cut text={state.win?.team === 'evil' ? 'Evil wins' : 'Good wins'} cuts={[{ at: 46, lean: 2, slip: 0.05 }]} />
           </p>
           <p className="caps">{state.win?.reason}</p>

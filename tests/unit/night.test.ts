@@ -279,6 +279,31 @@ describe('cards', () => {
     expect(firsts.size).toBe(2);
   });
 
+  it('colors a seat by team only on cards that already say which team it is', () => {
+    const game = table('washerwoman', 'librarian', 'investigator', 'drunk', 'butler', 'poisoner', 'spy', 'recluse', 'fortuneteller', 'imp');
+    seat(game, 3).believes = 'chef';
+    game.bluffs = ['monk', 'saint', 'virgin'];
+    startNight(game, ALL, seededRng(5));
+    let named = 0;
+    for (let guard = 0; currentStep(game).type !== 'dawn' && guard < 30; guard++) {
+      const step = currentStep(game);
+      if (step.role === 'fortuneteller') choose(game, step, ['s1', 's9']);
+      for (const card of cardsFor(game, step, game.night.answers[step.key])) {
+        if (card.kind !== 'seats') {
+          expect(card).not.toHaveProperty('team');
+          continue;
+        }
+        if (card.role) expect(card.team, `${step.role} must not give a player away`).toBeUndefined();
+        else {
+          named++;
+          for (const id of card.seats) expect(teamOf(game.seats.find((s) => s.id === id)!.role!)).toBe(card.team);
+        }
+      }
+      finishStep(game, ALL, seededRng(guard));
+    }
+    expect(named).toBe(3);
+  });
+
   it('only offers misregister switches that change the result', () => {
     const game = table('empath', 'recluse', 'chef', 'monk', 'imp');
     startNight(game, ALL, seededRng(1));

@@ -428,3 +428,8 @@
 .scene__card .spot > span {
   font-size: clamp(13px, calc(var(--t) * 0.195 * var(--aspect, 1)), 54px);
 }
+/* Whoever is meant has to be plain from the far side of the table. */
+.scene__card .spot[data-marked] {
+  background: color-mix(in srgb, var(--team, currentColor) 30%, #000);
+  box-shadow: 0 0 0 max(3px, calc(var(--t) * 0.035)) var(--team, currentColor);
+}

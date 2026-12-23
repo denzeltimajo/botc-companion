@@ -2,9 +2,11 @@ import { act, createStore, enabledRoles, gameStore, settingsStore, showingStore,
 import type { ShowCard } from '../../game/cards';
 import { TOKEN_LABEL } from '../../game/effects';
 import { guideUrl } from '../../game/guideLink';
-import { blankAnswer, fillAnswer, type Step } from '../../game/night';
+import { currentStep } from '../../game/game';
+import { blankAnswer, cardsFor, fillAnswer, type Step } from '../../game/night';
 import { toPublicState } from '../../game/publicState';
 import { secureRng } from '../../game/random';
+import { seatName } from '../../game/seating';
 import type { Answer, TokenKind } from '../../game/types';
 import { ScreenLink, type LinkSnapshot } from '../../net/screenLink';
 
@@ -36,10 +38,9 @@ export function startBroadcast(): () => void {
   const push = () => {
     queued = false;
     const { controls, tips } = settingsStore.get();
-    const showing = showingStore.get();
     screenLink().push(
       toPublicState(gameStore.get().game, controls, {
-        card: showing?.on === 'screen' ? (showing.cards[showing.index] ?? null) : null,
+        card: cardOnScreen(),
         guide: currentGuideUrl(),
         tips,
         now: Date.now(),
@@ -61,18 +62,53 @@ const screenLinked = (): boolean => linkStore.get().status === 'linked';
 
 // Cards for players -----------------------------------------------------------------------------
 
+/** Whether cards go to the public screen right now. */
+const usesScreen = (): boolean => settingsStore.get().showOn === 'screen' && screenLinked() && gameStore.get().game.stage === 'night';
+
+type Part = NonNullable<Showing['part']>;
+
+const isQuestion = (card: ShowCard): boolean => card.kind === 'choose';
+
+/** The cards of one part of a night step, worked out from the game as it is now. */
+function stepCards(step: Step, part: Part): ShowCard[] {
+  const { game } = gameStore.get();
+  const answer = game.night.answers[step.key];
+  return cardsFor(game, step, answer)
+    .filter((card) => isQuestion(card) === (part === 'question'))
+    .map((card) => (card.kind === 'choose' ? { ...card, picked: [...(answer?.targets ?? [])] } : card));
+}
+
+/**
+ * What the public screen shows a woken player. A question follows the game, so a seat tapped in the grimoire is marked
+ * there at once. An answer stays exactly as it was shown: following along while the storyteller changes a pair of
+ * players would leave one of them on screen alone, and give them away.
+ */
+export function cardOnScreen(): ShowCard | null {
+  const showing = showingStore.get();
+  if (showing?.on !== 'screen') return null;
+  const { game } = gameStore.get();
+  if (showing.part === 'question' && game.stage === 'night') {
+    const step = currentStep(game);
+    return step.key === showing.step ? (stepCards(step, 'question')[showing.index] ?? null) : null;
+  }
+  return showing.cards[showing.index] ?? null;
+}
+
 /** Shows cards to a woken player, on the public screen if the storyteller prefers that and one is connected. */
-export function showCards(cards: ShowCard[], options: { step?: string; viewer?: string } = {}): void {
+export function showCards(cards: ShowCard[], options: { step?: string; part?: Part; viewer?: string } = {}): void {
   if (cards.length === 0) return;
-  const wantsScreen = settingsStore.get().showOn === 'screen' && screenLinked() && gameStore.get().game.stage === 'night';
-  const showing: Showing = {
+  showingStore.set({
     cards,
     index: 0,
-    on: wantsScreen ? 'screen' : 'phone',
+    on: usesScreen() ? 'screen' : 'phone',
     step: options.step ?? null,
+    part: options.part ?? null,
     viewer: options.viewer ?? null,
-  };
-  showingStore.set(showing);
+  });
+}
+
+export function showStep(step: Step, part: Part): void {
+  showCards(stepCards(step, part), { step: step.key, part, ...(step.seats[0] ? { viewer: step.seats[0] } : {}) });
 }
 
 export const stopShowing = (): void => showingStore.set(null);
@@ -85,4 +121,20 @@ export function editAnswer(step: Step, patch: Partial<Answer>, refill: boolean, 
     const next = { ...(game.night.answers[step.key] ?? blankAnswer()), ...patch };
     game.night.answers[step.key] = refill ? fillAnswer(game, step, next, enabledRoles(), secureRng) : next;
   });
+}
+
+/**
+ * Records who a woken player chose, tapped in the grimoire. With cards on the public screen the question opens there and
+ * marks every seat as it is tapped, so the player can see that the storyteller got the right people before the result.
+ */
+export function pickTargets(step: Step, targets: string[]): void {
+  const { game } = gameStore.get();
+  editAnswer(step, { targets }, true, targets.length > 0 ? `Choose ${targets.map((id) => seatName(game, id)).join(' and ')}` : 'Clear the choice');
+  if (usesScreen()) showStep(step, 'question');
+}
+
+/** A choice nobody made: drawn at random, or cleared again. Only touches the public screen if this player is already looking at it. */
+export function setTargets(step: Step, targets: string[], label: string): void {
+  editAnswer(step, { targets }, true, label);
+  if (showingStore.get()?.on === 'screen' && showingStore.get()?.step === step.key) showStep(step, 'question');
 }

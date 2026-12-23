@@ -1,5 +1,5 @@
 import { pick, sample, shuffle, type Rng } from './random';
-import { ROLES, alignmentOf, roleName, teamOf } from './roles';
+import { ROLES, TEAM_LABEL, alignmentOf, roleName, teamOf } from './roles';
 import { players } from './seating';
 import type { Game, RoleId, Team } from './types';
 
@@ -49,37 +49,56 @@ export function countTeams(bag: readonly RoleId[]): Counts {
 const poolOf = (team: Team, enabled: ReadonlySet<RoleId>): RoleId[] =>
   ROLES.filter((r) => r.team === team && enabled.has(r.id)).map((r) => r.id);
 
+interface DrawOptions {
+  /** Already in the bag. They stay in unless they no longer fit, so leaving one character out does not reshuffle the rest. */
+  keep?: readonly RoleId[];
+  /** Townsfolk a Drunk could believe in. May be wider than the characters that can be drawn. */
+  believable?: ReadonlySet<RoleId>;
+}
+
 /**
- * A random legal set of characters for this table.
- * Shorter than `playerCount` only when too many characters are switched off.
+ * A random legal set of characters for this table, using only the ones in `pool`.
+ * Shorter than `playerCount` only when the pool is too small.
  */
-export function generateBag(playerCount: number, enabled: ReadonlySet<RoleId>, rng: Rng): RoleId[] {
+export function generateBag(playerCount: number, pool: ReadonlySet<RoleId>, rng: Rng, options: DrawOptions = {}): RoleId[] {
+  const { keep = [], believable = pool } = options;
   const base = baseCounts(playerCount);
-  const outsiders = poolOf('outsider', enabled);
-  const townsfolk = poolOf('townsfolk', enabled);
-  const minions = poolOf('minion', enabled);
+  const outsiders = poolOf('outsider', pool);
+  const townsfolk = poolOf('townsfolk', pool);
+  const minions = poolOf('minion', pool);
+  const draw = (from: RoleId[], count: number): RoleId[] =>
+    [
+      ...shuffle(
+        from.filter((id) => keep.includes(id)),
+        rng,
+      ),
+      ...shuffle(
+        from.filter((id) => !keep.includes(id)),
+        rng,
+      ),
+    ].slice(0, Math.max(0, count));
 
   // The Baron only fits when there are two more Outsiders to add.
   const baronFits = outsiders.length >= base.outsider + 2;
-  let evil = sample(
+  let evil = draw(
     minions.filter((id) => id !== 'baron' || baronFits),
     base.minion,
-    rng,
   );
   if (evil.length < base.minion && !evil.includes('baron') && minions.includes('baron')) evil = [...evil, 'baron'];
 
   const counts = expectedCounts(playerCount, evil);
-  let chosenOutsiders = sample(outsiders, counts.outsider, rng);
+  let chosenOutsiders = draw(outsiders, counts.outsider);
   // Any Outsider we cannot supply is replaced by a Townsfolk so nobody is left without a character.
   const townsfolkNeeded = counts.townsfolk + (counts.outsider - chosenOutsiders.length) + (base.minion - evil.length);
+  const chosenTownsfolk = draw(townsfolk, townsfolkNeeded);
 
-  // The Drunk needs a spare Townsfolk to impersonate.
-  if (chosenOutsiders.includes('drunk') && townsfolk.length <= townsfolkNeeded) {
+  // The Drunk needs a Townsfolk nobody holds to believe in.
+  if (chosenOutsiders.includes('drunk') && spareTownsfolk(chosenTownsfolk, believable).length === 0) {
     const spare = outsiders.find((id) => id !== 'drunk' && !chosenOutsiders.includes(id));
     if (spare) chosenOutsiders = chosenOutsiders.map((id) => (id === 'drunk' ? spare : id));
   }
 
-  return [...sample(townsfolk, townsfolkNeeded, rng), ...chosenOutsiders, ...evil, 'imp'];
+  return [...chosenTownsfolk, ...chosenOutsiders, ...evil, 'imp'];
 }
 
 export interface BagCheck {
@@ -103,6 +122,17 @@ export function checkBag(playerCount: number, bag: readonly RoleId[], enabled: R
   for (const id of bag) if (!enabled.has(id)) issues.push(`${roleName(id)} is in the bag but switched off in the players’ guide.`);
   const matches = (Object.keys(counts) as Team[]).every((team) => counts[team] === expected[team]);
   return { counts, expected, ok: issues.length === 0 && matches, issues };
+}
+
+/** What to allow so that the draw can fill a standard bag. Empty when there is enough to draw from. */
+export function missingFromPool(playerCount: number, bag: readonly RoleId[], pool: ReadonlySet<RoleId>): string[] {
+  const expected = expectedCounts(playerCount, bag);
+  return (['townsfolk', 'outsider', 'minion'] as const).flatMap((team) => {
+    const missing = expected[team] - poolOf(team, pool).length;
+    if (missing <= 0) return [];
+    const { one, many } = TEAM_LABEL[team];
+    return [`Allow ${missing} more ${missing === 1 ? one : many}${bag.length < playerCount ? '' : ' for a standard game'}.`];
+  });
 }
 
 const spareTownsfolk = (inPlay: readonly RoleId[], enabled: ReadonlySet<RoleId>): RoleId[] =>
