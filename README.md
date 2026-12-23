@@ -56,7 +56,7 @@ npm run build
 
 ## Publishing
 
-Pushing to `main` tests, builds and publishes the site with GitHub Pages (`.github/workflows/deploy.yml`). The repository needs **Settings → Pages → Source** set to **GitHub Actions** once. The build uses relative paths, so it works under any repository name.
+Pushing to `main` tests, builds and publishes the site with GitHub Pages (`.github/workflows/deploy.yml`). The repository needs **Settings → Pages → Source** set to **GitHub Actions** once. With **Deploy from a branch** instead, GitHub publishes the raw source files and visitors see a blank page. The build uses relative paths, so it works under any repository name.
 
 ## How it is put together
 
