@@ -69,30 +69,31 @@ interface StringSample {
 
 /** Karplus-Strong: a burst of noise going round a loop one period long, losing its edge each time. */
 function stringSample(ctx: BaseAudioContext, frequency: number): StringSample {
-  const seconds = Math.min(3.2, 1.2 + 300 / frequency);
-  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
+  /** Time to fade by 60 dB. Low strings ring longer. */
+  const ring = 1.3 + 160 / frequency;
+  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * ring), ctx.sampleRate);
   const data = buffer.getChannelData(0);
-  const size = Math.round(ctx.sampleRate / frequency - 0.5);
+  const size = Math.round(ctx.sampleRate / frequency + 0.5);
   const loop = new Float32Array(size);
   let smooth = 0;
   for (let i = 0; i < size; i++) {
     smooth = smooth * 0.55 + (Math.random() * 2 - 1) * 0.45;
     loop[i] = smooth;
   }
-  const loss = 0.996 - Math.min(0.01, frequency / 120000);
+  const loss = 10 ** (-3 / (ring * frequency));
   let at = 0;
   let peak = 0;
   for (let i = 0; i < data.length; i++) {
     const next = (at + 1) % size;
     data[i] = loop[at]!;
     peak = Math.max(peak, Math.abs(loop[at]!));
-    // Averaging two samples delays the loop by another half sample.
+    // Averaging with the next, newer sample shortens the loop by half a sample.
     loop[at] = (loop[at]! + loop[next]!) * 0.5 * loss;
     at = next;
   }
   const fade = Math.floor(ctx.sampleRate * 0.15);
   for (let i = 0; i < data.length; i++) data[i] = (data[i]! / (peak || 1)) * Math.min(1, (data.length - i) / fade);
-  return { buffer, rate: (frequency * (size + 0.5)) / ctx.sampleRate };
+  return { buffer, rate: (frequency * (size - 0.5)) / ctx.sampleRate };
 }
 
 /** Shared between tracks: buffers are expensive to compute and never change. */
@@ -176,7 +177,7 @@ export function createKit(ctx: BaseAudioContext, output: AudioNode, wetness = 0.
       const tone = ctx.createBiquadFilter();
       tone.type = 'lowpass';
       tone.frequency.value = 900 + 3600 * velocity;
-      source.connect(tone).connect(out(velocity * 0.42, 0.5));
+      source.connect(tone).connect(out(velocity * 0.6, 0.5));
       source.start(at);
     },
     box(note, at, velocity = 0.5) {

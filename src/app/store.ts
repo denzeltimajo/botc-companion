@@ -1,0 +1,194 @@
+import { produce, setAutoFreeze } from 'immer';
+import { useSyncExternalStore } from 'react';
+import type { ShowCard } from '../game/cards';
+import { createGame } from '../game/game';
+import { defaultControls, type ScreenControls } from '../game/publicState';
+import { ROLE_IDS, type Game, type RoleId } from '../game/types';
+
+setAutoFreeze(true);
+
+/** A value React can subscribe to. */
+export function createStore<T>(initial: T) {
+  let value = initial;
+  const listeners = new Set<() => void>();
+  const store = {
+    get: () => value,
+    set(next: T) {
+      if (Object.is(next, value)) return;
+      value = next;
+      listeners.forEach((l) => l());
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    use<S>(select: (value: T) => S): S {
+      return useSyncExternalStore(store.subscribe, () => select(value));
+    },
+  };
+  return store;
+}
+
+function read<T>(key: string, check: (value: unknown) => value is T): T | null {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
+    return check(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage full or blocked. The game carries on in memory.
+  }
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+
+// The game --------------------------------------------------------------------------------------
+
+const GAME_KEY = 'belfry.game';
+const HISTORY = 80;
+
+interface GameState {
+  game: Game;
+  /** Earlier versions, newest last. */
+  past: Array<{ game: Game; label: string }>;
+}
+
+const isGame = (value: unknown): value is Game => isObject(value) && value.v === 1 && Array.isArray(value.seats);
+
+export const gameStore = createStore<GameState>({ game: read(GAME_KEY, isGame) ?? createGame(), past: [] });
+
+let saving: ReturnType<typeof setTimeout> | undefined;
+function saveSoon(): void {
+  clearTimeout(saving);
+  saving = setTimeout(() => write(GAME_KEY, gameStore.get().game), 150);
+}
+const saveNow = () => {
+  if (saving !== undefined) write(GAME_KEY, gameStore.get().game);
+};
+addEventListener('pagehide', saveNow);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveNow();
+});
+
+/**
+ * Changes the game. The label names the step for the undo button.
+ * Without a label the change is not undoable on its own, for things like the moving vote hand.
+ */
+export function act(label: string | null, recipe: (game: Game) => void): void {
+  const { game, past } = gameStore.get();
+  const next = produce(game, (draft) => {
+    recipe(draft as Game);
+  });
+  if (next === game) return;
+  gameStore.set({ game: next, past: label === null ? past : [...past.slice(1 - HISTORY), { game, label }] });
+  saveSoon();
+}
+
+export function undo(): void {
+  const { past } = gameStore.get();
+  const last = past[past.length - 1];
+  if (!last) return;
+  gameStore.set({ game: last.game, past: past.slice(0, -1) });
+  saveSoon();
+}
+
+/** Replaces the whole game, for example to start again. */
+export function replaceGame(game: Game): void {
+  gameStore.set({ game, past: [] });
+  saveSoon();
+}
+
+export const useGame = <S>(select: (game: Game) => S): S => gameStore.use((s) => select(s.game));
+
+// Settings --------------------------------------------------------------------------------------
+
+export interface Settings {
+  /** Characters allowed in this game and listed in the players' guide. */
+  enabled: RoleId[];
+  /** Tips and tricks in the players' guide. */
+  tips: boolean;
+  /** Where cards for woken players appear. */
+  showOn: 'phone' | 'screen';
+  /** Brightness of the dark cards, 0.2 to 1. */
+  glow: number;
+  /** Turns the storyteller's own ring, 0 to 1 clockwise. */
+  turn: number;
+  controls: ScreenControls;
+  /** Last public screen, for rejoining. */
+  screenCode: string;
+}
+
+const SETTINGS_KEY = 'belfry.settings';
+
+const defaultSettings = (): Settings => ({
+  enabled: [...ROLE_IDS],
+  tips: true,
+  showOn: 'phone',
+  glow: 0.6,
+  turn: 0,
+  controls: defaultControls(),
+  screenCode: '',
+});
+
+function loadSettings(): Settings {
+  const base = defaultSettings();
+  const saved = read(SETTINGS_KEY, (v): v is Partial<Settings> => isObject(v));
+  if (!saved) return base;
+  return {
+    ...base,
+    ...saved,
+    enabled: Array.isArray(saved.enabled) ? ROLE_IDS.filter((id) => saved.enabled!.includes(id) || id === 'imp') : base.enabled,
+    controls: { ...base.controls, ...saved.controls, timer: null },
+  };
+}
+
+export const settingsStore = createStore<Settings>(loadSettings());
+
+export function setSettings(patch: Partial<Settings>): void {
+  settingsStore.set({ ...settingsStore.get(), ...patch });
+  write(SETTINGS_KEY, settingsStore.get());
+}
+
+export function setControls(patch: Partial<ScreenControls>): void {
+  setSettings({ controls: { ...settingsStore.get().controls, ...patch } });
+}
+
+export const useSettings = <S>(select: (settings: Settings) => S): S => settingsStore.use(select);
+
+let enabledCache: { list: RoleId[]; set: ReadonlySet<RoleId> } | null = null;
+/** The enabled characters as a set. Stable while the list does not change. */
+export function enabledRoles(): ReadonlySet<RoleId> {
+  const list = settingsStore.get().enabled;
+  if (enabledCache?.list !== list) enabledCache = { list, set: new Set(list) };
+  return enabledCache!.set;
+}
+
+export function toggleRole(id: RoleId): void {
+  // There is only one Demon, so it cannot be switched off.
+  if (id === 'imp') return;
+  const { enabled } = settingsStore.get();
+  setSettings({ enabled: ROLE_IDS.filter((r) => (r === id ? !enabled.includes(r) : enabled.includes(r))) });
+}
+
+// What is on screen right now -------------------------------------------------------------------
+
+export interface Showing {
+  cards: ShowCard[];
+  index: number;
+  on: 'phone' | 'screen';
+  /** The night step this belongs to, so a choice made on the card can be filed. */
+  step: string | null;
+  /** Who is looking at it. */
+  viewer: string | null;
+}
+
+/** A card currently shown to a player. Never saved, so a reload always lands back in a safe place. */
+export const showingStore = createStore<Showing | null>(null);
+
+export const currentCard = (showing: Showing | null): ShowCard | null => showing?.cards[showing.index] ?? null;
