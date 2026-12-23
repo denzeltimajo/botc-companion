@@ -10,7 +10,8 @@
 }
 .guide > .marquee {
   max-width: none;
-  margin-bottom: var(--safe-bottom);
+  /* Leaves the end of the page clear for the button back to the list. */
+  margin-bottom: calc(86px + var(--safe-bottom));
 }
 .guide__top {
   position: relative;
@@ -56,7 +57,11 @@
   line-height: 1.4;
 }
 
+.guide__index:focus {
+  outline: none;
+}
 .guide__index {
+  scroll-margin-top: calc(18px + var(--safe-top));
   display: grid;
   gap: 30px;
   padding: 6px var(--gutter) 46px;
@@ -111,6 +116,7 @@
 
 .guide__cards {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 0 12px 58px;
 }
@@ -118,10 +124,14 @@
   position: relative;
   scroll-margin-top: 10px;
   padding: 18px 18px 20px;
-  background: hsl(var(--paper, 70 5%) var(--shade));
+  --sheet: hsl(var(--paper, 70 5%) var(--shade));
+  background: var(--sheet);
   color: #000;
-  /* Inks a little deeper than elsewhere, so that small labels stay readable on the tinted paper. */
-  --outsider: #0a6076;
+}
+/* Inks a little deeper than elsewhere, so that small labels stay readable on the tinted paper. */
+.rolecard[data-theme='day'] {
+  --townsfolk: #184aa4;
+  --outsider: #085566;
   --minion: #931f14;
 }
 .rolecard[data-team='townsfolk'] {
@@ -153,7 +163,8 @@
 }
 .rolecard h2 {
   margin-top: 8px;
-  font-size: clamp(50px, 14.5vw, 84px);
+  /* As large as "Washerwoman" allows. */
+  font-size: clamp(38px, 13vw, 84px);
 }
 .rolecard__ability {
   max-width: 36ch;
@@ -205,6 +216,7 @@
   border-bottom: 1px solid rgb(0 0 0 / 0.18);
 }
 .rolecard[data-team='demon'] {
+  --sheet: #000;
   background: #000;
   color: #fff;
   box-shadow: inset 0 0 0 1px var(--team);
@@ -214,6 +226,179 @@
 }
 .rolecard[data-team='demon'] li {
   border-color: rgb(255 255 255 / 0.16);
+}
+
+/* A moment from a made-up game. Never folded away. */
+.example {
+  display: grid;
+  gap: 14px;
+  max-width: 60ch;
+  margin: 26px 0 14px;
+}
+.example h3 {
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgb(0 0 0 / 0.4);
+  font-size: 24px;
+  font-weight: 600;
+}
+.example__scene {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.example__seats {
+  --gap: 6px;
+  isolation: isolate;
+  display: flex;
+  gap: var(--gap);
+}
+.example__seats li {
+  position: relative;
+  flex: 0 1 72px;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  font-size: 13.5px;
+  line-height: 1.15;
+  text-align: center;
+}
+/* Side by side at the table. */
+.example__seats[data-row] li + li::before {
+  content: '';
+  position: absolute;
+  top: 30px;
+  right: 50%;
+  z-index: -1;
+  width: calc(100% + var(--gap));
+  height: 1px;
+  background: currentColor;
+}
+.example__oval {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(48px, 100%);
+  aspect-ratio: 4 / 5;
+  margin-bottom: 6px;
+  border: 1px solid var(--team);
+  border-radius: 50%;
+  background: var(--sheet);
+  color: var(--team);
+  font-size: 31px;
+}
+.example__seats b {
+  font-weight: 600;
+}
+.example__seats small {
+  color: var(--team);
+  font-size: 11.5px;
+}
+.example__seats [data-marked] .example__oval {
+  border-width: 3px;
+  background: color-mix(in srgb, var(--team) 20%, var(--sheet));
+}
+.example__seats [data-you] .example__oval {
+  background: var(--team);
+  color: var(--on-team);
+}
+.example__seats [data-you][data-marked] .example__oval {
+  box-shadow: inset 0 0 0 2px var(--sheet);
+}
+.example__seats [data-dead] .example__oval::after {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 1.5px;
+  background: currentColor;
+  rotate: -51deg;
+}
+.example__badge,
+.example__belief {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 15px;
+}
+.example__badge {
+  right: -6px;
+  bottom: -2px;
+  background: var(--fg);
+  color: var(--bg);
+}
+.example__belief {
+  left: -9px;
+  top: -3px;
+  border: 1px solid var(--team);
+  background: var(--sheet);
+  color: var(--team);
+}
+.example__card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 11px 14px 14px;
+  background: #000;
+  color: var(--pale);
+}
+.example__card .micro {
+  grid-column: 1 / -1;
+  color: var(--dim);
+}
+.example__sign {
+  display: grid;
+  min-width: 40px;
+  justify-items: center;
+}
+.example__sign .icon {
+  font-size: 44px;
+}
+.example__sign .numeral {
+  font-size: 46px;
+  line-height: 1;
+}
+.example__card .caps {
+  font-size: 19px;
+  line-height: 1.12;
+}
+.example__card em {
+  display: block;
+}
+.example__story {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+/* Follows along once the list is out of sight. */
+.guide__back {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  bottom: calc(16px + var(--safe-bottom));
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 24px 2px 20px;
+  border: 1px solid var(--pale);
+  border-radius: 50%;
+  background: #000;
+  color: var(--pale);
+  font-size: 21px;
+  white-space: nowrap;
+  animation: enter-up 0.35s var(--ease);
+}
+.guide__back .icon {
+  font-size: 22px;
 }
 
 .guide__plain {
@@ -309,6 +494,14 @@
   --line: 4;
 }
 @media (min-width: 700px) {
+  .example {
+    grid-template-columns: 1fr 1fr;
+    gap: 18px 30px;
+    max-width: none;
+  }
+  .example h3 {
+    grid-column: 1 / -1;
+  }
   .guide__cards {
     gap: 16px;
   }
@@ -326,6 +519,7 @@
 }
 @media print {
   .guide__burst,
+  .guide__back,
   .marquee,
   .rolecard .link {
     display: none;

@@ -29,9 +29,9 @@ const ROLE_DATA: Record<RoleId, Omit<Role, 'id'>> = {
     name: 'Washerwoman',
     team: 'townsfolk',
     wakes: 'first',
-    ability: 'You start knowing a Townsfolk character and two players, one of whom is that character.',
+    ability: 'On the first night you are shown two players and one Townsfolk character. One of those two players is that character.',
     how: [
-      'On the first night the storyteller shows you one Townsfolk character and two players. One of them is that character. The other is there to make you work for it.',
+      'You are not told which of the two it is. The other player can be anybody, good or evil, and is only there to make you work for it.',
       'The Spy can register as a Townsfolk, so once in a while the match you find is the Spy.',
     ],
     tips: {
@@ -53,7 +53,7 @@ const ROLE_DATA: Record<RoleId, Omit<Role, 'id'>> = {
     team: 'townsfolk',
     wakes: 'first',
     ability:
-      'You start knowing an Outsider character and two players, one of whom is that character. If there are no Outsiders, you learn that instead.',
+      'On the first night you are shown two players and one Outsider character. One of those two players is that character. If there are no Outsiders, you learn that instead.',
     how: [
       'This works like the Washerwoman, but for Outsiders.',
       'The Drunk counts. If you are shown the Drunk, one of those two players believes they are a Townsfolk and is wrong.',
@@ -73,9 +73,9 @@ const ROLE_DATA: Record<RoleId, Omit<Role, 'id'>> = {
     name: 'Investigator',
     team: 'townsfolk',
     wakes: 'first',
-    ability: 'You start knowing a Minion character and two players, one of whom is that character.',
+    ability: 'On the first night you are shown two players and one Minion character. One of those two players is that Minion.',
     how: [
-      'On the first night you are shown one Minion character and two players. One of the two is that Minion.',
+      'You are not told which of the two it is. The other player can be anybody, good or evil.',
       'The Recluse can register as a Minion, so both of your suspects may turn out to be good.',
     ],
     tips: {
@@ -94,7 +94,7 @@ const ROLE_DATA: Record<RoleId, Omit<Role, 'id'>> = {
     name: 'Chef',
     team: 'townsfolk',
     wakes: 'first',
-    ability: 'You start knowing how many pairs of evil players sit next to each other.',
+    ability: 'On the first night you learn how many pairs of evil players sit next to each other.',
     how: [
       'Every two evil neighbors make one pair, so three evil players in a row make two pairs. The circle is closed: the last seat is next to the first.',
       'The Recluse can add to the count, and the Spy can hide from it.',

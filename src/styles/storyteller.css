@@ -1653,6 +1653,18 @@ input[type='range']::-moz-range-thumb {
   }
 }
 
+@media (max-height: 640px) and (orientation: portrait) {
+  .pass__role {
+    gap: 10px;
+  }
+  .pass__role .icon {
+    font-size: 104px;
+  }
+  .pass__hold {
+    min-height: 104px;
+  }
+}
+
 /* The narrowest phones: five labels in a row only just fit. */
 @media (max-width: 345px) {
   .tabs button {

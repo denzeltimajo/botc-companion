@@ -41,7 +41,7 @@ The screen is only ever sent what the town may know. Characters are included whe
 
 ### The players' guide
 
-The QR code opens a page with every character: what it does, how it works, and tips for playing it, claiming it and facing it. Switch characters or tips off and the code changes to match. The settings live inside the link, so nothing is stored anywhere.
+The QR code opens a page with every character: what it does, an example from a made-up game, how it works, and tips for playing it, claiming it and facing it. Tests replay every example against the app's own rules, so what players read is what happens. Switch characters or tips off and the code changes to match. The settings live inside the link, so nothing is stored anywhere.
 
 ## Running it locally
 

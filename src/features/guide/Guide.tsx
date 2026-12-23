@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useThemeColor } from '../../app/hooks';
 import { decodeGuide } from '../../game/guideLink';
 import { FIRST_NIGHT_ORDER, OTHER_NIGHT_ORDER, ROLES, TEAMS, TEAM_LABEL, roleName, wakesLabel, type Role } from '../../game/roles';
@@ -6,6 +6,7 @@ import { MAX_PLAYERS, MIN_PLAYERS, baseCounts } from '../../game/setup';
 import { ROLE_IDS, type RoleId } from '../../game/types';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { Burst, Cut, Marquee } from '../../ui/Type';
+import { ExampleBox } from './ExampleBox';
 
 const RULES: Array<[string, string]> = [
   ['Two teams', 'Townsfolk and Outsiders are good. Minions and the Demon are evil, and with seven or more players they know each other.'],
@@ -17,12 +18,35 @@ const RULES: Array<[string, string]> = [
   ['Death', 'The dead keep talking and still win or lose with their team. They have one vote left for the rest of the game.'],
 ];
 
+const glideTo = (element: Element | null): void =>
+  element?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+
+/** Set on the history entry added by jumping from the list to a character. */
+const fromList = (): boolean => (history.state as { fromList?: boolean } | null)?.fromList === true;
+
 /** The page behind the QR code. What it lists, and whether it gives advice, comes entirely from the link. */
 export function Guide({ code }: { code: string }) {
   const { roles: listed, tips } = useMemo(() => decodeGuide(code) ?? { roles: [...ROLE_IDS], tips: true }, [code]);
   const roles = ROLES.filter((r) => listed.includes(r.id));
   const [open, setOpen] = useState<ReadonlySet<RoleId>>(new Set());
+  const list = useRef<HTMLElement>(null);
+  const [pastList, setPastList] = useState(false);
   useThemeColor('#000000');
+
+  useEffect(() => {
+    const watch = new IntersectionObserver(([entry]) => setPastList(!entry!.isIntersecting && entry!.boundingClientRect.top < 0));
+    watch.observe(list.current!);
+    // The browser puts the page back where the list was left. If it does not, go there.
+    const onBack = () =>
+      setTimeout(() => {
+        if (list.current && list.current.getBoundingClientRect().bottom < 0) list.current.scrollIntoView({ block: 'start' });
+      }, 60);
+    addEventListener('popstate', onBack);
+    return () => {
+      watch.disconnect();
+      removeEventListener('popstate', onBack);
+    };
+  }, []);
 
   const toggle = (id: RoleId) => {
     const next = new Set(open);
@@ -31,7 +55,14 @@ export function Guide({ code }: { code: string }) {
   };
   const jump = (id: RoleId) => {
     setOpen(new Set([...open, id]));
-    requestAnimationFrame(() => document.getElementById(`role-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    // With an entry of its own, the phone's back button returns to the list instead of leaving the guide.
+    if (!fromList()) history.pushState({ fromList: true }, '');
+    requestAnimationFrame(() => glideTo(document.getElementById(`role-${id}`)));
+  };
+  const backToList = () => {
+    if (fromList()) history.back();
+    else glideTo(list.current);
+    list.current?.focus({ preventScroll: true });
   };
   const night = (order: RoleId[]) => order.filter((id) => listed.includes(id) && id !== 'scarletwoman');
 
@@ -49,11 +80,11 @@ export function Guide({ code }: { code: string }) {
           </span>
         </h1>
         <p className="guide__intro">
-          {roles.length === ROLE_IDS.length ? 'Every character' : `The ${roles.length} characters`} that might be in tonight’s game. Not all of them will be.
+          {roles.length === ROLE_IDS.length ? 'Every character' : `The ${roles.length} characters`} that might be in tonight’s game. Not all of them will be. Tap one to see how it works, with an example.
         </p>
       </header>
 
-      <nav className="guide__index" aria-label="Characters">
+      <nav className="guide__index" aria-label="Characters" ref={list} tabIndex={-1}>
         {TEAMS.map((team) => {
           const group = roles.filter((r) => r.team === team);
           if (group.length === 0) return null;
@@ -165,6 +196,11 @@ export function Guide({ code }: { code: string }) {
         </p>
       </footer>
       <Marquee items={['Trust nobody', 'Count the Outsiders', 'Somebody is lying', 'Ask again']} />
+      {pastList && (
+        <button type="button" className="guide__back caps" onClick={backToList}>
+          <Icon name="arrow-up" line={6} /> All characters
+        </button>
+      )}
     </main>
   );
 }
@@ -182,6 +218,7 @@ function RoleCard({ role, index, total, tips, open, onToggle }: { role: Role; in
       <p className="micro rolecard__team">{TEAM_LABEL[role.team].one}</p>
       <h2 className="display">{role.name}</h2>
       <p className="rolecard__ability">{role.ability}</p>
+      <ExampleBox role={role.id} />
       <button type="button" className="micro link" aria-expanded={open} onClick={onToggle}>
         {open ? 'Close' : tips ? 'How it works and tips' : 'How it works'} <Icon name={open ? 'arrow-up' : 'arrow-down'} />
       </button>
