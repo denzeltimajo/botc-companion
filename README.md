@@ -2,6 +2,8 @@
 
 An unofficial companion for running **Trouble Brewing**, the first script of Blood on the Clocktower, in person.
 
+**Open it: <https://denzeltimajo.github.io/botc-companion/>**
+
 One phone or tablet runs the game. A spare screen shows the town. Players scan a QR code to look up characters. Everything runs in the browser: no accounts, no server to host, and it works offline after the first visit.
 
 ![Storyteller screens: the grimoire at night, a card for a woken player, and the vote by day](docs/storyteller.jpg)
