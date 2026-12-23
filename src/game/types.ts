@@ -1,0 +1,171 @@
+/** Script order. The guide link stores roles by position in this list, so never reorder it. */
+export const ROLE_IDS = [
+  'washerwoman',
+  'librarian',
+  'investigator',
+  'chef',
+  'empath',
+  'fortuneteller',
+  'undertaker',
+  'monk',
+  'ravenkeeper',
+  'virgin',
+  'slayer',
+  'soldier',
+  'mayor',
+  'butler',
+  'drunk',
+  'recluse',
+  'saint',
+  'poisoner',
+  'spy',
+  'scarletwoman',
+  'baron',
+  'imp',
+] as const;
+
+export type RoleId = (typeof ROLE_IDS)[number];
+export type Team = 'townsfolk' | 'outsider' | 'minion' | 'demon';
+export type Alignment = 'good' | 'evil';
+
+export type TokenKind =
+  | 'poisoned'
+  | 'protected'
+  | 'herring'
+  | 'master'
+  | 'townsfolk'
+  | 'outsider'
+  | 'minion'
+  | 'wrong'
+  | 'executed'
+  | 'spent'
+  | 'newdemon'
+  | 'custom';
+
+export interface Token {
+  id: string;
+  kind: TokenKind;
+  /** The character whose ability placed it. Null for the storyteller's own notes. */
+  source: RoleId | null;
+  /** Text for custom tokens. */
+  label?: string;
+  /** Placed by a drunk or poisoned character, so it has no effect. */
+  void?: boolean;
+}
+
+export interface Seat {
+  id: string;
+  kind: 'player' | 'empty';
+  name: string;
+  role: RoleId | null;
+  /** The Townsfolk a Drunk believes they are. */
+  believes: RoleId | null;
+  alive: boolean;
+  /** What the town knows. Lags behind `alive` between a night kill and the morning announcement. */
+  shownDead: boolean;
+  /** A dead player's single remaining vote. */
+  ghostVote: boolean;
+  tokens: Token[];
+}
+
+export interface Registers {
+  /** The Recluse counts as evil in this reading. */
+  recluse: boolean;
+  /** The Spy counts as good in this reading. */
+  spy: boolean;
+}
+
+/** Everything decided for one night step. Filled in automatically, editable by the storyteller. */
+export interface Answer {
+  /** Players pointed at, by the woken player or by the storyteller. */
+  targets: string[];
+  /** Character shown. */
+  role: RoleId | null;
+  number: number | null;
+  yes: boolean | null;
+  /** Librarian only: there are no Outsiders. */
+  none: boolean;
+  /** False when the storyteller is giving wrong information. */
+  truthful: boolean;
+  registers: Registers;
+  /** Imp only: who dies instead of the Mayor. Null means the Mayor dies. */
+  bounce: string | null;
+  /** Imp only: which Minion takes over when the Imp chooses itself. */
+  heir: string | null;
+}
+
+export interface NightState {
+  /** Key of the step on screen. */
+  step: string;
+  done: string[];
+  answers: Record<string, Answer>;
+  /** Seats that died tonight, in order. */
+  deaths: string[];
+}
+
+export type NominationOutcome = 'block' | 'tie' | 'short' | 'virgin';
+
+export interface Nomination {
+  id: string;
+  by: string | null;
+  target: string;
+  votes: string[];
+  needed: number;
+  outcome: NominationOutcome;
+}
+
+export interface ActiveVote {
+  by: string | null;
+  target: string | null;
+  stage: 'who' | 'ready' | 'sweep' | 'tally';
+  /** Seat ids in the order the clock hand visits them. */
+  order: string[];
+  /** Position in `order`. -1 before the hand starts moving. */
+  cursor: number;
+  running: boolean;
+  votes: string[];
+}
+
+export interface Execution {
+  seat: string | null;
+  cause: 'vote' | 'virgin' | 'storyteller' | 'none';
+  /** False when an already dead player was executed. */
+  died: boolean;
+}
+
+export interface DayState {
+  /** Everyone has been woken, then the deaths are announced, then the day is open. */
+  morning: 'wake' | 'news' | 'open';
+  nominations: Nomination[];
+  vote: ActiveVote | null;
+  /** Null while nominations are still possible. */
+  execution: Execution | null;
+}
+
+export interface LogEntry {
+  id: string;
+  when: string;
+  text: string;
+}
+
+export interface Win {
+  team: Alignment;
+  reason: string;
+}
+
+export interface Game {
+  v: 1;
+  id: string;
+  stage: 'setup' | 'night' | 'day' | 'over';
+  /** Night 1 and day 1 share cycle 1. Zero during setup. */
+  cycle: number;
+  seats: Seat[];
+  bag: RoleId[];
+  bluffs: RoleId[];
+  night: NightState;
+  day: DayState;
+  /** A player who has become the Imp and has not been told yet. */
+  pendingDemon: string | null;
+  win: Win | null;
+  log: LogEntry[];
+}

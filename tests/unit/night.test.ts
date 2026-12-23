@@ -1,0 +1,311 @@
+import { describe, expect, it } from 'vitest';
+import { cardsFor, fillAnswer, nightSteps, relevantRegisters, type Step } from '../../src/game/night';
+import { currentStep, dealBag, finishStep, startDay, startNight, createGame, newSeat } from '../../src/game/game';
+import { execute } from '../../src/game/day';
+import { killSeat, placeToken, resolveAttack } from '../../src/game/effects';
+import { chefCount, demonAmong, empathCount, falseNumber, truePair, falsePair } from '../../src/game/readings';
+import { seededRng } from '../../src/game/random';
+import { teamOf } from '../../src/game/roles';
+import { alivePlayers, players } from '../../src/game/seating';
+import { generateBag } from '../../src/game/setup';
+import type { Game, RoleId } from '../../src/game/types';
+import { ALL, seat, table } from './helpers';
+
+const plain = { recluse: false, spy: false };
+const keys = (game: Game) => nightSteps(game).map((s) => (s.role && s.type === 'role' ? s.role : s.type));
+
+/** Walks to a character's step, choosing the given targets along the way. */
+function walkTo(game: Game, role: RoleId | 'dawn', choices: Partial<Record<RoleId, string[]>> = {}, seed = 7): Step {
+  const rng = seededRng(seed);
+  for (let i = 0; i < 40; i++) {
+    const step = currentStep(game);
+    if (step.role === role || step.type === role) return step;
+    if (step.type === 'role' && step.role && choices[step.role]) choose(game, step, choices[step.role]!);
+    finishStep(game, ALL, rng);
+  }
+  throw new Error(`never reached ${role}`);
+}
+
+function choose(game: Game, step: Step, targets: string[]) {
+  const answer = { ...game.night.answers[step.key]!, targets };
+  game.night.answers[step.key] = fillAnswer(game, step, answer, ALL, seededRng(3));
+}
+
+/** Night one, then a quiet day, then night two. */
+function toNightTwo(game: Game, day?: (game: Game) => void) {
+  startNight(game, ALL, seededRng(1));
+  walkTo(game, 'dawn');
+  finishStep(game, ALL, seededRng(1));
+  startDay(game);
+  if (day) day(game);
+  startNight(game, ALL, seededRng(2));
+}
+
+describe('readings', () => {
+  it('counts neighboring evil pairs around the whole circle', () => {
+    expect(chefCount(table('imp', 'chef', 'monk', 'empath', 'baron'), plain)).toBe(1);
+    expect(chefCount(table('imp', 'baron', 'spy', 'empath', 'chef'), plain)).toBe(2);
+    expect(chefCount(table('imp', 'chef', 'baron', 'empath', 'monk'), plain)).toBe(0);
+  });
+
+  it('treats an empty chair as if it were not there', () => {
+    expect(chefCount(table('imp', null, 'baron', 'empath', 'chef', 'monk'), plain)).toBe(1);
+    expect(empathCount(table('imp', null, 'empath', 'chef', 'monk', 'baron'), 's2', plain)).toBe(1);
+  });
+
+  it('lets the Recluse and the Spy misregister only while they are healthy', () => {
+    const game = table('empath', 'recluse', 'chef', 'imp', 'spy');
+    expect(empathCount(game, 's0', { recluse: false, spy: false })).toBe(1);
+    expect(empathCount(game, 's0', { recluse: true, spy: false })).toBe(2);
+    expect(empathCount(game, 's0', { recluse: true, spy: true })).toBe(1);
+    placeToken(game, 's1', 'poisoned', 'poisoner');
+    expect(empathCount(game, 's0', { recluse: true, spy: true })).toBe(0);
+  });
+
+  it('skips dead neighbors for the Empath', () => {
+    const game = table('empath', 'chef', 'imp', 'monk', 'saint', 'spy');
+    expect(empathCount(game, 's0', plain)).toBe(1);
+    seat(game, 1).alive = false;
+    expect(empathCount(game, 's0', plain)).toBe(2);
+  });
+
+  it('answers the Fortune Teller for the Demon, the red herring and nobody else', () => {
+    const game = table('fortuneteller', 'chef', 'imp', 'monk', 'recluse', 'spy');
+    placeToken(game, 's3', 'herring', 'fortuneteller');
+    expect(demonAmong(game, ['s1', 's2'], plain)).toBe(true);
+    expect(demonAmong(game, ['s1', 's3'], plain)).toBe(true);
+    expect(demonAmong(game, ['s1', 's5'], plain)).toBe(false);
+    expect(demonAmong(game, ['s1', 's4'], plain)).toBe(false);
+    expect(demonAmong(game, ['s1', 's4'], { recluse: true, spy: false })).toBe(true);
+  });
+
+  it('true pairs contain exactly the named character, false pairs never do', () => {
+    for (let seed = 0; seed < 400; seed++) {
+      const game = table('washerwoman', 'librarian', 'investigator', 'chef', 'drunk', 'butler', 'spy', 'recluse', 'imp');
+      seat(game, 4).believes = 'monk';
+      const rng = seededRng(seed);
+      for (const [self, team, acting] of [
+        ['s0', 'townsfolk', 'washerwoman'],
+        ['s1', 'outsider', 'librarian'],
+        ['s2', 'minion', 'investigator'],
+      ] as const) {
+        const real = truePair(game, self, team, plain, ALL, rng);
+        expect(real.targets).toHaveLength(2);
+        expect(real.targets).not.toContain(self);
+        expect(game.seats.find((s) => s.id === real.targets[0])!.role).toBe(real.role);
+        const wrong = falsePair(game, self, team, acting, ALL, rng);
+        if (wrong.none) expect(team).toBe('outsider');
+        else {
+          expect(teamOf(wrong.role!)).toBe(team);
+          expect(wrong.role).not.toBe(acting);
+          expect(wrong.targets.map((id) => game.seats.find((s) => s.id === id)!.role)).not.toContain(wrong.role);
+        }
+      }
+    }
+  });
+
+  it('tells the Librarian when there are no Outsiders', () => {
+    const game = table('librarian', 'chef', 'monk', 'poisoner', 'imp');
+    expect(truePair(game, 's0', 'outsider', plain, ALL, seededRng(1)).none).toBe(true);
+  });
+
+  it('never repeats the truth as a false number', () => {
+    for (let truth = 0; truth <= 3; truth++)
+      for (let seed = 0; seed < 50; seed++) expect(falseNumber(truth, 2, seededRng(seed))).not.toBe(truth);
+  });
+});
+
+describe('night order', () => {
+  it('follows the first night order and skips evil info at small tables', () => {
+    const small = table('empath', 'chef', 'monk', 'poisoner', 'imp');
+    startNight(small, ALL, seededRng(1));
+    expect(keys(small)).toEqual(['dusk', 'poisoner', 'chef', 'empath', 'dawn']);
+
+    const large = table('empath', 'chef', 'washerwoman', 'fortuneteller', 'butler', 'spy', 'imp');
+    startNight(large, ALL, seededRng(1));
+    expect(keys(large)).toEqual(['dusk', 'minions', 'demon', 'washerwoman', 'chef', 'empath', 'fortuneteller', 'butler', 'spy', 'dawn']);
+  });
+
+  it('wakes a Drunk as the character they believe they are', () => {
+    const game = table('drunk', 'chef', 'monk', 'poisoner', 'imp');
+    seat(game, 0).believes = 'empath';
+    startNight(game, ALL, seededRng(1));
+    const step = nightSteps(game).find((s) => s.role === 'empath')!;
+    expect(step.seats).toEqual(['s0']);
+    expect(step.impaired).toBe(true);
+  });
+
+  it('follows the later night order, with the Undertaker only after an execution', () => {
+    const quiet = table('empath', 'undertaker', 'monk', 'fortuneteller', 'butler', 'poisoner', 'spy', 'imp');
+    toNightTwo(quiet);
+    expect(keys(quiet)).toEqual(['dusk', 'poisoner', 'monk', 'imp', 'empath', 'fortuneteller', 'butler', 'spy', 'dawn']);
+
+    const busy = table('empath', 'undertaker', 'monk', 'saint', 'butler', 'poisoner', 'spy', 'chef', 'imp');
+    toNightTwo(busy, (g) => execute(g, 's7', 'vote'));
+    expect(keys(busy)).toContain('undertaker');
+    const step = walkTo(busy, 'undertaker');
+    expect(busy.night.answers[step.key]!.role).toBe('chef');
+  });
+});
+
+describe('kills', () => {
+  it('poison, protection and the Soldier stop the Imp; the Monk does not protect against a later night', () => {
+    const game = table('monk', 'soldier', 'chef', 'poisoner', 'empath', 'imp');
+    game.stage = 'night';
+    expect(resolveAttack(game, 's5', 's2')).toEqual({ kind: 'dies' });
+    expect(resolveAttack(game, 's5', 's1')).toEqual({ kind: 'none', why: 'soldier' });
+    placeToken(game, 's1', 'poisoned', 'poisoner');
+    expect(resolveAttack(game, 's5', 's1')).toEqual({ kind: 'dies' });
+    placeToken(game, 's2', 'protected', 'monk');
+    expect(resolveAttack(game, 's5', 's2')).toEqual({ kind: 'none', why: 'protected' });
+    placeToken(game, 's4', 'protected', 'monk', { void: true });
+    expect(resolveAttack(game, 's5', 's4')).toEqual({ kind: 'dies' });
+    placeToken(game, 's5', 'poisoned', 'poisoner');
+    expect(resolveAttack(game, 's5', 's2')).toEqual({ kind: 'none', why: 'impaired' });
+  });
+
+  it('kills a Drunk who thinks they are the Soldier', () => {
+    const game = table('drunk', 'chef', 'monk', 'poisoner', 'imp');
+    seat(game, 0).believes = 'soldier';
+    expect(resolveAttack(game, 's4', 's0')).toEqual({ kind: 'dies' });
+  });
+
+  it('drops a victim from the rest of the night and wakes the Ravenkeeper', () => {
+    const game = table('empath', 'ravenkeeper', 'chef', 'monk', 'baron', 'imp');
+    toNightTwo(game);
+    walkTo(game, 'imp', { monk: ['s2'] });
+    choose(game, currentStep(game), ['s1']);
+    finishStep(game, ALL, seededRng(1));
+    expect(currentStep(game).role).toBe('ravenkeeper');
+    choose(game, currentStep(game), ['s4']);
+    expect(game.night.answers[currentStep(game).key]!.role).toBe('baron');
+    expect(seat(game, 1).alive).toBe(false);
+    expect(seat(game, 1).shownDead).toBe(false);
+
+    const other = table('empath', 'ravenkeeper', 'chef', 'monk', 'baron', 'imp');
+    toNightTwo(other);
+    walkTo(other, 'imp', { monk: ['s2'] });
+    choose(other, currentStep(other), ['s0']);
+    finishStep(other, ALL, seededRng(1));
+    expect(keys(other)).not.toContain('empath');
+    expect(keys(other)).not.toContain('ravenkeeper');
+  });
+
+  it('ends the poison when the Poisoner dies', () => {
+    const game = table('empath', 'chef', 'monk', 'poisoner', 'saint', 'imp');
+    toNightTwo(game);
+    walkTo(game, 'imp', { poisoner: ['s0'], monk: ['s1'] });
+    expect(nightSteps(game).find((s) => s.role === 'empath')!.impaired).toBe(true);
+    choose(game, currentStep(game), ['s3']);
+    finishStep(game, ALL, seededRng(1));
+    expect(nightSteps(game).find((s) => s.role === 'empath')!.impaired).toBe(false);
+  });
+
+  it('passes the Demon to a Minion once, and does not let the new Imp kill the same night', () => {
+    const game = table('empath', 'chef', 'monk', 'spy', 'saint', 'butler', 'imp');
+    toNightTwo(game);
+    walkTo(game, 'imp', { monk: ['s1'] });
+    choose(game, currentStep(game), ['s6']);
+    finishStep(game, ALL, seededRng(1));
+    expect(seat(game, 6).alive).toBe(false);
+    expect(seat(game, 3).role).toBe('imp');
+    expect(currentStep(game)).toMatchObject({ type: 'become', seats: ['s3'] });
+    finishStep(game, ALL, seededRng(1));
+    expect(game.pendingDemon).toBeNull();
+    expect(keys(game).filter((k) => k === 'imp')).toHaveLength(1);
+    expect(keys(game)).not.toContain('spy');
+    walkTo(game, 'dawn');
+    startDay(game);
+    startNight(game, ALL, seededRng(5));
+    expect(nightSteps(game).filter((s) => s.role === 'imp').map((s) => s.seats[0])).toEqual(['s3']);
+  });
+
+  it('always passes to a healthy Scarlet Woman when five or more are alive', () => {
+    const game = table('empath', 'chef', 'monk', 'spy', 'scarletwoman', 'butler', 'imp');
+    expect(resolveAttack(game, 's6', 's6')).toEqual({ kind: 'passes', heirs: ['s4'], forced: true });
+    placeToken(game, 's4', 'poisoned', 'poisoner');
+    expect(resolveAttack(game, 's6', 's6')).toEqual({ kind: 'passes', heirs: ['s3', 's4'], forced: false });
+  });
+
+  it('tells a Scarlet Woman who took over during the day before she kills', () => {
+    const game = table('empath', 'chef', 'monk', 'scarletwoman', 'saint', 'butler', 'imp');
+    toNightTwo(game, (g) => execute(g, 's6', 'vote'));
+    expect(keys(game).slice(0, 5)).toEqual(['dusk', 'monk', 'become', 'imp', 'empath']);
+    walkTo(game, 'imp', { monk: ['s1'] });
+    expect(keys(game).filter((k) => k === 'become')).toHaveLength(1);
+  });
+
+  it('may send the Mayor’s death elsewhere', () => {
+    const game = table('mayor', 'chef', 'soldier', 'spy', 'imp');
+    const attack = resolveAttack(game, 's4', 's0');
+    expect(attack).toEqual({ kind: 'mayor', candidates: ['s1', 's3'] });
+  });
+});
+
+describe('cards', () => {
+  it('shows pairs in seat order, so the real match cannot be read from the position', () => {
+    const firsts = new Set<number>();
+    for (let seed = 0; seed < 60; seed++) {
+      const game = table('chef', 'washerwoman', 'monk', 'poisoner', 'imp');
+      startNight(game, ALL, seededRng(seed));
+      walkTo(game, 'washerwoman', {}, seed);
+      const answer = game.night.answers['washerwoman:s1']!;
+      const card = cardsFor(game, currentStep(game), answer).at(-1)!;
+      if (card.kind !== 'seats') throw new Error('expected seats');
+      expect([...card.seats].sort()).toEqual(card.seats);
+      firsts.add(card.seats.indexOf(answer.targets[0]!));
+    }
+    expect(firsts.size).toBe(2);
+  });
+
+  it('only offers misregister switches that change the result', () => {
+    const game = table('empath', 'recluse', 'chef', 'monk', 'imp');
+    startNight(game, ALL, seededRng(1));
+    const step = nightSteps(game).find((s) => s.role === 'empath')!;
+    const answer = fillAnswer(game, step, { ...blank(), truthful: true }, ALL, seededRng(1));
+    expect(relevantRegisters(game, step, answer)).toEqual(['recluse']);
+    const chef = nightSteps(game).find((s) => s.role === 'chef')!;
+    expect(relevantRegisters(game, chef, fillAnswer(game, chef, blank(), ALL, seededRng(1)))).toEqual([]);
+  });
+});
+
+const blank = () => ({
+  targets: [],
+  role: null,
+  number: null,
+  yes: null,
+  none: false,
+  truthful: true,
+  registers: { recluse: false, spy: false },
+  bounce: null,
+  heir: null,
+});
+
+describe('whole nights', () => {
+  it('never gets stuck, over hundreds of random games', () => {
+    for (let seed = 0; seed < 250; seed++) {
+      const rng = seededRng(seed);
+      const game = createGame(Array.from({ length: 5 + (seed % 11) }, (_, i) => newSeat('player', `P${i}`)));
+      game.bag = generateBag(game.seats.length, ALL, rng);
+      dealBag(game, ALL, rng);
+      for (let night = 0; night < 4 && alivePlayers(game).length > 2; night++) {
+        startNight(game, ALL, rng);
+        let guard = 0;
+        while (currentStep(game).type !== 'dawn') {
+          const step = currentStep(game);
+          const all = players(game).map((s) => s.id);
+          if (step.type === 'role') choose(game, step, [all[Math.floor(rng() * all.length)]!, all[0]!].slice(0, step.role === 'fortuneteller' ? 2 : 1));
+          cardsFor(game, step, game.night.answers[step.key]);
+          finishStep(game, ALL, rng);
+          if (++guard > 40) throw new Error(`stuck on seed ${seed}`);
+        }
+        const order = nightSteps(game).map((s) => s.key);
+        expect(new Set(order).size).toBe(order.length);
+        startDay(game);
+        const living = alivePlayers(game);
+        if (living.length > 3) killSeat(game, living[Math.floor(rng() * living.length)]!.id);
+        expect(game.seats.filter((s) => s.role === 'imp' && s.alive).length).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+});

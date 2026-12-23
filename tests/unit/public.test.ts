@@ -1,0 +1,175 @@
+import { encode } from 'uqr';
+import jsQR from 'jsqr';
+import { describe, expect, it } from 'vitest';
+import { setNominee, toggleVote } from '../../src/game/day';
+import { TOKEN_LABEL } from '../../src/game/effects';
+import {
+  announceDeaths,
+  closeDay,
+  createGame,
+  currentStep,
+  dealBag,
+  endGame,
+  finishStep,
+  newSeat,
+  openDay,
+  startDay,
+  startNight,
+} from '../../src/game/game';
+import { decodeGuide, encodeGuide, guideUrl } from '../../src/game/guideLink';
+import { fillAnswer } from '../../src/game/night';
+import { defaultControls, toPublicState } from '../../src/game/publicState';
+import { seededRng } from '../../src/game/random';
+import { ROLES } from '../../src/game/roles';
+import { nearestFraction, ringPoint, screenFraction } from '../../src/game/ring';
+import { alivePlayers } from '../../src/game/seating';
+import { generateBag } from '../../src/game/setup';
+import { ROLE_IDS, type Game, type RoleId } from '../../src/game/types';
+import { ALL, seat, table } from './helpers';
+
+const guide = 'https://example.github.io/botc-companion/#/guide/1abc';
+const snapshot = (game: Game, card: Parameters<typeof toPublicState>[2]['card'] = null) =>
+  toPublicState(game, defaultControls(), { card, guide, tips: true, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
+
+/** Words that would give a character or a private marker away. */
+const SECRETS = [
+  ...ROLES.flatMap((r) => [r.id, r.name.toLowerCase()]),
+  ...Object.values(TOKEN_LABEL).map((l) => l.toLowerCase()),
+  'townsfolk',
+  'outsider',
+  'minion',
+  'demon',
+  'believes":"',
+].filter((w) => w !== 'note' && w !== 'executed');
+
+function expectNoSecrets(game: Game) {
+  const text = JSON.stringify(snapshot(game)).toLowerCase();
+  for (const secret of SECRETS) expect(text, `${game.stage} leaks "${secret}"`).not.toContain(secret);
+}
+
+describe('public screen privacy', () => {
+  it('never carries a character or a reminder while the game is running', () => {
+    for (let seed = 0; seed < 60; seed++) {
+      const rng = seededRng(seed);
+      const game = createGame(Array.from({ length: 5 + (seed % 11) }, (_, i) => newSeat('player', `Player ${i}`)));
+      game.bag = generateBag(game.seats.length, ALL, rng);
+      dealBag(game, ALL, rng);
+      expectNoSecrets(game);
+      for (let night = 0; night < 3 && alivePlayers(game).length > 3; night++) {
+        startNight(game, ALL, rng);
+        while (currentStep(game).type !== 'dawn') {
+          const step = currentStep(game);
+          const answer = game.night.answers[step.key];
+          if (answer) {
+            const targets = alivePlayers(game).slice(0, step.role === 'fortuneteller' ? 2 : 1).map((s) => s.id);
+            game.night.answers[step.key] = fillAnswer(game, step, { ...answer, targets }, ALL, rng);
+          }
+          finishStep(game, ALL, rng);
+          expectNoSecrets(game);
+        }
+        startDay(game);
+        expectNoSecrets(game);
+        announceDeaths(game);
+        expectNoSecrets(game);
+        openDay(game);
+        const [by, target] = alivePlayers(game);
+        setNominee(game, by!.id, target!.id);
+        toggleVote(game, by!.id);
+        expectNoSecrets(game);
+        game.day.vote = null;
+        closeDay(game, target!.id);
+        expectNoSecrets(game);
+      }
+    }
+  });
+
+  it('keeps a night death off the screen until it is announced', () => {
+    const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');
+    startNight(game, ALL, seededRng(1));
+    startDay(game);
+    startNight(game, ALL, seededRng(1));
+    seat(game, 0).alive = false;
+    game.night.deaths = ['s0'];
+    const dead = () => snapshot(game).seats.filter((s) => s.dead).map((s) => s.id);
+    expect(snapshot(game).alive).toBe(6);
+    expect(dead()).toEqual([]);
+    startDay(game);
+    expect(snapshot(game).scene).toBe('wake');
+    expect(snapshot(game).needed).toBe(3);
+    expect(dead()).toEqual([]);
+    announceDeaths(game);
+    expect(snapshot(game)).toMatchObject({ scene: 'news', news: ['s0'], alive: 5 });
+    expect(dead()).toEqual(['s0']);
+  });
+
+  it('shows a card only at night, and characters only once the game is over', () => {
+    const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');
+    const card = { kind: 'role', lead: 'You are now the', role: 'imp' } as const;
+    startNight(game, ALL, seededRng(1));
+    expect(snapshot(game, card)).toMatchObject({ scene: 'card', card });
+    expect(snapshot(game, { kind: 'grimoire' }).grimoire).toHaveLength(6);
+    startDay(game);
+    expect(snapshot(game, card)).toMatchObject({ scene: 'wake', card: null, grimoire: null });
+    expect(snapshot(game).reveal).toBeNull();
+    endGame(game, { team: 'good', reason: 'The Demon is dead.' });
+    expect(snapshot(game).reveal).toHaveLength(6);
+  });
+});
+
+describe('guide link', () => {
+  it('round-trips every combination that matters', () => {
+    for (let seed = 0; seed < 500; seed++) {
+      const rng = seededRng(seed);
+      const roles = ROLE_IDS.filter(() => rng() < 0.6) as RoleId[];
+      const tips = rng() < 0.5;
+      expect(decodeGuide(encodeGuide({ roles, tips }))).toEqual({ roles, tips });
+    }
+    expect(decodeGuide(encodeGuide({ roles: [...ROLE_IDS], tips: true }))!.roles).toHaveLength(22);
+  });
+
+  it('rejects anything else', () => {
+    for (const bad of ['', '1', '2abc', 'hello world', '1zzzzzzzzz', '1zzzzzz', '1-5']) expect(decodeGuide(bad)).toBeNull();
+  });
+
+  it('changes when a role or the tips switch changes', () => {
+    const base = encodeGuide({ roles: [...ROLE_IDS], tips: true });
+    expect(encodeGuide({ roles: [...ROLE_IDS], tips: false })).not.toBe(base);
+    expect(encodeGuide({ roles: ROLE_IDS.slice(1), tips: true })).not.toBe(base);
+  });
+
+  it('produces a QR code that a real reader decodes', () => {
+    const url = guideUrl({ roles: [...ROLE_IDS], tips: true }, { origin: 'https://someone.github.io', pathname: '/botc-companion/index.html' });
+    expect(url).toMatch(/^https:\/\/someone\.github\.io\/botc-companion\/#\/guide\/1/);
+    const { data, size } = encode(url, { ecc: 'M', border: 4 });
+    const scale = 6;
+    const side = size * scale;
+    const pixels = new Uint8ClampedArray(side * side * 4).fill(255);
+    for (let y = 0; y < side; y++)
+      for (let x = 0; x < side; x++)
+        if (data[Math.floor(y / scale)]![Math.floor(x / scale)]) pixels.set([0, 0, 0], (y * side + x) * 4);
+    expect(jsQR(pixels, side, side)?.data).toBe(url);
+  });
+});
+
+describe('ring', () => {
+  it('starts at the top, runs clockwise and spaces seats evenly', () => {
+    expect(ringPoint(0, 100, 200).y).toBeCloseTo(-200, 0);
+    expect(ringPoint(0.25, 100, 200).x).toBeCloseTo(100, 0);
+    expect(ringPoint(0.5, 100, 200).y).toBeCloseTo(200, 0);
+    for (const squareness of [2, 2.6, 4]) {
+      const points = Array.from({ length: 200 }, (_, i) => ringPoint(i / 200, 150, 230, squareness));
+      const gaps = points.map((p, i) => Math.hypot(p.x - points[(i + 1) % 200]!.x, p.y - points[(i + 1) % 200]!.y));
+      expect(Math.max(...gaps) / Math.min(...gaps)).toBeLessThan(1.2);
+    }
+  });
+
+  it('finds the fraction under a finger', () => {
+    for (const f of [0, 0.1, 0.33, 0.5, 0.77]) expect(nearestFraction(ringPoint(f, 150, 230), 150, 230)).toBeCloseTo(f, 2);
+  });
+
+  it('turns the public ring so the real screen is at the top', () => {
+    expect(screenFraction(3, 12, 3 / 12, false)).toBeCloseTo(0);
+    expect(screenFraction(4, 12, 3 / 12, false)).toBeCloseTo(1 / 12);
+    expect(screenFraction(4, 12, 3 / 12, true)).toBeCloseTo(11 / 12);
+  });
+});

@@ -1,0 +1,197 @@
+import type { ShowCard } from './cards';
+import { onTheBlock, votesNeeded } from './day';
+import type { Win, Game, RoleId } from './types';
+
+/**
+ * Everything the public screen is allowed to know. Built from scratch on every change, field by field,
+ * so nothing private can be passed along by accident. Characters only appear in `card`, which the storyteller
+ * sends on purpose at night, and in `reveal`, which is empty until the game is over.
+ */
+export interface PublicState {
+  scene: PublicScene;
+  cycle: number;
+  seats: PublicSeat[];
+  /** Where the real screen stands around the table, 0 to 1 clockwise from the first seat. */
+  screenAt: number;
+  flip: boolean;
+  alive: number;
+  needed: number;
+  vote: PublicVote | null;
+  block: { seat: string | null; votes: number; tied: boolean };
+  /** Seats named in the current announcement: night deaths or the execution. */
+  news: string[];
+  executionDied: boolean;
+  card: ShowCard | null;
+  /** Only for the Spy's card. */
+  grimoire: RevealSeat[] | null;
+  reveal: RevealSeat[] | null;
+  win: Win | null;
+  guide: string;
+  tips: boolean;
+  message: string;
+  timer: { left: number; running: boolean } | null;
+  music: { track: string | null; volume: number };
+  voice: boolean;
+  /** Goes up each time the storyteller rings the bell. */
+  bell: number;
+}
+
+export type PublicScene =
+  | 'lobby'
+  | 'night'
+  | 'card'
+  | 'wake'
+  | 'news'
+  | 'day'
+  | 'vote'
+  | 'execution'
+  | 'over'
+  | 'guide'
+  | 'message'
+  | 'blank';
+
+export interface PublicSeat {
+  id: string;
+  name: string;
+  empty: boolean;
+  dead: boolean;
+  /** A dead player who has not used their last vote yet. */
+  ghostVote: boolean;
+}
+
+export interface PublicVote {
+  by: string | null;
+  target: string | null;
+  stage: 'who' | 'ready' | 'sweep' | 'tally';
+  order: string[];
+  cursor: number;
+  running: boolean;
+  votes: string[];
+  needed: number;
+  stepMs: number;
+}
+
+export interface RevealSeat {
+  id: string;
+  role: RoleId;
+  believes: RoleId | null;
+  tokens: string[];
+}
+
+/** What the storyteller has chosen for the screen. */
+export interface ScreenControls {
+  screenAt: number;
+  flip: boolean;
+  /** `auto` follows the game. The others stay until switched back. */
+  scene: 'auto' | 'guide' | 'message' | 'blank';
+  message: string;
+  timer: { endsAt: number | null; left: number } | null;
+  track: string | null;
+  volume: number;
+  voice: boolean;
+  bell: number;
+  stepMs: number;
+  /** Show every character once the game is over. */
+  reveal: boolean;
+}
+
+export const defaultControls = (): ScreenControls => ({
+  screenAt: 0,
+  flip: false,
+  scene: 'auto',
+  message: '',
+  timer: null,
+  track: 'auto',
+  volume: 0.6,
+  voice: false,
+  bell: 0,
+  stepMs: 1500,
+  reveal: true,
+});
+
+function followGame(game: Game, card: ShowCard | null): PublicScene {
+  if (game.stage === 'setup') return 'lobby';
+  if (game.stage === 'over') return 'over';
+  if (game.stage === 'night') return card ? 'card' : 'night';
+  if (game.day.morning === 'wake') return 'wake';
+  if (game.day.morning === 'news') return 'news';
+  if (game.day.vote && game.day.vote.target) return 'vote';
+  if (game.day.execution) return 'execution';
+  return 'day';
+}
+
+const revealSeats = (game: Game, withTokens: (kind: string) => string): RevealSeat[] =>
+  game.seats.flatMap((s) =>
+    s.kind === 'player' && s.role
+      ? [{ id: s.id, role: s.role, believes: s.believes, tokens: s.tokens.map((t) => t.label || withTokens(t.kind)) }]
+      : [],
+  );
+
+export function toPublicState(
+  game: Game,
+  controls: ScreenControls,
+  extras: { card: ShowCard | null; guide: string; tips: boolean; now: number; tokenLabel: (kind: string) => string },
+): PublicState {
+  const auto = followGame(game, extras.card);
+  // A card for a woken player always wins, and never survives into the day.
+  const scene = auto === 'card' || controls.scene === 'auto' ? auto : controls.scene;
+  const card = scene === 'card' ? extras.card : null;
+  const living = game.seats.filter((s) => s.kind === 'player' && !s.shownDead).length;
+  const vote = game.day.vote;
+  const { timer } = controls;
+
+  return {
+    scene,
+    cycle: game.cycle,
+    seats: game.seats.map((s) => ({
+      id: s.id,
+      name: s.name,
+      empty: s.kind === 'empty',
+      dead: s.shownDead,
+      ghostVote: s.ghostVote,
+    })),
+    screenAt: controls.screenAt,
+    flip: controls.flip,
+    alive: living,
+    // Uses the announced count, so an unannounced night death cannot be worked out from the threshold.
+    needed: game.stage === 'day' && game.day.morning === 'open' ? votesNeeded(game) : Math.ceil(living / 2),
+    vote:
+      game.stage === 'day' && vote
+        ? {
+            by: vote.by,
+            target: vote.target,
+            stage: vote.stage,
+            order: [...vote.order],
+            cursor: vote.cursor,
+            running: vote.running,
+            votes: [...vote.votes],
+            needed: Math.max(votesNeeded(game), onTheBlock(game).votes + 1),
+            stepMs: controls.stepMs,
+          }
+        : null,
+    block: game.stage === 'day' ? onTheBlock(game) : { seat: null, votes: 0, tied: false },
+    news:
+      scene === 'news'
+        ? [...game.night.deaths]
+        : scene === 'execution' && game.day.execution?.seat
+          ? [game.day.execution.seat]
+          : [],
+    executionDied: scene === 'execution' && (game.day.execution?.died ?? false),
+    card,
+    grimoire: card?.kind === 'grimoire' ? revealSeats(game, extras.tokenLabel) : null,
+    reveal: game.stage === 'over' && controls.reveal ? revealSeats(game, extras.tokenLabel).map((s) => ({ ...s, tokens: [] })) : null,
+    win: game.stage === 'over' ? game.win : null,
+    guide: extras.guide,
+    tips: extras.tips,
+    message: scene === 'message' ? controls.message : '',
+    timer: timer
+      ? {
+          left: timer.endsAt === null ? timer.left : Math.max(0, timer.endsAt - extras.now),
+          running: timer.endsAt !== null,
+        }
+      : null,
+    music: { track: controls.track, volume: controls.volume },
+    voice: controls.voice,
+    bell: controls.bell,
+  };
+}

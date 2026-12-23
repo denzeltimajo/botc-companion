@@ -1,0 +1,18 @@
+import { createGame, newSeat } from '../../src/game/game';
+import { ROLE_IDS, type Game, type RoleId } from '../../src/game/types';
+
+export const ALL = new Set<RoleId>(ROLE_IDS);
+
+/** A game with one named player per character, in seat order. `null` makes an empty chair. */
+export function table(...roles: Array<RoleId | null>): Game {
+  const game = createGame(
+    roles.map((role, i) => {
+      const seat = newSeat(role === null ? 'empty' : 'player', role === null ? '' : `P${i}`);
+      return { ...seat, id: `s${i}`, role };
+    }),
+  );
+  game.bag = roles.filter((r): r is RoleId => r !== null);
+  return game;
+}
+
+export const seat = (game: Game, index: number) => game.seats[index]!;
