@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import { setControls, setSettings, useGame, useSettings } from '../../app/store';
-import { TRACKS } from '../../audio/tracks';
 import { nearestFraction, ringPoint, screenFraction, wrap } from '../../game/ring';
 import { CODE_LENGTH, cleanCode } from '../../net/protocol';
 import type { LinkStatus } from '../../net/screenLink';
-import { Cta, IconButton, Pill, Segments, Switch } from '../../ui/Controls';
+import { Cta, IconButton, Pill, Segments } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { useSize } from '../../app/hooks';
+import { Music } from './Music';
 import { PageTitle } from './PageTitle';
 import { Timer } from './DayDock';
 import { linkStore, screenLink } from './session';
@@ -79,32 +79,7 @@ export function ScreenPage() {
             </div>
           </section>
 
-          <section className="block">
-            <h2 className="micro dim">Music</h2>
-            {info && !info.sound && <p className="issues">The screen is muted by its browser. Tap or click it once to allow sound.</p>}
-            <ul className="tracks">
-              {[
-                { id: 'auto', name: 'Follow the game' },
-                ...(info?.tracks ?? TRACKS.map(({ id, name }) => ({ id, name }))),
-                { id: null, name: 'Silence' },
-              ].map((track) => (
-                <li key={track.id ?? 'none'}>
-                  <button type="button" aria-pressed={controls.track === track.id} onClick={() => setControls({ track: track.id })}>
-                    <span className="caps">{track.name}</span>
-                    {controls.track === track.id && <Icon name={track.id === null ? 'mute' : 'volume'} />}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <label className="slider">
-              <Icon name="volume" />
-              <input type="range" min={0} max={1} step={0.05} value={controls.volume} aria-label="Music volume" onChange={(e) => setControls({ volume: Number(e.target.value) })} />
-            </label>
-            <p className="fine dim">To play your own songs, open the menu on the screen itself and add files there. They will be listed here.</p>
-            <Switch checked={controls.voice} onChange={(voice) => setControls({ voice })} note="Reads out nightfall, morning, deaths and executions.">
-              Spoken announcements
-            </Switch>
-          </section>
+          <Music />
 
           <section className="block">
             <h2 className="micro dim">Cards for woken players</h2>

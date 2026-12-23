@@ -30,7 +30,7 @@ import { ALL, seat, table } from './helpers';
 
 const guide = 'https://example.github.io/botc-companion/#/guide/1abc';
 const snapshot = (game: Game, card: Parameters<typeof toPublicState>[2]['card'] = null) =>
-  toPublicState(game, defaultControls(), { card, guide, tips: true, joinUrl: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
+  toPublicState(game, defaultControls(), { card, guide, tips: true, joinUrl: null, tracks: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
 
 /** Words that would give a character or a private marker away. */
 const SECRETS = [
@@ -120,7 +120,7 @@ describe('public screen privacy', () => {
 describe('players joining', () => {
   const url = 'https://example.github.io/botc-companion/#/join/CDFGHJKLMN';
   const picture = (game: Game, joinUrl: string | null = url) =>
-    toPublicState(game, defaultControls(), { card: null, guide, tips: true, joinUrl, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
+    toPublicState(game, defaultControls(), { card: null, guide, tips: true, joinUrl, tracks: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
 
   it('puts the code up once everyone has a character, and only before the first night', () => {
     const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');

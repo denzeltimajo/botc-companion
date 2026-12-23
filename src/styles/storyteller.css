@@ -1398,6 +1398,31 @@ button.corner--tr {
 .join .micro[data-bad] {
   color: var(--blood);
 }
+/* Night and day side by side, each with what it plays. */
+.music .segments label {
+  min-width: 0;
+}
+.music .segments span {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 8px;
+  padding: 11px 10px 12px 11px;
+  text-align: left;
+}
+.music .segments .icon {
+  font-size: 19px;
+}
+.music .segments b {
+  font-weight: 500;
+}
+.music .segments em {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-bottom: 2px;
+  font-size: clamp(14.5px, 4.7vw, 24px);
+}
 .tracks li {
   border-bottom: 1px solid var(--hair);
 }
@@ -1409,6 +1434,19 @@ button.corner--tr {
   min-height: 46px;
   font-size: 23px;
   color: var(--dim);
+}
+.tracks button small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  text-align: left;
+}
+.tracks button > span {
+  min-width: 0;
+  padding: 5px 0;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 .tracks button[aria-pressed='true'] {
   color: var(--accent);
@@ -1446,9 +1484,19 @@ input[type='range']::-moz-range-thumb {
   border-radius: 50%;
   background: var(--fg);
 }
+.placement {
+  grid-template-columns: minmax(0, 1fr);
+}
+.placement .line {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.placement .line .pill {
+  padding-inline: 14px;
+}
 .placement__pair {
   display: grid;
-  grid-template-columns: 3fr 2fr;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: center;
   gap: 14px;
 }

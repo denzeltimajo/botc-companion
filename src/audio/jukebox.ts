@@ -54,7 +54,6 @@ export class Jukebox {
   private wanted: string | null = null;
   private volume = 0.6;
   private files = new Map<string, { name: string; url: string }>();
-  private fileCount = 0;
 
   get ready(): boolean {
     return this.ctx?.state === 'running';
@@ -92,10 +91,13 @@ export class Jukebox {
     ];
   }
 
-  /** Songs from this device. They stay here: nothing is uploaded. */
+  /**
+   * Songs from this device. They stay here: nothing is uploaded. The same file always gets the same id, so a song that
+   * was chosen on another evening is found again once it has been added.
+   */
   addFiles(files: Iterable<File>): void {
     for (const file of files) {
-      this.files.set(`file-${++this.fileCount}`, {
+      this.files.set(`file-${file.name}-${file.size}`, {
         name: file.name.replace(/\.[^.]+$/, '').slice(0, 60),
         url: URL.createObjectURL(file),
       });

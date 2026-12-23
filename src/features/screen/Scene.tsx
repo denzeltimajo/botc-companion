@@ -54,7 +54,8 @@ export function Scene({ state }: { state: PublicState }) {
         <div className="scene scene--wake" key="wake">
           <Burst className="scene__burst" rays={36} />
           <p className="display">
-            <Cut text="Wake up" cuts={[{ at: 34, lean: 2, slip: 0.05 }, { at: 71, lean: -1.6, slip: -0.02 }]} />
+            {/* On the big screen a hairline or a sliced letter looks like a fault, so the cut runs unseen between the words. */}
+            <Cut text="Wake up" cuts={[{ at: 68, lean: -1.6, slip: -0.06, line: false }]} />
           </p>
           <p className="caps">
             Day {state.cycle} <em>begins</em>
@@ -316,7 +317,11 @@ function Centre({ state }: { state: PublicState }): ReactNode {
       return (
         <div className="hub">
           <p className="display hub__title tint" data-team={state.win?.team === 'evil' ? 'demon' : 'townsfolk'}>
-            <Cut text={state.win?.team === 'evil' ? 'Evil wins' : 'Good wins'} cuts={[{ at: 46, lean: 2, slip: 0.05 }]} />
+            {state.win?.team === 'evil' ? (
+              <Cut text="Evil wins" cuts={[{ at: 46, lean: 1.6, slip: 0.05, line: false }]} />
+            ) : (
+              <Cut text="Good wins" cuts={[{ at: 53, lean: 1.6, slip: 0.05, line: false }]} />
+            )}
           </p>
           <p className="caps">{state.win?.reason}</p>
         </div>

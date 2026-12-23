@@ -1,5 +1,6 @@
 import type { ShowCard } from './cards';
 import { hasNominated, onTheBlock, votesNeeded, wasNominated } from './day';
+import { defaultMusic, trackFor, type Moment, type MusicChoices } from './music';
 import { nightSteps } from './night';
 import { knowsCharacter, players } from './seating';
 import type { Win, Game, RoleId } from './types';
@@ -36,6 +37,7 @@ export interface PublicState {
   join: PublicJoin | null;
   message: string;
   timer: { left: number; running: boolean } | null;
+  /** What to play right now. Null is silence. */
   music: { track: string | null; volume: number };
   voice: boolean;
   /** Goes up each time the storyteller rings the bell. */
@@ -103,7 +105,7 @@ export interface ScreenControls {
   scene: 'auto' | 'guide' | 'message' | 'blank';
   message: string;
   timer: { endsAt: number | null; left: number } | null;
-  track: string | null;
+  music: MusicChoices;
   volume: number;
   voice: boolean;
   bell: number;
@@ -118,7 +120,7 @@ export const defaultControls = (): ScreenControls => ({
   scene: 'auto',
   message: '',
   timer: null,
-  track: 'auto',
+  music: defaultMusic(),
   volume: 0.7,
   voice: false,
   bell: 0,
@@ -126,7 +128,7 @@ export const defaultControls = (): ScreenControls => ({
   reveal: true,
 });
 
-function followGame(game: Game, card: ShowCard | null, joining: boolean): PublicScene {
+function followGame(game: Game, card: ShowCard | null, joining: boolean): Moment {
   if (game.stage === 'setup') return joining ? 'join' : 'lobby';
   if (game.stage === 'over') return 'over';
   if (game.stage === 'night') return card ? 'card' : 'night';
@@ -147,13 +149,22 @@ const revealSeats = (game: Game, withTokens: (kind: string) => string): RevealSe
 export function toPublicState(
   game: Game,
   controls: ScreenControls,
-  extras: { card: ShowCard | null; guide: string; tips: boolean; joinUrl: string | null; now: number; tokenLabel: (kind: string) => string },
+  extras: {
+    card: ShowCard | null;
+    guide: string;
+    tips: boolean;
+    joinUrl: string | null;
+    /** Music the screen can play, or null while that is not known. */
+    tracks: readonly string[] | null;
+    now: number;
+    tokenLabel: (kind: string) => string;
+  },
 ): PublicState {
   const everyone = players(game);
   const joining = extras.joinUrl !== null && everyone.length > 0 && everyone.every((s) => s.role !== null);
   const auto = followGame(game, extras.card, joining);
   // A card for a woken player always wins, and never survives into the day.
-  const scene = auto === 'card' || controls.scene === 'auto' ? auto : controls.scene;
+  const scene: PublicScene = auto === 'card' || controls.scene === 'auto' ? auto : controls.scene;
   const card = scene === 'card' ? extras.card : null;
   const living = game.seats.filter((s) => s.kind === 'player' && !s.shownDead).length;
   const vote = game.day.vote;
@@ -213,7 +224,8 @@ export function toPublicState(
           running: timer.endsAt !== null,
         }
       : null,
-    music: { track: controls.track, volume: controls.volume },
+    // Goes by the game, not by the picture, so the QR code or a message can stay up from night to day.
+    music: { track: trackFor(auto, controls.music, extras.tracks), volume: controls.volume },
     voice: controls.voice,
     bell: controls.bell,
   };

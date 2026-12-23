@@ -1,20 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { jukebox } from '../../audio';
-import type { PublicScene, PublicState } from '../../game/publicState';
-
-/** Music for each moment when the storyteller lets it follow the game. Null is silence. */
-const SCORE: Partial<Record<PublicScene, string | null>> = {
-  lobby: 'day',
-  join: 'day',
-  night: 'night',
-  card: 'night',
-  wake: 'dawn',
-  news: 'dawn',
-  day: 'day',
-  vote: 'vote',
-  execution: null,
-  over: 'finale',
-};
+import { scoreFor } from '../../game/music';
+import type { PublicState } from '../../game/publicState';
 
 const nameOf = (state: PublicState, id: string): string => {
   const index = state.seats.findIndex((s) => s.id === id);
@@ -43,10 +30,9 @@ function announcement(state: PublicState): string | null {
   }
 }
 
-/** Plays the score, the cues and the spoken lines that belong to each change in the public picture. */
+/** Plays the music, the cues and the spoken lines that belong to each change in the public picture. */
 export function useScreenSound(state: PublicState | null): void {
   const before = useRef<PublicState | null>(null);
-  const following = useRef<string | null>('day');
 
   useEffect(() => {
     const last = before.current;
@@ -56,9 +42,10 @@ export function useScreenSound(state: PublicState | null): void {
       return;
     }
 
-    jukebox.setVolume(state.music.volume);
-    if (state.scene in SCORE) following.current = SCORE[state.scene] ?? null;
-    jukebox.play(state.music.track === 'auto' ? following.current : state.music.track);
+    const { track, volume } = state.music;
+    jukebox.setVolume(volume);
+    // The storyteller's phone says what to play. One that still runs an older version may leave it to the screen.
+    jukebox.play(track === 'auto' ? scoreFor(state.scene) : track);
 
     // The first picture after joining is not news.
     if (!last) return;

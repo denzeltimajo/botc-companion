@@ -2,6 +2,7 @@ import { produce, setAutoFreeze } from 'immer';
 import { useSyncExternalStore } from 'react';
 import type { ShowCard } from '../game/cards';
 import { createGame } from '../game/game';
+import { savedMusic } from '../game/music';
 import { defaultControls, type ScreenControls } from '../game/publicState';
 import { ROLE_IDS, type Game, type RoleId } from '../game/types';
 
@@ -152,7 +153,7 @@ function loadSettings(): Settings {
     ...saved,
     enabled: Array.isArray(saved.enabled) ? ROLE_IDS.filter((id) => saved.enabled!.includes(id) || id === 'imp') : base.enabled,
     leftOut: Array.isArray(saved.leftOut) ? ROLE_IDS.filter((id) => saved.leftOut!.includes(id) && id !== 'imp') : base.leftOut,
-    controls: { ...base.controls, ...saved.controls, timer: null },
+    controls: { ...base.controls, ...saved.controls, music: savedMusic(saved.controls), timer: null },
   };
 }
 

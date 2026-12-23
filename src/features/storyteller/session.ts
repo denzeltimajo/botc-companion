@@ -50,6 +50,7 @@ export function startBroadcast(): () => void {
         guide: currentGuideUrl(),
         tips,
         joinUrl: openTableUrl(),
+        tracks: linkStore.get().info?.tracks.map((t) => t.id) ?? null,
         now: Date.now(),
         tokenLabel: (kind) => TOKEN_LABEL[kind as TokenKind],
       }),
@@ -61,7 +62,7 @@ export function startBroadcast(): () => void {
     queueMicrotask(push);
   };
   queue();
-  const stops = [gameStore.subscribe(queue), settingsStore.subscribe(queue), showingStore.subscribe(queue), tableStore.subscribe(queue)];
+  const stops = [gameStore, settingsStore, showingStore, tableStore, linkStore].map((store) => store.subscribe(queue));
   return () => stops.forEach((stop) => stop());
 }
 
