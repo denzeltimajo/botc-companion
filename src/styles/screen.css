@@ -1,0 +1,385 @@
+/* The public screen. Sizes follow the shorter side, so it works on a TV, a laptop or an upright tablet. */
+
+.screen {
+  --u: min(1vw, 1.72vh);
+  --gutter: calc(var(--u) * 2.4);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--fg);
+  transition: background-color 1.2s;
+}
+@media (orientation: portrait) {
+  .screen {
+    --u: min(1.72vw, 1vh);
+  }
+}
+.screen[data-scene='card'],
+.screen[data-scene='blank'] {
+  background: #000;
+}
+.screen .micro {
+  font-size: max(12px, calc(var(--u) * 1.25));
+}
+.screen .marquee {
+  padding: calc(var(--u) * 0.75) 0;
+}
+
+.screen__menu {
+  position: absolute;
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  top: calc(10px + var(--safe-top));
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.screen__menu > .icon-button {
+  opacity: 0.35;
+  transition: opacity 0.2s;
+}
+.screen__menu:hover > .icon-button,
+.screen__menu[data-open] > .icon-button,
+.screen__menu > .icon-button:focus-visible {
+  opacity: 1;
+}
+.screen[data-scene='card'] .screen__menu,
+.screen[data-scene='blank'] .screen__menu {
+  opacity: 0.25;
+}
+.screen__panel {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 70vw;
+}
+.screen__panel .pill {
+  background: var(--bg);
+  cursor: pointer;
+}
+.screen__lost {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--u) * 5);
+  translate: -50% 0;
+  padding: 10px 26px;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--bg);
+}
+
+/* Join -------------------------------------------------------------------------------------- */
+
+.joinup {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+}
+.joinup header {
+  position: relative;
+  padding: calc(var(--u) * 3.4) calc(var(--u) * 4) 0;
+}
+.joinup h1 {
+  font-size: calc(var(--u) * 9.6);
+}
+.joinup h1 span {
+  display: block;
+  padding-left: 0.9em;
+}
+.joinup .caps {
+  margin-top: calc(var(--u) * 1.8);
+  font-size: calc(var(--u) * 2.9);
+}
+.joinup__burst {
+  position: absolute;
+  right: calc(var(--u) * -10);
+  top: calc(var(--u) * -14);
+  width: calc(var(--u) * 52);
+  color: var(--pale);
+  opacity: 0.5;
+  animation: turn 160s linear infinite;
+}
+.joinup__code {
+  position: relative;
+  align-self: center;
+  display: flex;
+  justify-content: center;
+  gap: 0.09em;
+  font-size: min(calc(var(--u) * 27), 23vw);
+  color: var(--pale);
+}
+.joinup__code span:nth-child(2) {
+  translate: 0 0.05em;
+}
+.joinup__code span:nth-child(3) {
+  translate: 0 -0.04em;
+}
+.joinup__code[data-wait] {
+  opacity: 0.3;
+}
+.joinup__status {
+  padding: 0 calc(var(--u) * 4) calc(var(--u) * 2.6);
+}
+
+/* Scenes ------------------------------------------------------------------------------------ */
+
+.town {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding-top: var(--safe-top);
+  animation: fade 0.8s both;
+}
+.town__ring {
+  min-height: 0;
+  margin: calc(var(--u) * 1.4) calc(var(--u) * 1.8) calc(var(--u) * 1);
+}
+.spot--town {
+  position: relative;
+  border-width: max(1px, calc(var(--u) * 0.13));
+}
+.spot--town > span {
+  font-size: clamp(13px, calc(var(--t) * 0.175), 44px);
+}
+.spot--town[data-dead] {
+  color: var(--faint);
+  background: linear-gradient(
+      to top left,
+      transparent calc(50% - 1px),
+      currentColor calc(50% - 1px),
+      currentColor calc(50% + 1px),
+      transparent calc(50% + 1px)
+    ),
+    var(--bg);
+}
+.spot--town[data-dead] > span {
+  color: var(--dim);
+  background: var(--bg);
+}
+.spot--town[data-target] {
+  box-shadow:
+    0 0 0 calc(var(--u) * 0.32) var(--bg),
+    0 0 0 calc(var(--u) * 0.58) var(--accent);
+}
+.spot--town[data-voted] {
+  background: var(--key);
+  color: var(--key-ink);
+}
+.spot--town[data-voted] > span {
+  color: inherit;
+  background: none;
+}
+.spot--town[data-current] {
+  box-shadow: 0 0 0 calc(var(--u) * 0.6) var(--accent);
+}
+.spot__vote {
+  position: absolute;
+  top: -4%;
+  right: -9%;
+  display: grid;
+  place-items: center;
+  width: calc(var(--t) * 0.32);
+  height: calc(var(--t) * 0.32);
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--bg);
+}
+.spot__vote .icon {
+  font-size: calc(var(--t) * 0.2);
+  --line: 7;
+}
+.spot__vote[data-spent] {
+  background: var(--bg);
+  color: var(--faint);
+  box-shadow: inset 0 0 0 1.5px var(--faint);
+}
+.spot__vote[data-spent]::after {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 1.5px;
+  background: currentColor;
+  rotate: -45deg;
+}
+.screen .ring__rays line {
+  stroke-width: max(1px, calc(var(--u) * 0.1));
+}
+.screen .ring__rays line.lit {
+  stroke-width: calc(var(--u) * 0.42);
+}
+.ring__hand {
+  /* Leaves the middle free for the name and the count. */
+  background: linear-gradient(90deg, transparent 46%, var(--accent) 46%);
+}
+.screen .ring__hand {
+  height: calc(var(--u) * 0.32);
+  margin-top: calc(var(--u) * -0.16);
+}
+
+.hub {
+  display: grid;
+  justify-items: center;
+  gap: min(calc(var(--u) * 1.7), calc(var(--ch) * 0.05));
+  max-width: var(--cw);
+}
+.hub .display {
+  font-size: min(calc(var(--u) * 8.6), calc(var(--cw) * 0.15), calc(var(--ch) * 0.24));
+}
+.hub .hub__title {
+  font-size: min(calc(var(--u) * 13.5), calc(var(--cw) * 0.25), calc(var(--ch) * 0.42));
+}
+.hub .hub__name {
+  font-size: min(calc(var(--u) * 13), calc(var(--cw) * 0.22), calc(var(--ch) * 0.34));
+  padding-bottom: 0.06em;
+  overflow-wrap: anywhere;
+}
+.hub .caps {
+  font-size: min(calc(var(--u) * 3.4), calc(var(--cw) * 0.075), calc(var(--ch) * 0.1));
+}
+.hub--night {
+  opacity: 0.55;
+}
+.hub--night .icon {
+  font-size: min(calc(var(--u) * 7), calc(var(--ch) * 0.16));
+}
+.hub--lobby {
+  grid-auto-flow: column;
+  align-items: center;
+  gap: calc(var(--u) * 4);
+}
+.hub--lobby .display {
+  text-align: left;
+  white-space: nowrap;
+}
+.hub__qr {
+  display: grid;
+  gap: 8px;
+  width: min(calc(var(--u) * 22), calc(var(--ch) * 0.66));
+}
+@media (orientation: portrait) {
+  .hub--lobby {
+    grid-auto-flow: row;
+  }
+  .hub--lobby .display {
+    text-align: center;
+  }
+}
+.hub__clock {
+  font-size: min(calc(var(--u) * 11), calc(var(--ch) * 0.26));
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.hub__clock[data-paused] {
+  opacity: 0.45;
+}
+.hub__clock[data-done] {
+  color: var(--blood);
+}
+.hub__count {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.5);
+}
+.hub__count .numeral {
+  font-size: min(calc(var(--u) * 14), calc(var(--ch) * 0.32));
+  animation: beat 0.35s var(--ease);
+}
+@keyframes beat {
+  from {
+    scale: 1.25;
+  }
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: calc(var(--u) * 3);
+  padding: calc(var(--u) * 4);
+  text-align: center;
+  animation: fade 0.8s both;
+}
+.scene > * {
+  position: relative;
+}
+.scene .scene__burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--u) * 96);
+  translate: -50% -50%;
+  opacity: 0.35;
+  animation: turn 120s linear infinite;
+}
+.scene--words .display {
+  max-width: 12em;
+  font-size: calc(var(--u) * 11);
+}
+.scene--wake {
+  animation: sunrise 1.8s var(--ease) both;
+  background: var(--bg);
+}
+@keyframes sunrise {
+  from {
+    clip-path: circle(0% at 50% 50%);
+  }
+  to {
+    clip-path: circle(100% at 50% 50%);
+  }
+}
+.scene--wake .display {
+  font-size: min(calc(var(--u) * 24), 23vw);
+}
+.scene--wake .caps {
+  font-size: calc(var(--u) * 4.4);
+}
+.scene--guide {
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 7);
+  text-align: left;
+}
+.scene--guide .display {
+  font-size: calc(var(--u) * 9.4);
+}
+.scene--guide .caps {
+  max-width: 15em;
+  margin-top: calc(var(--u) * 2.4);
+  font-size: calc(var(--u) * 3.2);
+}
+.scene--guide .qr {
+  width: calc(var(--u) * 38);
+}
+@media (orientation: portrait) {
+  .scene--guide {
+    grid-auto-flow: row;
+    justify-items: center;
+    text-align: center;
+  }
+}
+.scene__card {
+  position: absolute;
+  inset: 0;
+  padding: calc(var(--u) * 2.5);
+  background: #000;
+  color: var(--pale);
+  /* Bright enough to read across a room, too dim to light it up. */
+  opacity: 0.62;
+  animation: dim-in 0.9s both;
+}
+@keyframes dim-in {
+  from {
+    opacity: 0;
+  }
+}
+.scene__card > .card {
+  --u: min(0.62vw, 1vh);
+}
+.screen .reveal__oval {
+  border-width: max(1px, calc(var(--u) * 0.13));
+}

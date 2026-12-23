@@ -1,0 +1,66 @@
+import { useGame } from '../../app/store';
+import { TEAMS, TEAM_LABEL, teamOf } from '../../game/roles';
+import { players, seatName } from '../../game/seating';
+import { HoldButton } from '../../ui/Controls';
+import { RoleIcon } from '../../ui/Icon';
+import { PageTitle } from './PageTitle';
+import { Secrets } from './Secrets';
+import { identity } from './marks';
+import { openStore } from './session';
+
+/** During the game: who is who, and everything that has happened. Shut by day unless held open. */
+export function SecretsPage() {
+  const game = useGame((g) => g);
+  const open = openStore.use((o) => o);
+  if (!open && game.stage !== 'over')
+    return (
+      <div className="page page--shut grain">
+        <PageTitle lines={['Nothing', 'to see']} note="Characters and history are covered" />
+        <HoldButton className="unlock" onDone={() => openStore.set(true)}>
+          Hold to open
+        </HoldButton>
+      </div>
+    );
+
+  return (
+    <div className="page grain">
+      <PageTitle lines={['Who', 'is who']} note="For your eyes only" />
+      {TEAMS.map((team) => {
+        const held = players(game).filter((s) => s.role && teamOf(s.role) === team);
+        if (held.length === 0) return null;
+        return (
+          <section key={team} className="inplay" data-team={team}>
+            <h2 className="micro dim">{TEAM_LABEL[team].many}</h2>
+            <ul className="ledger">
+              {held.map((seat) => (
+                <li key={seat.id} data-dead={seat.alive ? undefined : ''}>
+                  <span className="inplay__role">
+                    <RoleIcon role={seat.role!} line={4.4} />
+                    <span className="caps">{identity(seat)}</span>
+                  </span>
+                  <span>{seatName(game, seat.id)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      <Secrets />
+      <section className="history">
+        <h2 className="micro dim">History</h2>
+        {game.log.length === 0 ? (
+          <p className="dim">Nothing yet.</p>
+        ) : (
+          <ol>
+            {[...game.log].reverse().map((entry) => (
+              <li key={entry.id}>
+                <span className="micro dim">{entry.when}</span>
+                <span>{entry.text}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </div>
+  );
+}

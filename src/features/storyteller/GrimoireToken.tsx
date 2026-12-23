@@ -1,0 +1,114 @@
+import { useRef } from 'react';
+import { seatName } from '../../game/seating';
+import type { Game, Seat } from '../../game/types';
+import { Icon, RoleIcon } from '../../ui/Icon';
+import type { RingLayout } from '../../ui/SeatRing';
+import { isEvilTeam, roleName, teamOf } from '../../game/roles';
+import { MarkIcon, identity, markTitle } from './marks';
+
+export interface TokenFlags {
+  /** Awake right now. */
+  awake?: boolean;
+  /** Chosen, shown, nominated: whatever the current task is about. */
+  target?: boolean;
+  /** The vote hand is here. */
+  current?: boolean;
+  voted?: boolean;
+  /** Not available for the current choice. */
+  muted?: boolean;
+}
+
+interface Props {
+  game: Game;
+  seat: Seat;
+  revealed: boolean;
+  flags: TokenFlags;
+  layout: RingLayout;
+  onTap: () => void;
+  /** Long press opens the seat whatever the current task is. */
+  onHold: () => void;
+}
+
+export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHold }: Props) {
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const held = useRef(false);
+  const name = seatName(game, seat.id);
+
+  if (seat.kind === 'empty')
+    return (
+      <span className="token" data-empty="">
+        <span className="token__oval">
+          <Icon name="chair" label="Empty chair" />
+        </span>
+      </span>
+    );
+
+  // By day only the announced state is shown, so an unannounced death cannot be read off the storyteller's phone.
+  const dead = revealed ? !seat.alive : seat.shownDead;
+  const evil = revealed && seat.role !== null && isEvilTeam(teamOf(seat.role));
+  const roomy = layout.token >= 58;
+  const marks = revealed ? seat.tokens : [];
+
+  const cancel = () => clearTimeout(timer.current);
+  return (
+    <button
+      type="button"
+      className="token"
+      data-revealed={revealed ? '' : undefined}
+      data-evil={evil ? '' : undefined}
+      data-dead={dead ? '' : undefined}
+      data-awake={flags.awake ? '' : undefined}
+      data-target={flags.target ? '' : undefined}
+      data-current={flags.current ? '' : undefined}
+      data-voted={flags.voted ? '' : undefined}
+      data-muted={flags.muted ? '' : undefined}
+      aria-label={[name, revealed ? identity(seat) : null, dead ? 'dead' : null, flags.voted ? 'voted' : null].filter(Boolean).join(', ')}
+      onPointerDown={() => {
+        held.current = false;
+        timer.current = setTimeout(() => {
+          held.current = true;
+          navigator.vibrate?.(12);
+          onHold();
+        }, 480);
+      }}
+      onPointerUp={cancel}
+      onPointerLeave={cancel}
+      onPointerCancel={cancel}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={() => {
+        if (held.current) held.current = false;
+        else onTap();
+      }}
+    >
+      <span className="token__oval">
+        {revealed && seat.role ? <RoleIcon role={seat.role} line={4.2} /> : revealed ? <Icon name="help" /> : <span className="token__inside">{name}</span>}
+        {revealed && seat.role === 'drunk' && seat.believes && (
+          <span className="token__belief">
+            <RoleIcon role={seat.believes} line={7} />
+          </span>
+        )}
+        {dead && (
+          <span className="token__vote" data-spent={seat.ghostVote ? undefined : ''}>
+            <Icon name="hand" label={seat.ghostVote ? 'Has a vote left' : 'Vote used'} />
+          </span>
+        )}
+        {marks.length > 0 && (
+          <span className="token__marks">
+            {marks.slice(0, 3).map((token) => (
+              <span key={token.id} className="mark" data-kind={token.kind} data-void={token.void ? '' : undefined} title={markTitle(token)}>
+                <MarkIcon token={token} />
+              </span>
+            ))}
+            {marks.length > 3 && <span className="mark mark--more">+{marks.length - 3}</span>}
+          </span>
+        )}
+      </span>
+      {revealed && (
+        <span className="token__label">
+          <b>{name}</b>
+          {roomy && seat.role && <small>{roleName(seat.role)}</small>}
+        </span>
+      )}
+    </button>
+  );
+}

@@ -1,0 +1,218 @@
+import { useMemo, useState, type CSSProperties } from 'react';
+import { useThemeColor } from '../../app/hooks';
+import { decodeGuide } from '../../game/guideLink';
+import { FIRST_NIGHT_ORDER, OTHER_NIGHT_ORDER, ROLES, TEAMS, TEAM_LABEL, roleName, wakesLabel, type Role } from '../../game/roles';
+import { MAX_PLAYERS, MIN_PLAYERS, baseCounts } from '../../game/setup';
+import { ROLE_IDS, type RoleId } from '../../game/types';
+import { Icon, RoleIcon } from '../../ui/Icon';
+import { Burst, Cut, Marquee } from '../../ui/Type';
+
+const RULES: Array<[string, string]> = [
+  ['Two teams', 'Townsfolk and Outsiders are good. Minions and the Demon are evil, and they know each other.'],
+  ['Winning', 'Good wins when the Demon dies. Evil wins when only two players are left alive.'],
+  ['Night', 'Close your eyes. The storyteller wakes some players to learn something or make a choice.'],
+  ['Day', 'Talk to anyone, in public or in private. You may lie about everything. Just never show anybody your character.'],
+  ['Nominations', 'Each living player can nominate once a day, and each player can be nominated once a day.'],
+  ['Execution', 'A nominee needs votes from at least half of the living, and more votes than anyone else that day.'],
+  ['Death', 'The dead keep talking and still win or lose with their team. They have one vote left for the rest of the game.'],
+];
+
+/** The page behind the QR code. What it lists, and whether it gives advice, comes entirely from the link. */
+export function Guide({ code }: { code: string }) {
+  const { roles: listed, tips } = useMemo(() => decodeGuide(code) ?? { roles: [...ROLE_IDS], tips: true }, [code]);
+  const roles = ROLES.filter((r) => listed.includes(r.id));
+  const [open, setOpen] = useState<ReadonlySet<RoleId>>(new Set());
+  useThemeColor('#000000');
+
+  const toggle = (id: RoleId) => {
+    const next = new Set(open);
+    if (!next.delete(id)) next.add(id);
+    setOpen(next);
+  };
+  const jump = (id: RoleId) => {
+    setOpen(new Set([...open, id]));
+    requestAnimationFrame(() => document.getElementById(`role-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+  const night = (order: RoleId[]) => order.filter((id) => listed.includes(id) && id !== 'scarletwoman');
+
+  return (
+    <main className="guide grain">
+      <header className="guide__top">
+        <Burst className="guide__burst" rays={26} />
+        <p className="micro guide__brand">
+          <Icon name="bell" /> Trouble Brewing
+        </p>
+        <h1 className="display">
+          <span>Who</span> <span>could be</span>{' '}
+          <span>
+            <Cut text="here" cuts={[{ at: 52, lean: 2.2, slip: 0.055 }]} />
+          </span>
+        </h1>
+        <p className="guide__intro">
+          {roles.length === ROLE_IDS.length ? 'Every character' : `The ${roles.length} characters`} that might be in tonight’s game. Not all of them will be.
+        </p>
+      </header>
+
+      <nav className="guide__index" aria-label="Characters">
+        {TEAMS.map((team) => {
+          const group = roles.filter((r) => r.team === team);
+          if (group.length === 0) return null;
+          return (
+            <section key={team} data-team={team}>
+              <h2 className="caps">
+                {TEAM_LABEL[team].many} <span className="numeral">{group.length}</span>
+              </h2>
+              <ul>
+                {group.map((role) => (
+                  <li key={role.id}>
+                    <button type="button" onClick={() => jump(role.id)}>
+                      <span className="guide__stamp">
+                        <RoleIcon role={role.id} line={4} />
+                      </span>
+                      <span className="micro">{role.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </nav>
+
+      <div className="guide__cards">
+        {roles.map((role, i) => (
+          <RoleCard key={role.id} role={role} index={i} total={roles.length} tips={tips} open={open.has(role.id)} onToggle={() => toggle(role.id)} />
+        ))}
+      </div>
+
+      <section className="guide__plain">
+        <h2 className="display">
+          How it <span>works</span>
+        </h2>
+        <dl>
+          {RULES.map(([term, text]) => (
+            <div key={term}>
+              <dt className="caps">{term}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section className="guide__plain">
+        <h2 className="caps">
+          How many <em>of each</em>
+        </h2>
+        <table className="micro">
+          <thead>
+            <tr>
+              <th scope="col">Players</th>
+              {TEAMS.map((team) => (
+                <th key={team} scope="col">
+                  {TEAM_LABEL[team].many}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => i + MIN_PLAYERS).map((count) => {
+              const counts = baseCounts(count);
+              return (
+                <tr key={count}>
+                  <th scope="row">{count}</th>
+                  {TEAMS.map((team) => (
+                    <td key={team}>{counts[team]}</td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {listed.includes('baron') && <p className="guide__fine">With a Baron in play there are two more Outsiders and two fewer Townsfolk.</p>}
+      </section>
+
+      <section className="guide__plain">
+        <h2 className="caps">
+          Order <em>of the night</em>
+        </h2>
+        <div className="guide__nights">
+          {(
+            [
+              ['First night', night(FIRST_NIGHT_ORDER)],
+              ['Other nights', night(OTHER_NIGHT_ORDER)],
+            ] as const
+          ).map(([label, order]) => (
+            <div key={label}>
+              <h3 className="micro">{label}</h3>
+              <ol>
+                {order.map((id) => (
+                  <li key={id}>
+                    <RoleIcon role={id} line={5} /> {roleName(id)}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <footer className="guide__foot">
+        <RoleIcon role="imp" />
+        <p>
+          An unofficial, free fan guide to Trouble Brewing, a script for Blood on the Clocktower. Not made or endorsed by The Pandemonium
+          Institute. Written in our own words, so check the <a href="https://wiki.bloodontheclocktower.com/Trouble_Brewing">official wiki</a>{' '}
+          for exact rulings.
+        </p>
+      </footer>
+      <Marquee items={['Trust nobody', 'Count the Outsiders', 'Somebody is lying', 'Ask again']} />
+    </main>
+  );
+}
+
+/** Each card a shade darker than the last, from the first Townsfolk down to the Demon. */
+function RoleCard({ role, index, total, tips, open, onToggle }: { role: Role; index: number; total: number; tips: boolean; open: boolean; onToggle: () => void }) {
+  const shade = 96 - (index / Math.max(1, total - 1)) * 34;
+  const good = role.team === 'townsfolk' || role.team === 'outsider';
+  return (
+    <article id={`role-${role.id}`} className="rolecard" data-team={role.team} style={{ '--shade': `${shade.toFixed(1)}%` } as CSSProperties}>
+      <span className="numeral rolecard__number" aria-hidden="true">
+        {index + 1}
+      </span>
+      <RoleIcon role={role.id} line={3} className="rolecard__icon" />
+      <p className="micro rolecard__team">{TEAM_LABEL[role.team].one}</p>
+      <h2 className="display">{role.name}</h2>
+      <p className="rolecard__ability">{role.ability}</p>
+      <button type="button" className="micro link" aria-expanded={open} onClick={onToggle}>
+        {open ? 'Close' : tips ? 'How it works and tips' : 'How it works'} <Icon name={open ? 'arrow-up' : 'arrow-down'} />
+      </button>
+      {open && (
+        <div className="rolecard__more">
+          <p className="micro rolecard__wakes">
+            <Icon name="moon" /> {wakesLabel(role)}
+          </p>
+          {role.how.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          {tips && (
+            <>
+              <TipList title={role.id === 'drunk' ? 'If it might be you' : `Playing the ${role.name}`} items={role.tips.play} />
+              {role.tips.bluff && <TipList title="Pretending to be one" items={role.tips.bluff} />}
+              <TipList title={good ? 'When someone claims it' : 'Playing against one'} items={role.tips.facing} />
+            </>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+const TipList = ({ title, items }: { title: string; items: string[] }) => (
+  <section>
+    <h3 className="caps">{title}</h3>
+    <ul>
+      {items.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  </section>
+);

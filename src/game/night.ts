@@ -449,11 +449,10 @@ export function commitStep(game: Game, step: Step): void {
         log(game, `${actor} learned there are no Outsiders.`);
         break;
       }
-      const [match, decoy] = answer.targets;
-      if (match && decoy) {
-        placeToken(game, match, answer.truthful ? PAIRS[step.role]! : 'wrong', step.role);
-        placeToken(game, decoy, 'wrong', step.role);
-      }
+      // The match is whoever really holds the character, or the first pick when the Spy or the Recluse stood in for it.
+      const match =
+        answer.targets.find((id) => seatById(game, id)?.role === answer.role) ?? (answer.truthful ? answer.targets[0] : undefined);
+      for (const id of answer.targets) placeToken(game, id, id === match ? PAIRS[step.role]! : 'wrong', step.role);
       log(game, `${actor} saw ${roleName(answer.role)}: ${names.join(' or ')}.`);
       break;
     }

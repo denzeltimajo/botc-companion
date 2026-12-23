@@ -1,0 +1,321 @@
+import { useEffect, useState } from 'react';
+import { act, enabledRoles, gameStore, replaceGame, setControls, undo, useGame, useSettings } from '../../app/store';
+import { useHeld } from '../../app/hooks';
+import { onTheBlock, votesNeeded, votesToBlock } from '../../game/day';
+import { createGame, currentStep, dealBag, rematch, startNight } from '../../game/game';
+import { choiceOf, nightSteps, pairTeamOf } from '../../game/night';
+import { secureRng } from '../../game/random';
+import { alivePlayers, players, seatById, seatName } from '../../game/seating';
+import type { Game } from '../../game/types';
+import { Cta, IconButton, Pill, Switch } from '../../ui/Controls';
+import { Icon } from '../../ui/Icon';
+import { SeatRing } from '../../ui/SeatRing';
+import { CardsSheet } from './CardsSheet';
+import { DayDock, dayTask, tapByDay } from './DayDock';
+import { GrimoireToken, type TokenFlags } from './GrimoireToken';
+import { NightDock } from './NightDock';
+import { PassAround } from './PassAround';
+import { SeatSheet } from './SeatSheet';
+import { Secrets } from './Secrets';
+import { editAnswer, openStore, tabStore } from './session';
+
+export function GrimoirePage() {
+  const game = useGame((g) => g);
+  const open = openStore.use((o) => o);
+  const turn = useSettings((s) => s.turn);
+  const task = dayTask.use((t) => t);
+  const lastChange = gameStore.use((s) => s.past[s.past.length - 1]?.label);
+  const [editing, setEditing] = useState(false);
+  const [seatId, setSeatId] = useState<string | null>(null);
+  const [cards, setCards] = useState(false);
+  const [passing, setPassing] = useState(false);
+  const { held, props: hold } = useHeld();
+
+  const { stage } = game;
+  const byDay = stage === 'day';
+  // By day characters only show while a finger is down. At any other time they can be left open.
+  const revealed = stage === 'over' || (byDay ? held : open);
+  const step = stage === 'night' ? currentStep(game) : null;
+  const answer = step ? game.night.answers[step.key] : undefined;
+  const stepDone = step ? game.night.done.includes(step.key) : false;
+  const vote = byDay ? game.day.vote : null;
+  const block = onTheBlock(game);
+
+  const tapByNight = (id: string): boolean => {
+    if (!step || !answer || stepDone || !revealed) return false;
+    const choice = choiceOf(step);
+    if (choice) {
+      if (choice.notSelf && step.seats.includes(id)) return true;
+      const had = answer.targets.includes(id);
+      const targets = had ? answer.targets.filter((t) => t !== id) : [...answer.targets, id].slice(-choice.count);
+      editAnswer(step, { targets }, true, `Choose ${seatName(game, id)}`);
+      return true;
+    }
+    if (pairTeamOf(step)) {
+      const had = answer.targets.includes(id);
+      const targets = had ? answer.targets.filter((t) => t !== id) : [...answer.targets, id].slice(-2);
+      editAnswer(step, { targets, none: false }, false, `Choose ${seatName(game, id)}`);
+      return true;
+    }
+    return false;
+  };
+
+  const onTap = (id: string) => {
+    if (!editing) {
+      if (stage === 'night' && tapByNight(id)) return;
+      if (byDay && game.day.morning === 'open' && tapByDay(game, id)) return;
+    }
+    setSeatId(id);
+  };
+
+  const flagsFor = (id: string): TokenFlags => {
+    if (step) {
+      if (!revealed) return {};
+      return { awake: step.seats.includes(id), target: answer?.targets.includes(id) ?? false };
+    }
+    if (vote)
+      return {
+        target: vote.target === id,
+        current: vote.stage === 'sweep' && vote.order[vote.cursor] === id,
+        voted: vote.votes.includes(id),
+        muted: !vote.order.includes(id),
+      };
+    if (task.kind === 'nominate')
+      return {
+        target: task.by === id,
+        muted: task.by ? game.day.nominations.some((n) => n.target === id) : !seatById(game, id)?.alive || game.day.nominations.some((n) => n.by === id),
+      };
+    if (task.kind === 'shot') return { target: task.by === id || task.target === id };
+    if (task.kind === 'ending') return { target: task.pick === id };
+    return { target: byDay && !game.day.execution && block.seat === id };
+  };
+
+  const dealt = players(game).some((s) => s.role !== null);
+
+  return (
+    <div className="grim grain">
+      <section className="grim__table" aria-label="Seats">
+        <SeatRing
+          seats={game.seats}
+          place={(i, n) => i / n + turn}
+          {...(revealed ? { labels: { height: 27, width: 60 } } : {})}
+          max={112}
+          min={30}
+          ray={(seat) => (vote?.votes.includes(seat.id) ? 'lit' : '')}
+          hand={vote && vote.stage === 'sweep' ? (vote.order[vote.cursor] ?? null) : null}
+          handMs={360}
+          render={(seat, _i, layout) => (
+            <GrimoireToken game={game} seat={seat} revealed={revealed} flags={flagsFor(seat.id)} layout={layout} onTap={() => onTap(seat.id)} onHold={() => setSeatId(seat.id)} />
+          )}
+        >
+          <Centre game={game} revealed={revealed} />
+        </SeatRing>
+
+        <IconButton className="corner corner--tl" icon="undo" label={lastChange ? `Undo: ${lastChange}` : 'Nothing to undo'} disabled={!lastChange} onClick={undo} />
+        {stage !== 'over' &&
+          dealt &&
+          (byDay ? (
+            <button type="button" className="icon-button corner corner--tr" aria-label="Hold to see characters" data-held={held ? '' : undefined} {...hold}>
+              <Icon name={held ? 'eye' : 'eye-closed'} />
+            </button>
+          ) : (
+            <IconButton className="corner corner--tr" icon={open ? 'eye' : 'eye-closed'} label={open ? 'Cover characters' : 'Show characters'} onClick={() => openStore.set(!open)} />
+          ))}
+        <IconButton className="corner corner--bl" icon="pencil" label="Open seats when tapped" active={editing} onClick={() => setEditing(!editing)} />
+        <IconButton className="corner corner--br" icon="phone" label="Show a card to a player" onClick={() => setCards(true)} />
+      </section>
+
+      <section className="dock" aria-label="Storyteller">
+        {stage === 'night' ? (
+          open ? (
+            <NightDock />
+          ) : (
+            <Covered />
+          )
+        ) : stage === 'day' ? (
+          <DayDock />
+        ) : stage === 'over' ? (
+          <OverDock game={game} />
+        ) : (
+          <SetupDock game={game} dealt={dealt} open={open} onPass={() => setPassing(true)} />
+        )}
+      </section>
+
+      {seatId && <SeatSheet id={seatId} revealed={revealed} theme={byDay ? 'day' : 'night'} onClose={() => setSeatId(null)} />}
+      {cards && <CardsSheet onClose={() => setCards(false)} />}
+      {passing && <PassAround onClose={() => setPassing(false)} />}
+    </div>
+  );
+}
+
+function Centre({ game, revealed }: { game: Game; revealed: boolean }) {
+  const { stage, cycle } = game;
+  const vote = game.day.vote;
+  if (stage === 'day' && vote && vote.stage !== 'ready')
+    return (
+      <div className="centre centre--vote">
+        <span className="numeral">{vote.votes.length}</span>
+        <span className="micro">of {votesToBlock(game)}</span>
+      </div>
+    );
+  if (stage === 'night') {
+    const steps = nightSteps(game);
+    const at = steps.findIndex((s) => s.key === game.night.step) + 1;
+    return (
+      <div className="centre">
+        <span className="display">Night {cycle}</span>
+        <span className="micro dim">{revealed ? `${at} of ${steps.length}` : 'Covered'}</span>
+      </div>
+    );
+  }
+  if (stage === 'day') {
+    // Matches what the town knows until the news is out.
+    const living = game.seats.filter((s) => s.kind === 'player' && !s.shownDead).length;
+    return (
+      <div className="centre">
+        <span className="display">Day {cycle}</span>
+        <span className="micro">
+          {living} alive{game.day.morning === 'open' && ` · ${votesNeeded(game)} to execute`}
+        </span>
+      </div>
+    );
+  }
+  if (stage === 'over')
+    return (
+      <div className="centre">
+        <span className="display">{game.win?.team === 'evil' ? 'Evil wins' : 'Good wins'}</span>
+      </div>
+    );
+  const count = players(game).length;
+  return (
+    <div className="centre">
+      <span className="display">{count || 'Empty'}</span>
+      <span className="micro">{count === 1 ? 'player' : count ? 'players' : 'table'}</span>
+    </div>
+  );
+}
+
+const Covered = () => (
+  <div className="dock__panel dock__panel--covered">
+    <Icon name="eye-closed" line={3} />
+    <p className="caps">
+      Everything <em>is covered</em>
+    </p>
+    <Cta quiet icon="eye" onClick={() => openStore.set(true)}>
+      Carry on
+    </Cta>
+  </div>
+);
+
+function SetupDock({ game, dealt, open, onPass }: { game: Game; dealt: boolean; open: boolean; onPass: () => void }) {
+  const everyone = players(game);
+  const missing = everyone.filter((s) => s.role === null).length;
+
+  if (everyone.length === 0)
+    return (
+      <div className="dock__panel">
+        <h2 className="display dock__title">An empty table</h2>
+        <p>Add the people playing tonight, in the order they sit.</p>
+        <Cta onClick={() => tabStore.set('players')}>
+          Add <em>players</em>
+        </Cta>
+      </div>
+    );
+  if (!dealt)
+    return (
+      <div className="dock__panel">
+        <h2 className="caps dock__line">
+          Nobody has <em>a character yet</em>
+        </h2>
+        <p className="dim">Deal from the app, or tap each seat to record characters drawn from a real bag.</p>
+        <Cta onClick={() => tabStore.set('characters')}>
+          Fill <em>the bag</em>
+        </Cta>
+      </div>
+    );
+  return (
+    <div className="dock__panel">
+      <div className="actions">
+        <Pill icon="phone" onClick={onPass}>
+          Pass the phone
+        </Pill>
+        <Pill icon="dice" onClick={() => act('Deal again', (g) => dealBag(g, enabledRoles(), secureRng))} disabled={game.bag.length !== everyone.length}>
+          Deal again
+        </Pill>
+      </div>
+      {open ? (
+        <Secrets />
+      ) : (
+        <button type="button" className="covered-line micro" onClick={() => openStore.set(true)}>
+          <Icon name="eye-closed" /> Characters are covered. Tap to check them.
+        </button>
+      )}
+      <Cta
+        icon="moon"
+        disabled={missing > 0}
+        onClick={() => {
+          openStore.set(true);
+          act('Begin the first night', (g) => startNight(g, enabledRoles(), secureRng));
+        }}
+      >
+        {missing > 0 ? (
+          <>{missing} without a character</>
+        ) : (
+          <>
+            Begin <em>night one</em>
+          </>
+        )}
+      </Cta>
+    </div>
+  );
+}
+
+function OverDock({ game }: { game: Game }) {
+  const reveal = useSettings((s) => s.controls.reveal);
+  return (
+    <div className="dock__panel">
+      <h2 className="display dock__title">{game.win?.team === 'evil' ? 'Evil wins' : 'Good wins'}</h2>
+      <p>
+        {game.win?.reason} {alivePlayers(game).length} of {players(game).length} survived.
+      </p>
+      <Switch checked={reveal} onChange={(on) => setControls({ reveal: on })}>
+        Show every character on the public screen
+      </Switch>
+      <Cta
+        icon="turn"
+        onClick={() => {
+          replaceGame(rematch(game));
+          tabStore.set('characters');
+        }}
+      >
+        Play <em>again</em>
+      </Cta>
+      <div className="actions">
+        <Pill
+          icon="players"
+          onClick={() => {
+            replaceGame(createGame());
+            tabStore.set('players');
+          }}
+        >
+          New table
+        </Pill>
+      </div>
+    </div>
+  );
+}
+
+/** Covers the grimoire whenever the phone is put away, and at the edges of each night. */
+export function useAutoCover(): void {
+  const stage = useGame((g) => g.stage);
+  useEffect(() => {
+    openStore.set(stage === 'night');
+  }, [stage]);
+  useEffect(() => {
+    const cover = () => {
+      if (document.visibilityState === 'hidden') openStore.set(false);
+    };
+    document.addEventListener('visibilitychange', cover);
+    return () => document.removeEventListener('visibilitychange', cover);
+  }, []);
+}

@@ -1,0 +1,407 @@
+import { useState, type ReactNode } from 'react';
+import { act, createStore, enabledRoles, setSettings, useGame, useSettings } from '../../app/store';
+import type { ShowCard } from '../../game/cards';
+import { currentStep, finishStep, previousStep, startDay } from '../../game/game';
+import { aliveDemon, isPoisoned, players, seatById, seatName } from '../../game/seating';
+import {
+  attackOf,
+  cardsFor,
+  choiceOf,
+  givesInfo,
+  isWaiting,
+  nightSteps,
+  pairTeamOf,
+  randomTargets,
+  relevantRegisters,
+  truthLine,
+  type Step,
+} from '../../game/night';
+import { pickBluffs, bluffPool, BLUFF_COUNT, EVIL_INFO_FROM } from '../../game/setup';
+import { secureRng } from '../../game/random';
+import { rollRegisters } from '../../game/readings';
+import { roleName, teamOf } from '../../game/roles';
+import type { Answer, Game, RoleId } from '../../game/types';
+import { Cta, IconButton, Pill, Segments } from '../../ui/Controls';
+import { Icon, RoleIcon } from '../../ui/Icon';
+import { RolePicker } from './RolePicker';
+import { NamePills, RoleChip } from './marks';
+import { editAnswer, linkStore, showCards } from './session';
+
+/** Steps whose cards have been shown, so the main button can move on to Next. */
+export const shownStore = createStore<ReadonlySet<string>>(new Set());
+const shownKey = (game: Game, step: Step, part: string) => `${game.id}/${game.cycle}/${step.key}/${part}`;
+export const markShown = (key: string): void => shownStore.set(new Set([...shownStore.get(), key]));
+
+const INSTRUCTION: Partial<Record<RoleId, string>> = {
+  poisoner: 'Wake them and let them choose a player.',
+  monk: 'Wake them and let them choose someone other than themselves.',
+  imp: 'Wake them and let them choose a player.',
+  butler: 'Wake them and let them choose a master.',
+  fortuneteller: 'Wake them and let them choose two players, then answer.',
+  ravenkeeper: 'They died tonight. Wake them, let them choose a player, then show the character.',
+  spy: 'Wake them and let them look at the Grimoire for as long as they like.',
+};
+
+export function NightDock() {
+  const game = useGame((g) => g);
+  const shown = shownStore.use((s) => s);
+  const linked = linkStore.use((l) => l.status === 'linked');
+  const showOn = useSettings((s) => s.showOn);
+  const steps = nightSteps(game);
+  const step = currentStep(game);
+  const at = steps.findIndex((s) => s.key === step.key);
+  const answer = game.night.answers[step.key];
+  const done = game.night.done.includes(step.key);
+  const viewer = step.seats[0];
+  const names = step.seats.map((id) => seatName(game, id)).join(', ');
+
+  const next = () => act(`Finish ${stepTitle(step)}`, (g) => finishStep(g, enabledRoles(), secureRng));
+  const upcoming = steps.slice(at + 1).find((s) => !game.night.done.includes(s.key)) ?? steps[steps.length - 1]!;
+
+  const cards = cardsFor(game, step, answer);
+  const question = cards.filter((c) => c.kind === 'choose');
+  const answers = cards.filter((c) => c.kind !== 'choose');
+  const waiting = !done && isWaiting(step, answer);
+  const infoKey = shownKey(game, step, 'info');
+  const infoShown = shown.has(infoKey) || done;
+
+  const show = (list: ShowCard[], key?: string) => {
+    showCards(list, { step: step.key, ...(viewer ? { viewer } : {}) });
+    if (key) markShown(key);
+  };
+
+  let main: ReactNode;
+  if (step.type === 'dusk')
+    main = (
+      <Cta onClick={next}>
+        Everyone <em>is asleep</em>
+      </Cta>
+    );
+  else if (step.type === 'dawn')
+    main = (
+      <Cta icon="dawn" onClick={() => act('Wake everyone', startDay)}>
+        Wake <em>everyone</em>
+      </Cta>
+    );
+  else if (waiting)
+    main = (
+      <Cta icon="hand" onClick={() => show(question)}>
+        Let <em>{names}</em> choose
+      </Cta>
+    );
+  else if (answers.length > 0 && !infoShown)
+    main = (
+      <Cta icon={showOn === 'screen' && linked ? 'screen' : 'phone'} onClick={() => show(answers, infoKey)}>
+        Show <em>{names}</em>
+      </Cta>
+    );
+  else
+    main = (
+      <Cta onClick={next}>
+        Next: <em>{stepTitle(upcoming)}</em>
+      </Cta>
+    );
+
+  return (
+    <>
+      <header className="dock__head">
+        <span className="micro">
+          Night {game.cycle} <span className="dim">· {at + 1} of {steps.length}</span>
+        </span>
+        {linked && (
+          <Segments
+            label="Where to show cards"
+            value={showOn}
+            options={[
+              { value: 'phone', label: <Icon name="phone" />, name: 'On this phone' },
+              { value: 'screen', label: <Icon name="screen" />, name: 'On the public screen' },
+            ]}
+            onChange={(value) => setSettings({ showOn: value })}
+          />
+        )}
+      </header>
+
+      <div className="dock__body" key={step.key}>
+        <StepHeading game={game} step={step} />
+        <StepBody game={game} step={step} answer={answer} done={done} />
+      </div>
+
+      <footer className="dock__foot">
+        <IconButton icon="arrow-left" label="Previous step" disabled={at === 0} onClick={() => act(null, (g) => previousStep(g, enabledRoles(), secureRng))} />
+        {main}
+        {step.type !== 'dawn' && step.type !== 'dusk' && (
+          <IconButton icon={infoShown && answers.length > 0 ? 'phone' : 'arrow'} label={infoShown && answers.length > 0 ? 'Show again' : 'Skip to the next step'} onClick={() => (infoShown && answers.length > 0 ? show(answers) : next())} />
+        )}
+      </footer>
+    </>
+  );
+}
+
+export function stepTitle(step: Step): string {
+  switch (step.type) {
+    case 'dusk':
+      return 'dusk';
+    case 'minions':
+      return 'Minions';
+    case 'demon':
+      return 'Demon';
+    case 'become':
+      return 'new Demon';
+    case 'dawn':
+      return 'dawn';
+    case 'role':
+      return step.role ? roleName(step.role) : '';
+  }
+}
+
+function StepHeading({ game, step }: { game: Game; step: Step }) {
+  const names = step.seats.map((id) => seatName(game, id)).join(', ');
+  const seat = seatById(game, step.seats[0]);
+  const state = step.type === 'role' && seat ? (seat.role === 'drunk' ? 'Drunk' : isPoisoned(seat) ? 'Poisoned' : null) : null;
+
+  if (step.type === 'dusk')
+    return (
+      <>
+        <h2 className="display dock__title">Close your eyes</h2>
+        <p>
+          Ask everyone to close their eyes, and wait until the table is quiet.
+          {game.cycle === 1 && players(game).length < EVIL_INFO_FROM && ' With fewer than seven players, the Demon and Minions learn nothing tonight.'}
+        </p>
+      </>
+    );
+  if (step.type === 'dawn')
+    return (
+      <>
+        <h2 className="display dock__title">First light</h2>
+        <p>
+          {game.night.deaths.length === 0
+            ? 'Nobody died tonight.'
+            : `Died tonight: ${game.night.deaths.map((id) => seatName(game, id)).join(', ')}.`}
+          {!aliveDemon(game) && ' The Demon is dead.'}
+        </p>
+      </>
+    );
+  return (
+    <div className="step">
+      {step.type === 'role' && step.role ? <RoleIcon role={step.role} line={3.6} /> : step.type === 'minions' ? <Icon name="players" line={3.6} /> : <RoleIcon role="imp" line={3.6} />}
+      <div>
+        <h2 className="caps">{step.type === 'become' ? 'New Demon' : stepTitle(step)}</h2>
+        <p className="step__who">
+          {names}
+          {state && <b className="tag micro">{state}</b>}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function StepBody({ game, step, answer, done }: { game: Game; step: Step; answer: Answer | undefined; done: boolean }) {
+  const [picking, setPicking] = useState<'role' | number | null>(null);
+  const name = (id: string) => seatName(game, id);
+
+  if (step.type === 'minions') return <p>Wake them together. Show them who the Demon is{step.seats.length > 1 && ', and who the other Minions are'}.</p>;
+  if (step.type === 'become') return <p>Wake them and tell them they are now the Imp. {game.night.deaths.length > 0 ? 'They do not kill tonight.' : 'They choose a player to kill right after this.'}</p>;
+  if (step.type === 'demon')
+    return (
+      <>
+        <p>Wake the Demon. Show the Minions, then three characters that are safe to claim.</p>
+        <div className="chips">
+          {game.bluffs.map((id, i) => (
+            <RoleChip key={id} role={id} {...(done ? {} : { onClick: () => setPicking(i) })} />
+          ))}
+          {!done && (
+            <IconButton icon="dice" label="Pick three others at random" onClick={() => act('Change bluffs', (g) => void (g.bluffs = pickBluffs(g, enabledRoles(), secureRng)))} />
+          )}
+        </div>
+        {typeof picking === 'number' && (
+          <RolePicker
+            title="Safe to claim"
+            value={game.bluffs[picking] ?? null}
+            options={(id) => bluffPool(game, enabledRoles()).includes(id)}
+            onClose={() => setPicking(null)}
+            onPick={(id) => {
+              act('Change bluff', (g) => {
+                const swap = g.bluffs.indexOf(id);
+                if (swap >= 0) g.bluffs[swap] = g.bluffs[picking]!;
+                g.bluffs[picking] = id;
+                g.bluffs = g.bluffs.slice(0, BLUFF_COUNT);
+              });
+              setPicking(null);
+            }}
+          />
+        )}
+      </>
+    );
+  if (step.type !== 'role' || !step.role || !answer) return null;
+
+  const choice = choiceOf(step);
+  const pair = pairTeamOf(step);
+  const registers = relevantRegisters(game, step, answer);
+  const truth = givesInfo(step) ? truthLine(game, step, answer) : null;
+  const ready = !choice || answer.targets.length >= choice.count;
+  const showsRole = step.role === 'undertaker' || step.role === 'ravenkeeper';
+
+  if (done)
+    return (
+      <p className="dim">
+        Done. {answer.targets.length > 0 && `${answer.targets.map(name).join(' and ')}.`} {truth}
+      </p>
+    );
+
+  return (
+    <>
+      {INSTRUCTION[step.role] && !ready && <p>{INSTRUCTION[step.role]}</p>}
+
+      {choice && (
+        <div className="line">
+          <p className="picked">
+            {answer.targets.length > 0 ? <b>{answer.targets.map(name).join(' + ')}</b> : <span className="dim">Tap {choice.count === 2 ? 'two seats' : 'a seat'}, or</span>}
+          </p>
+          <Pill icon="dice" onClick={() => editAnswer(step, { targets: randomTargets(game, step, secureRng) }, true, 'Choose at random')}>
+            {ready ? 'Another' : 'Pick at random'}
+          </Pill>
+        </div>
+      )}
+
+      {pair && (
+        <>
+          <div className="line">
+            {answer.none ? <p className="picked">Show that there are no Outsiders</p> : <RoleChip role={answer.role} onClick={() => setPicking('role')} />}
+            <Pill icon="dice" onClick={() => editAnswer(step, { registers: rollRegisters(secureRng) }, true, 'Pick again')}>
+              Another
+            </Pill>
+          </div>
+          {!answer.none && (
+            <p className="picked">
+              <b>{answer.targets.map(name).join(' or ') || 'Nobody yet'}</b> <span className="dim">Tap seats to change.</span>
+            </p>
+          )}
+          {step.role === 'librarian' && (
+            <Pill active={answer.none} onClick={() => editAnswer(step, answer.none ? {} : { none: true, role: null, targets: [] }, answer.none)}>
+              No Outsiders
+            </Pill>
+          )}
+        </>
+      )}
+
+      {answer.number !== null && (step.role === 'chef' || step.role === 'empath') && (
+        <Segments
+          big
+          label="Number to show"
+          value={answer.number}
+          options={(step.role === 'empath' ? [0, 1, 2] : [0, 1, 2, 3]).map((n) => ({ value: n, label: n }))}
+          onChange={(number) => editAnswer(step, { number }, false)}
+        />
+      )}
+      {step.role === 'fortuneteller' && answer.yes !== null && (
+        <Segments
+          big
+          label="Answer to show"
+          value={answer.yes ? 'yes' : 'no'}
+          options={[
+            { value: 'yes', label: 'Yes' },
+            { value: 'no', label: 'No' },
+          ]}
+          onChange={(value) => editAnswer(step, { yes: value === 'yes' }, false)}
+        />
+      )}
+      {showsRole && ready && <RoleChip role={answer.role} onClick={() => setPicking('role')} />}
+
+      {step.role === 'imp' && ready && <AttackResult game={game} step={step} answer={answer} />}
+
+      {givesInfo(step) && ready && (
+        <div className="truth">
+          <Segments
+            label="Give true or false information"
+            value={answer.truthful ? 'true' : 'false'}
+            options={[
+              { value: 'true', label: 'Tell the truth' },
+              { value: 'false', label: 'Mislead' },
+            ]}
+            onChange={(value) => editAnswer(step, { truthful: value === 'true' }, true)}
+          />
+          {truth && <p className="dim">{truth}</p>}
+        </div>
+      )}
+      {registers.map((which) => (
+        <Pill
+          key={which}
+          active={answer.registers[which]}
+          onClick={() => editAnswer(step, { registers: { ...answer.registers, [which]: !answer.registers[which] } }, true)}
+        >
+          {which === 'recluse' ? 'Recluse reads as evil' : 'Spy reads as good'}
+        </Pill>
+      ))}
+
+      {picking === 'role' && (
+        <RolePicker
+          title="Show this character"
+          value={answer.role}
+          options={(id) => (pair ? teamOf(id) === pair : true)}
+          onClose={() => setPicking(null)}
+          onPick={(role) => {
+            editAnswer(step, { role, none: false }, false);
+            setPicking(null);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function AttackResult({ game, step, answer }: { game: Game; step: Step; answer: Answer }) {
+  const attack = attackOf(game, step, answer);
+  const target = answer.targets[0]!;
+  const name = (id: string) => seatName(game, id);
+  if (!attack) return null;
+  if (attack.kind === 'dies')
+    return (
+      <p>
+        <b>{name(target)}</b> dies.
+      </p>
+    );
+  if (attack.kind === 'none')
+    return (
+      <p>
+        Nobody dies.{' '}
+        {
+          {
+            impaired: 'The Imp is poisoned.',
+            dead: `${name(target)} is already dead.`,
+            protected: `The Monk is protecting ${name(target)}.`,
+            soldier: `${name(target)} is the Soldier.`,
+          }[attack.why]
+        }
+      </p>
+    );
+  if (attack.kind === 'mayor')
+    return (
+      <>
+        <p>
+          {name(target)} is the Mayor. {answer.bounce ? <b>{name(answer.bounce)} dies instead.</b> : <b>{name(target)} dies.</b>}
+        </p>
+        <NamePills
+          label="Who dies"
+          ids={[target, ...attack.candidates]}
+          value={answer.bounce ?? target}
+          name={name}
+          onPick={(id) => editAnswer(step, { bounce: id === target ? null : id }, false)}
+        />
+      </>
+    );
+  return (
+    <>
+      <p>
+        <b>{name(target)}</b> dies.{' '}
+        {answer.heir ? (
+          <>
+            <b>{name(answer.heir)}</b> becomes the Imp{attack.forced && ', because the Scarlet Woman always takes over'}.
+          </>
+        ) : (
+          'No Minion is left to take over, so good wins.'
+        )}
+      </p>
+      {attack.heirs.length > 1 && <NamePills label="Who becomes the Imp" ids={attack.heirs} value={answer.heir} name={name} onPick={(id) => editAnswer(step, { heir: id }, false)} />}
+    </>
+  );
+}

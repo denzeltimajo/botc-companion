@@ -1,0 +1,237 @@
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useSize } from '../app/hooks';
+import { nearestFraction, ringPoint, wrap, type RingPoint } from '../game/ring';
+
+export interface RingLayout {
+  /** Token height in pixels. Tokens are ovals, narrower than they are tall. */
+  token: number;
+  rx: number;
+  ry: number;
+  points: RingPoint[];
+}
+
+export const TOKEN_ASPECT = 0.78;
+
+interface FitOptions {
+  /** Room for a name under each token. Zero when names are written inside the ovals. */
+  labelHeight: number;
+  labelWidth: number;
+  max: number;
+  min: number;
+  squareness: number;
+  gap: number;
+}
+
+/** The largest tokens that fit around the ring without touching each other. */
+export function fitRing(width: number, height: number, count: number, place: (index: number) => number, options: FitOptions): RingLayout {
+  const { labelHeight, labelWidth, max, min, squareness, gap } = options;
+  const attempt = (token: number): RingLayout & { blockWidth: number; blockHeight: number } => {
+    const blockWidth = Math.max(token * TOKEN_ASPECT, labelWidth);
+    const blockHeight = token + labelHeight;
+    const rx = Math.max(10, (width - blockWidth) / 2 - 2);
+    const ry = Math.max(10, (height - blockHeight) / 2 - 2);
+    const points = Array.from({ length: count }, (_, i) => ringPoint(place(i), rx, ry, squareness));
+    return { token, rx, ry, points, blockWidth, blockHeight };
+  };
+  for (let token = max; token > min; token -= 2) {
+    const layout = attempt(token);
+    const { points, blockWidth, blockHeight } = layout;
+    const clash = points.some((a, i) =>
+      points.slice(i + 1).some((b) => Math.abs(a.x - b.x) < blockWidth + gap && Math.abs(a.y - b.y) < blockHeight + gap),
+    );
+    if (!clash) return layout;
+  }
+  return attempt(min);
+}
+
+interface Props<T extends { id: string }> {
+  seats: readonly T[];
+  /** Fraction around the ring for a seat index. 0 is the top, clockwise. */
+  place: (index: number, count: number) => number;
+  render: (seat: T, index: number, layout: RingLayout) => ReactNode;
+  children?: ReactNode;
+  labels?: { height: number; width: number };
+  max?: number;
+  min?: number;
+  /** Largest token as a share of the shorter side, to keep the middle of a wide screen free. */
+  share?: number;
+  squareness?: number;
+  gap?: number;
+  /** Extra class for the ray that points at a seat. */
+  ray?: (seat: T, index: number) => string;
+  /** Seat the clock hand points at. */
+  hand?: string | null;
+  handMs?: number;
+  /** Lets seats be dragged around the ring. */
+  onMove?: (id: string, to: number) => void;
+  className?: string;
+}
+
+export function SeatRing<T extends { id: string }>(props: Props<T>) {
+  const { seats, place, render, children, labels, ray, hand, onMove, className } = props;
+  const { max = 96, min = 30, share = 1, squareness = 2.3, gap = 4 } = props;
+  const [ref, size] = useSize<HTMLDivElement>();
+  const [drag, setDrag] = useState<{ id: string; order: string[]; x: number; y: number } | null>(null);
+  const start = useRef<{ id: string; x: number; y: number } | null>(null);
+  const moved = useRef(false);
+
+  const order = drag ? drag.order : seats.map((s) => s.id);
+  const labelHeight = labels?.height ?? 0;
+  const labelWidth = labels?.width ?? 0;
+  const count = seats.length;
+  const placement = Array.from({ length: count }, (_, i) => place(i, count).toFixed(5)).join();
+  const layout = useMemo(
+    () => {
+      const at = placement.split(',').map(Number);
+      return size.width > 0 && size.height > 0
+        ? fitRing(size.width, size.height, count, (i) => at[i]!, {
+            labelHeight,
+            labelWidth,
+            max: Math.min(max, Math.min(size.width, size.height) * share),
+            min,
+            squareness,
+            gap,
+          })
+        : null;
+    },
+    [size.width, size.height, count, placement, labelHeight, labelWidth, max, min, share, squareness, gap],
+  );
+
+  const pointer = (e: React.PointerEvent) => {
+    const box = ref.current!.getBoundingClientRect();
+    return { x: e.clientX - box.left - box.width / 2, y: e.clientY - box.top - box.height / 2 };
+  };
+
+  const dragProps = (seat: T) =>
+    onMove && layout
+      ? {
+          onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+            if (e.button !== 0) return;
+            start.current = { id: seat.id, ...pointer(e) };
+            moved.current = false;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          },
+          onPointerMove: (e: React.PointerEvent) => {
+            if (start.current?.id !== seat.id) return;
+            const point = pointer(e);
+            if (!moved.current && Math.hypot(point.x - start.current.x, point.y - start.current.y) < 8) return;
+            moved.current = true;
+            // Drop into whichever slot is nearest to the finger.
+            const under = nearestFraction(point, layout.rx, layout.ry, squareness);
+            let to = 0;
+            let best = 2;
+            for (let i = 0; i < count; i++) {
+              const d = Math.abs(wrap(under - place(i, count) + 0.5) - 0.5);
+              if (d < best) {
+                best = d;
+                to = i;
+              }
+            }
+            const next = seats.map((s) => s.id).filter((id) => id !== seat.id);
+            next.splice(to, 0, seat.id);
+            setDrag({ id: seat.id, order: next, ...point });
+          },
+          onPointerUp: () => {
+            start.current = null;
+            if (drag) onMove(seat.id, drag.order.indexOf(seat.id));
+            setDrag(null);
+          },
+          onPointerCancel: () => {
+            start.current = null;
+            setDrag(null);
+          },
+          // A drag must not also count as a tap on the seat.
+          onClickCapture: (e: React.MouseEvent) => {
+            if (moved.current) {
+              e.preventDefault();
+              e.stopPropagation();
+              moved.current = false;
+            }
+          },
+        }
+      : {};
+
+  return (
+    <div ref={ref} className={`ring ${className ?? ''}`} data-draggable={onMove ? '' : undefined}>
+      {layout && (
+        <>
+          <Rays layout={layout} size={size} classes={ray ? seats.map(ray) : null} />
+          <Hand layout={layout} index={hand ? order.indexOf(hand) : -1} ms={props.handMs ?? 400} />
+          <div
+            className="ring__centre"
+            style={
+              {
+                '--cw': `${Math.max(60, (layout.rx * 2 - layout.token * TOKEN_ASPECT) * 0.78)}px`,
+                '--ch': `${Math.max(60, (layout.ry * 2 - layout.token - labelHeight) * 0.9)}px`,
+              } as CSSProperties
+            }
+          >
+            {children}
+          </div>
+          <ul className="ring__seats">
+            {seats.map((seat) => {
+              const index = order.indexOf(seat.id);
+              const point = drag?.id === seat.id ? drag : layout.points[index]!;
+              return (
+                <li
+                  key={seat.id}
+                  className="ring__seat"
+                  data-dragging={drag?.id === seat.id ? '' : undefined}
+                  style={
+                    {
+                      transform: `translate(-50%, -50%) translate(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px)`,
+                      '--t': `${layout.token}px`,
+                      '--label': `${labelWidth}px`,
+                    } as CSSProperties
+                  }
+                  {...dragProps(seat)}
+                >
+                  {render(seat, index, layout)}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** One long ray per seat, with a short one between each pair. */
+function Rays({ layout, size, classes }: { layout: RingLayout; size: { width: number; height: number }; classes: string[] | null }) {
+  if (!classes) return null;
+  const line = (point: RingPoint, from: number, to: number) => ({
+    x1: size.width / 2 + point.x * from,
+    y1: size.height / 2 + point.y * from,
+    x2: size.width / 2 + point.x * to,
+    y2: size.height / 2 + point.y * to,
+  });
+  return (
+    <svg className="ring__rays" width={size.width} height={size.height} aria-hidden="true">
+      {layout.points.map((point, i) => {
+        const reach = 1 - (layout.token * 0.78) / Math.max(1, Math.hypot(point.x, point.y));
+        return <line key={i} className={classes[i]} {...line(point, reach * 0.62, reach)} />;
+      })}
+    </svg>
+  );
+}
+
+/** Always turns clockwise, like a clock, including past the top. */
+function Hand({ layout, index, ms }: { layout: RingLayout; index: number; ms: number }) {
+  const turned = useRef(0);
+  const point = layout.points[index];
+  if (!point) {
+    return <div className="ring__hand" data-off="" style={{ transform: `rotate(${turned.current}deg)`, width: 0 }} />;
+  }
+  const target = (Math.atan2(point.y, point.x) * 180) / Math.PI;
+  const forward = ((target - turned.current) % 360 + 360) % 360;
+  // Stepping back one seat should turn back, not almost all the way round.
+  turned.current += forward > 300 ? forward - 360 : forward;
+  const length = Math.hypot(point.x, point.y) - layout.token * 0.62;
+  return (
+    <div
+      className="ring__hand"
+      style={{ transform: `rotate(${turned.current.toFixed(2)}deg)`, width: Math.max(0, length), transitionDuration: `${ms}ms` }}
+    />
+  );
+}

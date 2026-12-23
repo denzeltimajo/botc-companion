@@ -1,0 +1,293 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import type { PublicSeat, PublicState } from '../../game/publicState';
+import { screenFraction } from '../../game/ring';
+import { Icon } from '../../ui/Icon';
+import { GrimoireSpot, PlayerCard, type CardSeat } from '../../ui/PlayerCard';
+import { QrCode } from '../../ui/QrCode';
+import { SeatRing } from '../../ui/SeatRing';
+import { Burst, Cut, Marquee } from '../../ui/Type';
+import { formatTime } from '../../ui/time';
+
+const nameOf = (state: PublicState, id: string | null): string => {
+  const index = state.seats.findIndex((s) => s.id === id);
+  return index < 0 ? 'Someone' : state.seats[index]!.name.trim() || `Seat ${index + 1}`;
+};
+
+const place = (state: PublicState) => (i: number, n: number) => screenFraction(i, n, state.screenAt, state.flip);
+
+export function Scene({ state }: { state: PublicState }) {
+  switch (state.scene) {
+    case 'blank':
+      return null;
+    case 'message':
+      return (
+        <div className="scene scene--words" key="message">
+          <Burst className="scene__burst" rays={30} />
+          <p className="display">{state.message || 'Back soon'}</p>
+        </div>
+      );
+    case 'guide':
+      return (
+        <div className="scene scene--guide" key="guide">
+          <div>
+            <p className="display">
+              Who could <br />
+              be here?
+            </p>
+            <p className="caps">
+              Scan for <em>every character</em>
+              {state.tips && (
+                <>
+                  {' '}
+                  and <em>how to play them</em>
+                </>
+              )}
+            </p>
+          </div>
+          <QrCode value={state.guide} label="QR code for the character guide" />
+        </div>
+      );
+    case 'card':
+      return <NightCard state={state} />;
+    case 'wake':
+      return (
+        <div className="scene scene--wake" key="wake">
+          <Burst className="scene__burst" rays={36} />
+          <p className="display">
+            <Cut text="Wake up" cuts={[{ at: 34, lean: 2, slip: 0.05 }, { at: 71, lean: -1.6, slip: -0.02 }]} />
+          </p>
+          <p className="caps">
+            Day {state.cycle} <em>begins</em>
+          </p>
+        </div>
+      );
+    default:
+      return <Town state={state} />;
+  }
+}
+
+/** Dark throughout. Reached and left without any flash, because everyone else has their eyes closed. */
+function NightCard({ state }: { state: PublicState }) {
+  if (!state.card) return null;
+  const secrets = new Map(state.grimoire?.map((s) => [s.id, s]));
+  const seats: CardSeat[] = state.seats.map((s) => ({
+    id: s.id,
+    name: s.name,
+    empty: s.empty,
+    dead: s.dead,
+    role: secrets.get(s.id)?.role ?? null,
+    believes: secrets.get(s.id)?.believes ?? null,
+    tokens: secrets.get(s.id)?.tokens ?? [],
+  }));
+  return (
+    <div className="scene__card" key={JSON.stringify(state.card)}>
+      <PlayerCard card={state.card} seats={seats} place={place(state)} large />
+    </div>
+  );
+}
+
+function Town({ state }: { state: PublicState }) {
+  const { scene, vote } = state;
+  const reveal = new Map(state.reveal?.map((s) => [s.id, s]));
+  const voted = new Set(vote?.votes);
+  const sweeping = vote?.stage === 'sweep' && vote.cursor >= 0;
+
+  return (
+    <div className="town" key="town">
+      <div className="town__ring">
+        <SeatRing
+          seats={state.seats}
+          place={place(state)}
+          max={reveal.size > 0 ? 170 : 230}
+          share={reveal.size > 0 ? 0.18 : 0.235}
+          min={40}
+          gap={8}
+          squareness={2.7}
+          {...(reveal.size > 0 ? { labels: { height: 62, width: 140 } } : {})}
+          ray={(seat) => (scene === 'vote' && voted.has(seat.id) ? 'lit' : '')}
+          hand={sweeping ? (vote.order[vote.cursor] ?? null) : null}
+          handMs={Math.min(500, (vote?.stepMs ?? 1500) * 0.45)}
+          render={(seat) => {
+            const secret = reveal.get(seat.id);
+            if (secret) return <GrimoireSpot seat={{ ...seat, role: secret.role, believes: secret.believes }} name={nameOf(state, seat.id)} />;
+            return (
+              <TownToken
+                seat={seat}
+                name={nameOf(state, seat.id)}
+                voted={scene === 'vote' && voted.has(seat.id)}
+                current={sweeping && vote.order[vote.cursor] === seat.id}
+                target={(scene === 'vote' && vote?.target === seat.id) || (scene === 'day' && state.block.seat === seat.id) || state.news.includes(seat.id)}
+              />
+            );
+          }}
+        >
+          <Centre state={state} />
+        </SeatRing>
+      </div>
+      <Marquee items={ticker(state)} />
+    </div>
+  );
+}
+
+function TownToken({ seat, name, voted, current, target }: { seat: PublicSeat; name: string; voted: boolean; current: boolean; target: boolean }) {
+  const flag = (on: boolean) => (on ? '' : undefined);
+  return (
+    <span className="spot spot--town" data-empty={flag(seat.empty)} data-dead={flag(seat.dead)} data-voted={flag(voted)} data-current={flag(current)} data-target={flag(target)}>
+      {seat.empty ? <Icon name="chair" label="Empty chair" /> : <span>{name}</span>}
+      {seat.dead && (
+        <i className="spot__vote" data-spent={flag(!seat.ghostVote)}>
+          <Icon name="hand" label={seat.ghostVote ? 'Dead, one vote left' : 'Dead, vote used'} />
+        </i>
+      )}
+    </span>
+  );
+}
+
+function ticker(state: PublicState): string[] {
+  const alive = `${state.alive} alive`;
+  switch (state.scene) {
+    case 'lobby':
+      return ['Take your seats', `${state.seats.filter((s) => !s.empty).length} at the table`, 'Scan for the characters'];
+    case 'night':
+      return [`Night ${state.cycle}`, 'Close your eyes', 'Not a word'];
+    case 'over':
+      return [state.win?.team === 'evil' ? 'Evil wins' : 'Good wins', 'Thank you for playing', 'One more?'];
+    default:
+      return [`Day ${state.cycle}`, alive, `${state.needed} votes to execute`, 'The dead vote once'];
+  }
+}
+
+function Centre({ state }: { state: PublicState }): ReactNode {
+  const { scene, vote, block } = state;
+  switch (scene) {
+    case 'lobby':
+      return (
+        <div className="hub hub--lobby">
+          <p className="display">
+            Take <br />
+            your seats
+          </p>
+          <div className="hub__qr">
+            <QrCode value={state.guide} label="QR code for the character guide" />
+            <p className="micro">Scan for the characters</p>
+          </div>
+        </div>
+      );
+    case 'night':
+      return (
+        <div className="hub hub--night">
+          <Icon name="moon" line={2.6} />
+          <p className="display">
+            Close <br />
+            your eyes
+          </p>
+          <p className="caps">
+            Night <em>{state.cycle}</em>
+          </p>
+        </div>
+      );
+    case 'news':
+      return (
+        <div className="hub">
+          <p className="display hub__name">{state.news.length > 0 ? state.news.map((id) => nameOf(state, id)).join(', ') : 'Nobody'}</p>
+          <p className="caps">
+            died <em>in the night</em>
+          </p>
+        </div>
+      );
+    case 'vote':
+      return vote ? (
+        <div className="hub hub--vote" data-stage={vote.stage}>
+          <p className="caps">
+            {nameOf(state, vote.by)} <em>nominates</em>
+          </p>
+          <p className="display hub__name">{nameOf(state, vote.target)}</p>
+          {vote.stage !== 'ready' && (
+            <p className="hub__count">
+              <span className="numeral" key={vote.votes.length}>
+                {vote.votes.length}
+              </span>
+              <span className="caps">
+                {vote.votes.length >= vote.needed ? (
+                  <em>enough</em>
+                ) : (
+                  <>
+                    of <em>{vote.needed}</em>
+                  </>
+                )}
+              </span>
+            </p>
+          )}
+          {vote.stage === 'ready' && (
+            <p className="micro">
+              {vote.needed} {vote.needed === 1 ? 'vote' : 'votes'} needed
+            </p>
+          )}
+        </div>
+      ) : null;
+    case 'execution':
+      return (
+        <div className="hub">
+          <p className="display hub__name">{state.news[0] ? nameOf(state, state.news[0]) : 'Nobody'}</p>
+          <p className="caps">
+            was <em>executed</em>
+          </p>
+          {state.news[0] && !state.executionDied && <p className="micro">They were already dead</p>}
+        </div>
+      );
+    case 'over':
+      return (
+        <div className="hub">
+          <p className="display hub__title">
+            <Cut text={state.win?.team === 'evil' ? 'Evil wins' : 'Good wins'} cuts={[{ at: 46, lean: 2, slip: 0.05 }]} />
+          </p>
+          <p className="caps">{state.win?.reason}</p>
+        </div>
+      );
+    default:
+      return (
+        <div className="hub">
+          <p className="display hub__title">Day {state.cycle}</p>
+          {state.timer && <Clock left={state.timer.left} running={state.timer.running} />}
+          <p className="caps">
+            {block.seat ? (
+              <>
+                {nameOf(state, block.seat)} <em>is about to die</em>
+              </>
+            ) : block.tied ? (
+              <>
+                A tie <em>at {block.votes}</em>
+              </>
+            ) : (
+              <>
+                {state.alive} alive, <em>{state.needed} votes to execute</em>
+              </>
+            )}
+          </p>
+          {block.seat && (
+            <p className="micro">
+              {block.votes} {block.votes === 1 ? 'vote' : 'votes'}. {block.votes + 1} to change that.
+            </p>
+          )}
+        </div>
+      );
+  }
+}
+
+/** Counts down on its own between updates from the storyteller. */
+function Clock({ left, running }: { left: number; running: boolean }) {
+  const [shown, setShown] = useState(left);
+  useEffect(() => {
+    const end = performance.now() + left;
+    setShown(left);
+    if (!running) return;
+    const timer = setInterval(() => setShown(Math.max(0, end - performance.now())), 200);
+    return () => clearInterval(timer);
+  }, [left, running]);
+  return (
+    <p className="numeral hub__clock" data-done={shown === 0 ? '' : undefined} data-paused={running ? undefined : ''}>
+      {formatTime(shown)}
+    </p>
+  );
+}
+
