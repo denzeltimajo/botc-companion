@@ -2,7 +2,7 @@ import { act, createStore, enabledRoles, gameStore, settingsStore, showingStore,
 import type { ShowCard } from '../../game/cards';
 import { TOKEN_LABEL } from '../../game/effects';
 import { guideUrl } from '../../game/guideLink';
-import { currentStep } from '../../game/game';
+import { currentStep, finishStep } from '../../game/game';
 import { blankAnswer, cardsFor, fillAnswer, type Step } from '../../game/night';
 import { toPublicState } from '../../game/publicState';
 import { secureRng } from '../../game/random';
@@ -94,10 +94,13 @@ export function cardOnScreen(): ShowCard | null {
   return showing.cards[showing.index] ?? null;
 }
 
+let showings = 0;
+
 /** Shows cards to a woken player, on the public screen if the storyteller prefers that and one is connected. */
 export function showCards(cards: ShowCard[], options: { step?: string; part?: Part; viewer?: string } = {}): void {
   if (cards.length === 0) return;
   showingStore.set({
+    id: ++showings,
     cards,
     index: 0,
     on: usesScreen() ? 'screen' : 'phone',
@@ -112,6 +115,17 @@ export function showStep(step: Step, part: Part): void {
 }
 
 export const stopShowing = (): void => showingStore.set(null);
+
+/** Shuts the card on this phone. Someone who has just seen their character is done, so the next player is up at once. */
+export function closeCard(): void {
+  const showing = showingStore.get();
+  stopShowing();
+  const { game } = gameStore.get();
+  if (!showing?.step || game.stage !== 'night') return;
+  const step = currentStep(game);
+  if (step.type === 'character' && step.key === showing.step && !game.night.done.includes(step.key))
+    act(`Show ${seatName(game, step.seats[0])} their character`, (g) => finishStep(g, enabledRoles(), secureRng));
+}
 
 // Night answers ---------------------------------------------------------------------------------
 

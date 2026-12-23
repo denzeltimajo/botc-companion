@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useGame } from '../../app/store';
+import { act, useGame } from '../../app/store';
 import { useHeld } from '../../app/hooks';
+import { markTold } from '../../game/game';
 import { roleOf } from '../../game/roles';
 import { players, seatName } from '../../game/seating';
 import { Cta, IconButton } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
+import { Side, fitName } from '../../ui/PlayerCard';
 
 /** Hands the phone round the table. Each player holds a button to see their own character, and nothing shows without it. */
 export const PassAround = ({ onClose }: { onClose: () => void }) => createPortal(<Round onClose={onClose} />, document.body);
@@ -45,7 +47,10 @@ function Round({ onClose }: { onClose: () => void }) {
       {held ? (
         <div className="pass__role" aria-live="assertive" data-team={role.team}>
           <RoleIcon role={role.id} line={2.6} className="tint" />
-          <p className="display tint">{role.name}</p>
+          <p className="display tint" style={fitName(role.name)}>
+            {role.name}
+          </p>
+          <Side role={role.id} />
           <p>{role.ability}</p>
         </div>
       ) : (
@@ -65,6 +70,7 @@ function Round({ onClose }: { onClose: () => void }) {
         quiet
         disabled={!seen || held}
         onClick={() => {
+          act(null, (g) => markTold(g, seat.id));
           setAt(at + 1);
           setSeen(false);
         }}

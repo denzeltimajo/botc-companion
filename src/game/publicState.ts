@@ -1,5 +1,6 @@
 import type { ShowCard } from './cards';
 import { hasNominated, onTheBlock, votesNeeded, wasNominated } from './day';
+import { nightSteps } from './night';
 import type { Win, Game, RoleId } from './types';
 
 /**
@@ -10,6 +11,8 @@ import type { Win, Game, RoleId } from './types';
 export interface PublicState {
   scene: PublicScene;
   cycle: number;
+  /** Night one has begun, and players are being woken one at a time to see who they are. */
+  introductions: boolean;
   seats: PublicSeat[];
   /** Where the real screen stands around the table, 0 to 1 clockwise from the first seat. */
   screenAt: number;
@@ -147,6 +150,7 @@ export function toPublicState(
   return {
     scene,
     cycle: game.cycle,
+    introductions: game.stage === 'night' && nightSteps(game).some((s) => s.type === 'character' && !game.night.done.includes(s.key)),
     seats: game.seats.map((s) => ({
       id: s.id,
       name: s.name,

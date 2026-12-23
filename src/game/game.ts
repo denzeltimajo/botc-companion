@@ -2,7 +2,7 @@ import { checkWin, emptyDay, execute } from './day';
 import { clearTokens, log, placeToken } from './effects';
 import { autoAnswer, commitStep, nightSteps, type Step } from './night';
 import { checkBag, dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
-import { seatById, seatName, players } from './seating';
+import { actingRole, seatById, seatName, players } from './seating';
 import { shuffle, uid, type Rng } from './random';
 import type { Game, NightState, RoleId, Seat, Win } from './types';
 
@@ -14,6 +14,7 @@ export const newSeat = (kind: Seat['kind'], name = ''): Seat => ({
   name,
   role: null,
   believes: null,
+  told: null,
   alive: true,
   shownDead: false,
   ghostVote: true,
@@ -90,7 +91,7 @@ export function fillBag(game: Game, pool: ReadonlySet<RoleId>, enabled: Readonly
   if (bag.length === game.bag.length && bag.every((id) => game.bag.includes(id))) return;
   game.bag = bag;
   game.bluffs = [];
-  for (const seat of players(game)) Object.assign(seat, { role: null, believes: null, tokens: [] });
+  for (const seat of players(game)) Object.assign(seat, { role: null, believes: null, told: null, tokens: [] });
 }
 
 /**
@@ -113,6 +114,7 @@ export function dealBag(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): voi
   players(game).forEach((seat, i) => {
     seat.role = order[i] ?? null;
     seat.believes = null;
+    seat.told = null;
     seat.tokens = [];
   });
   settleSecrets(game, enabled, rng);
@@ -207,6 +209,23 @@ export function finishStep(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): 
   const at = steps.findIndex((s) => s.key === step.key);
   const next = steps.slice(at + 1).find((s) => !game.night.done.includes(s.key)) ?? steps[steps.length - 1]!;
   goToStep(game, next.key, enabled, rng);
+}
+
+/** Everyone who is left knows their character already, for example from a real bag. Goes on with the rest of the night. */
+export function skipCharacters(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): void {
+  const at = currentStep(game);
+  for (const step of nightSteps(game)) if (step.type === 'character') commitStep(game, step);
+  // Skipped before anybody has closed their eyes: that still has to happen first.
+  if (at.type !== 'character') return;
+  const steps = nightSteps(game);
+  const next = steps.find((s) => s.type !== 'dusk' && !game.night.done.includes(s.key)) ?? steps[steps.length - 1]!;
+  goToStep(game, next.key, enabled, rng);
+}
+
+/** Notes that this player has now seen the character they have, or believe they have. */
+export function markTold(game: Game, seatId: string): void {
+  const seat = seatById(game, seatId);
+  if (seat) seat.told = actingRole(seat);
 }
 
 export function previousStep(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): void {

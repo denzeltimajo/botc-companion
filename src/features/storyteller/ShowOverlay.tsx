@@ -1,6 +1,7 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { currentCard, setSettings, showingStore, useGame, useSettings } from '../../app/store';
+import { currentCard, setSettings, showingStore, useGame, useSettings, type Showing } from '../../app/store';
+import type { ShowCard } from '../../game/cards';
 import { currentStep } from '../../game/game';
 import { seatName } from '../../game/seating';
 import { HoldButton } from '../../ui/Controls';
@@ -8,7 +9,7 @@ import { Icon } from '../../ui/Icon';
 import { PlayerCard, type CardSeat } from '../../ui/PlayerCard';
 import type { Game } from '../../game/types';
 import { tokenLabel } from '../../game/effects';
-import { editAnswer, stopShowing } from './session';
+import { closeCard, editAnswer, stopShowing } from './session';
 
 /** Seats as a card may show them. Characters are only included for the Spy's look at the Grimoire. */
 const cardSeats = (game: Game, withRoles: boolean): CardSeat[] =>
@@ -23,21 +24,26 @@ const cardSeats = (game: Game, withRoles: boolean): CardSeat[] =>
 /** The dark screen a woken player looks at, on the storyteller's own phone. */
 export function ShowOverlay() {
   const showing = showingStore.use((s) => s);
+  const glow = useSettings((s) => s.glow);
+  const card = currentCard(showing);
+  if (!showing || showing.on !== 'phone' || !card) return null;
+
+  return createPortal(
+    <div className="overlay show" role="dialog" aria-modal="true" aria-label="Card for a player" style={{ '--glow': glow } as CSSProperties}>
+      {/* A new card never starts with anything left over from the last one, not even for a frame. */}
+      <OpenCard key={`${showing.id}/${showing.index}`} showing={showing} card={card} />
+    </div>,
+    document.body,
+  );
+}
+
+function OpenCard({ showing, card }: { showing: Showing; card: ShowCard }) {
   const game = useGame((g) => g);
   const glow = useSettings((s) => s.glow);
   const turn = useSettings((s) => s.turn);
-  const [picked, setPicked] = useState<string[]>([]);
+  // Carries on from any seat the storyteller has already tapped.
+  const [picked, setPicked] = useState<string[]>(card.kind === 'choose' ? (card.picked ?? []) : []);
   const [locked, setLocked] = useState(false);
-  const card = currentCard(showing);
-
-  useEffect(() => {
-    // Carries on from any seat the storyteller has already tapped.
-    const opened = currentCard(showing);
-    setPicked(opened?.kind === 'choose' ? (opened.picked ?? []) : []);
-    setLocked(false);
-  }, [showing]);
-
-  if (!showing || showing.on !== 'phone' || !card) return null;
 
   const more = showing.index < showing.cards.length - 1;
   const confirm = () => {
@@ -49,9 +55,9 @@ export function ShowOverlay() {
     setLocked(true);
   };
 
-  return createPortal(
-    <div className="overlay show" role="dialog" aria-modal="true" aria-label="Card for a player" style={{ '--glow': glow } as CSSProperties}>
-      <div className="show__card" key={showing.index}>
+  return (
+    <>
+      <div className="show__card">
         {locked ? (
           <div className="card card--text">
             <p className="display card__huge">Thank you</p>
@@ -86,13 +92,12 @@ export function ShowOverlay() {
             Next {showing.index + 1}/{showing.cards.length} <Icon name="arrow" />
           </button>
         ) : (
-          <HoldButton onDone={stopShowing} ms={600}>
+          <HoldButton onDone={closeCard} ms={600}>
             Storyteller: hold to close
           </HoldButton>
         )}
       </footer>
-    </div>,
-    document.body,
+    </>
   );
 }
 

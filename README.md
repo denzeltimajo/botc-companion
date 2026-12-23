@@ -15,7 +15,8 @@ One phone or tablet runs the game. A spare screen shows the town. Players scan a
 ### For the storyteller
 
 - **Seats.** Type or paste names, drag people around the table, and add empty chairs. Empty chairs are ignored by every ability.
-- **Characters.** Draws a legal random set for 5 to 15 players, including the Baron's extra Outsiders. Tap characters to choose which ones can come up, or leave exactly as many as you need to pick the bag by hand. Players never see that choice. Deal in the app by passing the phone round, or record characters drawn from a real bag.
+- **Characters.** Draws a legal random set for 5 to 15 players, including the Baron's extra Outsiders. Tap characters to choose which ones can come up, or leave exactly as many as you need to pick the bag by hand. Players never see that choice. Deal from the app, or record characters drawn from a real bag.
+- **Showing characters.** Night one opens with everyone's eyes closed. You go round the table and show each player who they are, on the phone or on the public screen, with two taps each. The Drunk sees the character they will believe in. If you pass the phone round beforehand instead, or used a real bag, the night skips this part.
 - **Night assistant.** Walks through the night in order and fills in everything you would otherwise make up: Washerwoman, Librarian and Investigator pairs, Demon bluffs, the Drunk's character, the red herring, where a Mayor's death lands, and who inherits the Imp. Every pick can be drawn again or changed.
 - **Team colors.** Townsfolk are blue, Outsiders light blue, Minions light red and the Demon deep red. Whoever is awake or chosen lights up in the color of their own character, and in plain white while characters are covered.
 - **Drunk and poisoned players** get believable wrong information automatically, with the truth noted underneath. The Recluse and the Spy misregister at random, with a switch when it matters.

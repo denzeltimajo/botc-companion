@@ -60,6 +60,8 @@ export interface Seat {
   role: RoleId | null;
   /** The Townsfolk a Drunk believes they are. */
   believes: RoleId | null;
+  /** The character this player has been shown as their own. For a Drunk, the one they believe in. */
+  told: RoleId | null;
   alive: boolean;
   /** What the town knows. Lags behind `alive` between a night kill and the morning announcement. */
   shownDead: boolean;

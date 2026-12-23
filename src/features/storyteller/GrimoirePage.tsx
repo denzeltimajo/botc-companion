@@ -3,9 +3,9 @@ import { act, enabledRoles, gameStore, replaceGame, setControls, undo, useGame, 
 import { useHeld } from '../../app/hooks';
 import { hasNominated, onTheBlock, votesNeeded, votesToBlock, wasNominated } from '../../game/day';
 import { createGame, currentStep, dealBag, rematch, startNight } from '../../game/game';
-import { choiceOf, nightSteps, pairTeamOf } from '../../game/night';
+import { choiceOf, nightSteps, pairTeamOf, progress } from '../../game/night';
 import { secureRng } from '../../game/random';
-import { alivePlayers, players, seatById, seatName } from '../../game/seating';
+import { alivePlayers, knowsCharacter, players, seatById, seatName } from '../../game/seating';
 import type { Game } from '../../game/types';
 import { Cta, IconButton, Pill, Switch } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
@@ -161,12 +161,12 @@ function Centre({ game, revealed }: { game: Game; revealed: boolean }) {
       </div>
     );
   if (stage === 'night') {
-    const steps = nightSteps(game);
-    const at = steps.findIndex((s) => s.key === game.night.step) + 1;
+    const step = currentStep(game);
+    const { at, of } = progress(nightSteps(game), step);
     return (
       <div className="centre">
         <span className="display">Night {cycle}</span>
-        <span className="micro dim">{revealed ? `${at} of ${steps.length}` : 'Covered'}</span>
+        <span className="micro dim">{revealed ? `${step.type === 'character' ? 'Characters, ' : ''}${at} of ${of}` : 'Covered'}</span>
       </div>
     );
   }
@@ -214,6 +214,7 @@ const Covered = () => (
 function SetupDock({ game, dealt, open, onPass }: { game: Game; dealt: boolean; open: boolean; onPass: () => void }) {
   const everyone = players(game);
   const missing = everyone.filter((s) => s.role === null).length;
+  const unaware = everyone.filter((s) => !knowsCharacter(s)).length;
 
   if (everyone.length === 0)
     return (
@@ -247,6 +248,15 @@ function SetupDock({ game, dealt, open, onPass }: { game: Game; dealt: boolean; 
           Deal again
         </Pill>
       </div>
+      {missing === 0 && (
+        <p>
+          {unaware === 0
+            ? 'Everyone has seen their character, so night one starts straight away.'
+            : unaware === everyone.length
+              ? 'Night one opens with everyone’s eyes closed while you show each player their character. You can also pass the phone round now.'
+              : `Night one opens by showing ${unaware} more ${unaware === 1 ? 'player' : 'players'} their character. The others have seen theirs.`}
+        </p>
+      )}
       <p className="fine dim">Hold a seat to open it at any time. The eye covers and shows everyone.</p>
       {open ? (
         <Secrets />

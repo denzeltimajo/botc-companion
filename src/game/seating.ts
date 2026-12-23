@@ -18,6 +18,9 @@ export const seatName = (game: Game, id: string | null | undefined): string => {
 export const actingRole = (seat: Seat): RoleId | null =>
   seat.role === 'drunk' ? (seat.believes ?? null) : seat.role;
 
+/** Whether this player has seen the character they have now. Swapping it by hand means showing it again. */
+export const knowsCharacter = (seat: Seat): boolean => seat.told !== null && seat.told === actingRole(seat);
+
 export const isEvil = (seat: Seat): boolean => seat.role !== null && isEvilTeam(teamOf(seat.role));
 
 export const isPoisoned = (seat: Seat): boolean => seat.tokens.some((t) => t.kind === 'poisoned' && !t.void);

@@ -1412,7 +1412,10 @@ input[type='range']::-moz-range-thumb {
   padding-bottom: 0.08em;
 }
 .card__name {
-  font-size: calc(var(--u) * 17.5);
+  font-size: calc(var(--u) * 17.5 * var(--fit, 1));
+}
+.card .side {
+  font-size: calc(var(--u) * 6.4);
 }
 .card__icon {
   font-size: calc(var(--u) * 46);
@@ -1583,10 +1586,13 @@ input[type='range']::-moz-range-thumb {
   font-size: 170px;
 }
 .pass__role .display {
-  font-size: clamp(56px, 17vw, 110px);
+  font-size: calc(clamp(52px, 17vw, 110px) * var(--fit, 1));
 }
 .pass__role .caps {
   font-size: 30px;
+}
+.pass__role .side {
+  font-size: 23px;
 }
 .pass__role p:not([class]) {
   max-width: 30ch;

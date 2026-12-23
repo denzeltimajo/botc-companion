@@ -15,13 +15,14 @@ import {
   type PairTeam,
 } from './readings';
 import { FIRST_NIGHT_ORDER, OTHER_NIGHT_ORDER, roleName, teamOf } from './roles';
-import { actingRole, alivePlayers, isImpaired, isPoisoned, players, seatById, seatName } from './seating';
+import { actingRole, alivePlayers, isImpaired, isPoisoned, knowsCharacter, players, seatById, seatName } from './seating';
 import { EVIL_INFO_FROM } from './setup';
 import type { Answer, Game, RoleId, Seat } from './types';
 
 export interface Step {
   key: string;
-  type: 'dusk' | 'minions' | 'demon' | 'role' | 'become' | 'dawn';
+  /** `character` shows one player who they are, at the very start. */
+  type: 'dusk' | 'character' | 'minions' | 'demon' | 'role' | 'become' | 'dawn';
   /** The character taking its turn. For a Drunk, the one they believe they are. */
   role: RoleId | null;
   /** Who wakes up. */
@@ -81,6 +82,13 @@ export function nightSteps(game: Game): Step[] {
   const everyone = players(game);
   const done = new Set(game.night.done);
   const steps: Step[] = [plain('dusk', 'dusk')];
+
+  // Night one opens by waking everybody in turn to see who they are. Anyone who knows already is left out.
+  if (first)
+    for (const seat of everyone) {
+      const key = `character:${seat.id}`;
+      if (seat.role !== null && (done.has(key) || !knowsCharacter(seat))) steps.push(plain(key, 'character', [seat.id]));
+    }
 
   if (first && everyone.length >= EVIL_INFO_FROM) {
     const minions = everyone.filter((s) => s.role !== null && teamOf(s.role) === 'minion').map((s) => s.id);
@@ -142,6 +150,12 @@ export function nightSteps(game: Game): Step[] {
 
   steps.push(plain('dawn', 'dawn'));
   return steps;
+}
+
+/** Where a step stands. Showing characters is counted by itself, apart from the rest of the night. */
+export function progress(steps: readonly Step[], step: Step): { at: number; of: number } {
+  const part = steps.filter((s) => (s.type === 'character') === (step.type === 'character'));
+  return { at: part.findIndex((s) => s.key === step.key) + 1, of: part.length };
 }
 
 /** The player whose execution the Undertaker learns about tonight. */
@@ -304,6 +318,11 @@ const inSeatOrder = (game: Game, ids: readonly string[]): string[] =>
 
 /** What the woken player should see, one card at a time. */
 export function cardsFor(game: Game, step: Step, answer: Answer | undefined): ShowCard[] {
+  if (step.type === 'character') {
+    const seat = seatById(game, step.seats[0]);
+    const role = seat ? actingRole(seat) : null;
+    return role ? [{ kind: 'role', lead: 'You are the', role, own: true }] : [];
+  }
   if (step.type === 'minions') {
     const demons = players(game).filter((s) => s.role === 'imp');
     const cards: ShowCard[] = [{ kind: 'seats', lead: 'This is the Demon', seats: demons.map((s) => s.id), team: 'demon' }];
@@ -322,7 +341,7 @@ export function cardsFor(game: Game, step: Step, answer: Answer | undefined): Sh
       { kind: 'roles', lead: 'These characters are not in play', roles: [...game.bluffs] },
     ];
   }
-  if (step.type === 'become') return [{ kind: 'role', lead: 'You are now the', role: 'imp' }];
+  if (step.type === 'become') return [{ kind: 'role', lead: 'You are now the', role: 'imp', own: true }];
   if (step.type !== 'role' || !step.role) return [];
 
   const choice = choiceOf(step);
@@ -397,6 +416,11 @@ export function commitStep(game: Game, step: Step): void {
   const who = step.seats.map((id) => seatName(game, id)).join(', ');
   const self = step.seats[0];
 
+  if (step.type === 'character') {
+    const seat = seatById(game, self);
+    if (seat) seat.told = actingRole(seat);
+    return;
+  }
   if (step.type === 'minions') {
     log(game, `Minions (${who}) met the Demon.`);
     return;

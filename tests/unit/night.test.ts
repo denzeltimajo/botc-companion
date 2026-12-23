@@ -1,18 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { cardsFor, fillAnswer, nightSteps, relevantRegisters, truthLine, type Step } from '../../src/game/night';
-import { currentStep, dealBag, finishStep, startDay, startNight, createGame, newSeat } from '../../src/game/game';
+import { cardsFor, fillAnswer, nightSteps, progress, relevantRegisters, truthLine, type Step } from '../../src/game/night';
+import {
+  assignRole,
+  createGame,
+  currentStep,
+  dealBag,
+  finishStep,
+  markTold,
+  newSeat,
+  previousStep,
+  skipCharacters,
+  startDay,
+  startNight,
+} from '../../src/game/game';
 import { execute } from '../../src/game/day';
 import { killSeat, placeToken, resolveAttack } from '../../src/game/effects';
 import { chefCount, demonAmong, empathCount, falseNumber, truePair, falsePair } from '../../src/game/readings';
 import { seededRng } from '../../src/game/random';
 import { teamOf } from '../../src/game/roles';
-import { alivePlayers, players } from '../../src/game/seating';
+import { alivePlayers, knowsCharacter, players } from '../../src/game/seating';
 import { generateBag } from '../../src/game/setup';
 import type { Game, RoleId } from '../../src/game/types';
 import { ALL, seat, table } from './helpers';
 
 const plain = { recluse: false, spy: false };
-const keys = (game: Game) => nightSteps(game).map((s) => (s.role && s.type === 'role' ? s.role : s.type));
+/** The night's order of play. Showing characters comes first and has tests of its own. */
+const keys = (game: Game) => nightSteps(game).filter((s) => s.type !== 'character').map((s) => (s.role && s.type === 'role' ? s.role : s.type));
 
 /** Walks to a character's step, choosing the given targets along the way. */
 function walkTo(game: Game, role: RoleId | 'dawn', choices: Partial<Record<RoleId, string[]>> = {}, seed = 7): Step {
@@ -112,6 +125,89 @@ describe('readings', () => {
   it('never repeats the truth as a false number', () => {
     for (let truth = 0; truth <= 3; truth++)
       for (let seed = 0; seed < 50; seed++) expect(falseNumber(truth, 2, seededRng(seed))).not.toBe(truth);
+  });
+});
+
+describe('showing everyone their character', () => {
+  const opening = () => {
+    const game = table('chef', 'drunk', null, 'poisoner', 'imp', 'saint', 'monk', 'virgin');
+    seat(game, 1).believes = 'empath';
+    game.bluffs = ['slayer', 'mayor', 'soldier'];
+    return game;
+  };
+  const waking = (game: Game) => nightSteps(game).filter((s) => s.type === 'character').map((s) => s.seats[0]);
+  const next = (game: Game) => finishStep(game, ALL, seededRng(1));
+
+  it('opens night one with each player in turn, before anybody else wakes', () => {
+    const game = opening();
+    startNight(game, ALL, seededRng(1));
+    expect(nightSteps(game).map((s) => s.type).slice(0, 10)).toEqual(['dusk', ...Array<string>(7).fill('character'), 'minions', 'demon']);
+    next(game);
+    const seen: unknown[] = [];
+    while (currentStep(game).type === 'character') {
+      const step = currentStep(game);
+      expect(progress(nightSteps(game), step)).toEqual({ at: seen.length + 1, of: 7 });
+      const cards = cardsFor(game, step, undefined);
+      expect(cards).toHaveLength(1);
+      expect(cards[0]).toMatchObject({ kind: 'role', lead: 'You are the', own: true });
+      seen.push([step.seats[0], (cards[0] as { role: RoleId }).role]);
+      next(game);
+    }
+    // The empty chair is passed over, and the Drunk is shown who they think they are.
+    expect(seen).toEqual([['s0', 'chef'], ['s1', 'empath'], ['s3', 'poisoner'], ['s4', 'imp'], ['s5', 'saint'], ['s6', 'monk'], ['s7', 'virgin']]);
+    expect(currentStep(game).type).toBe('minions');
+    expect(progress(nightSteps(game), currentStep(game))).toEqual({ at: 2, of: keys(game).length });
+    expect(players(game).every(knowsCharacter)).toBe(true);
+  });
+
+  it('happens once', () => {
+    const game = opening();
+    startNight(game, ALL, seededRng(1));
+    startDay(game);
+    startNight(game, ALL, seededRng(1));
+    expect(waking(game)).toEqual([]);
+  });
+
+  it('leaves out anyone who has seen theirs, until it changes', () => {
+    const game = opening();
+    for (const id of ['s0', 's1', 's5']) markTold(game, id);
+    assignRole(game, 's5', 'recluse', ALL, seededRng(1));
+    startNight(game, ALL, seededRng(1));
+    expect(waking(game)).toEqual(['s3', 's4', 's5', 's6', 's7']);
+  });
+
+  it('starts over with a new deal', () => {
+    const game = opening();
+    for (const s of players(game)) markTold(game, s.id);
+    dealBag(game, ALL, seededRng(2));
+    expect(players(game).some(knowsCharacter)).toBe(false);
+  });
+
+  it('can be skipped before it starts or part of the way through', () => {
+    const early = opening();
+    startNight(early, ALL, seededRng(1));
+    skipCharacters(early, ALL, seededRng(1));
+    // Everyone still has to close their eyes.
+    expect(currentStep(early).type).toBe('dusk');
+    next(early);
+    expect(currentStep(early).type).toBe('minions');
+
+    const midway = opening();
+    startNight(midway, ALL, seededRng(1));
+    for (let i = 0; i < 3; i++) next(midway);
+    expect(currentStep(midway).seats).toEqual(['s3']);
+    skipCharacters(midway, ALL, seededRng(1));
+    expect(currentStep(midway).type).toBe('minions');
+    expect(players(midway).every(knowsCharacter)).toBe(true);
+    previousStep(midway, ALL, seededRng(1));
+    expect(currentStep(midway).seats).toEqual(['s7']);
+  });
+
+  it('goes straight to the first character at a table of five', () => {
+    const game = table('chef', 'empath', 'monk', 'poisoner', 'imp');
+    startNight(game, ALL, seededRng(1));
+    for (let i = 0; i < 6; i++) next(game);
+    expect(currentStep(game).role).toBe('poisoner');
   });
 });
 

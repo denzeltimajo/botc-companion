@@ -217,7 +217,15 @@ function Centre({ state }: { state: PublicState }): ReactNode {
             your eyes
           </p>
           <p className="caps">
-            Night <em>{state.cycle}</em>
+            {state.introductions ? (
+              <>
+                One by one, <em>see who you are</em>
+              </>
+            ) : (
+              <>
+                Night <em>{state.cycle}</em>
+              </>
+            )}
           </p>
         </div>
       );

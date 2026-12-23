@@ -116,6 +116,23 @@ describe('public screen privacy', () => {
   });
 });
 
+describe('showing characters on the public screen', () => {
+  it('says that it is happening, but never to whom, how many are left, or what they saw', () => {
+    const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');
+    startNight(game, ALL, seededRng(1));
+    const pictures: string[] = [];
+    while (!currentStep(game).role) {
+      expectNoSecrets(game);
+      pictures.push(JSON.stringify(snapshot(game)));
+      if (currentStep(game).type === 'character') expect(snapshot(game)).toMatchObject({ scene: 'night', introductions: true });
+      finishStep(game, ALL, seededRng(1));
+    }
+    // One and the same picture between players, from the first to the last.
+    expect(new Set(pictures).size).toBe(1);
+    expect(snapshot(game).introductions).toBe(false);
+  });
+});
+
 describe('guide link', () => {
   it('round-trips every combination that matters', () => {
     for (let seed = 0; seed < 500; seed++) {

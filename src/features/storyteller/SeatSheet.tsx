@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { act, enabledRoles, useGame } from '../../app/store';
 import { TOKEN_LABEL, killSeat, placeToken, reviveSeat } from '../../game/effects';
-import { assignRole, setHerring } from '../../game/game';
+import { assignRole, markTold, setHerring } from '../../game/game';
 import { secureRng } from '../../game/random';
 import { roleName, teamOf } from '../../game/roles';
 import { players, seatById, seatName } from '../../game/seating';
@@ -109,7 +109,8 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
                 icon="phone"
                 onClick={() => {
                   const shown = seat.role === 'drunk' ? seat.believes : seat.role;
-                  if (shown) showCards([{ kind: 'role', lead: 'You are the', role: shown }], { viewer: id });
+                  if (shown) showCards([{ kind: 'role', lead: 'You are the', role: shown, own: true }], { viewer: id });
+                  act(null, (g) => markTold(g, id));
                   onClose();
                 }}
               >

@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { act, createStore, enabledRoles, setSettings, showingStore, useGame, useSettings } from '../../app/store';
 import type { ShowCard } from '../../game/cards';
-import { currentStep, finishStep, goToStep, previousStep, startDay } from '../../game/game';
-import { aliveDemon, isPoisoned, players, seatById, seatName } from '../../game/seating';
+import { currentStep, finishStep, goToStep, previousStep, skipCharacters, startDay } from '../../game/game';
+import { actingRole, aliveDemon, isPoisoned, players, seatById, seatName } from '../../game/seating';
 import {
   attackOf,
   cardsFor,
@@ -11,6 +11,7 @@ import {
   isWaiting,
   nightSteps,
   pairTeamOf,
+  progress,
   randomTargets,
   relevantRegisters,
   truthLine,
@@ -50,6 +51,7 @@ export function NightDock() {
   const steps = nightSteps(game);
   const step = currentStep(game);
   const at = steps.findIndex((s) => s.key === step.key);
+  const place = progress(steps, step);
   const answer = game.night.answers[step.key];
   const done = game.night.done.includes(step.key);
   const names = step.seats.map((id) => seatName(game, id)).join(', ');
@@ -63,7 +65,8 @@ export function NightDock() {
   // A card on the public screen belongs to whoever is awake now. Moving on, or leaving this page, takes it down.
   useEffect(() => stopShowing, [step.key]);
 
-  const next = () => act(`Finish ${stepTitle(step)}`, (g) => finishStep(g, enabledRoles(), secureRng));
+  const next = () =>
+    act(step.type === 'character' ? `Show ${names} their character` : `Finish ${stepTitle(game, step)}`, (g) => finishStep(g, enabledRoles(), secureRng));
   const upcoming = steps.slice(at + 1).find((s) => !game.night.done.includes(s.key)) ?? steps[steps.length - 1]!;
 
   const answers = cardsFor(game, step, answer).filter((c) => c.kind !== 'choose');
@@ -133,7 +136,7 @@ export function NightDock() {
   else
     main = (
       <Cta onClick={next}>
-        Next: <em>{stepTitle(upcoming)}</em>
+        Next: <em>{stepTitle(game, upcoming)}</em>
       </Cta>
     );
 
@@ -141,7 +144,10 @@ export function NightDock() {
     <>
       <header className="dock__head">
         <span className="micro">
-          Night {game.cycle} <span className="dim">· {at + 1} of {steps.length}</span>
+          {step.type === 'character' ? 'Characters' : `Night ${game.cycle}`}{' '}
+          <span className="dim">
+            · {place.at} of {place.of}
+          </span>
         </span>
         {linked && (
           <Segments
@@ -182,10 +188,12 @@ export function NightDock() {
 /** The player makes a choice first, and is then told something about it. */
 const pickedBy = (step: Step): boolean => step.role === 'fortuneteller' || step.role === 'ravenkeeper';
 
-function stepTitle(step: Step): string {
+function stepTitle(game: Game, step: Step): string {
   switch (step.type) {
     case 'dusk':
       return 'dusk';
+    case 'character':
+      return seatName(game, step.seats[0]);
     case 'minions':
       return 'Minions';
     case 'demon':
@@ -199,6 +207,18 @@ function stepTitle(step: Step): string {
   }
 }
 
+/** Night one is still showing players who they are, or is about to. */
+const introducing = (game: Game): boolean => nightSteps(game).some((s) => s.type === 'character' && !game.night.done.includes(s.key));
+
+/** With a real bag everyone has seen their character before the night begins. */
+const KnowAlready = () => (
+  <div className="actions">
+    <Pill icon="check" onClick={() => act('Skip showing characters', (g) => skipCharacters(g, enabledRoles(), secureRng))}>
+      They all know already
+    </Pill>
+  </div>
+);
+
 function StepHeading({ game, step }: { game: Game; step: Step }) {
   const names = step.seats.map((id) => seatName(game, id)).join(', ');
   const seat = seatById(game, step.seats[0]);
@@ -210,6 +230,7 @@ function StepHeading({ game, step }: { game: Game; step: Step }) {
         <h2 className="display dock__title">Close your eyes</h2>
         <p>
           Ask everyone to close their eyes, and wait until the table is quiet.
+          {introducing(game) && ' Then you wake them one at a time to show them who they are.'}
           {game.cycle === 1 && players(game).length < EVIL_INFO_FROM && ' With fewer than seven players, the Demon and Minions learn nothing tonight.'}
         </p>
       </>
@@ -226,6 +247,21 @@ function StepHeading({ game, step }: { game: Game; step: Step }) {
         </p>
       </>
     );
+  if (step.type === 'character' && seat) {
+    const shown = actingRole(seat);
+    return (
+      <div className="step">
+        {shown && <RoleIcon role={shown} line={3.6} tint />}
+        <div>
+          <h2 className="caps">{names}</h2>
+          <p className="step__who">
+            {shown && roleName(shown)}
+            {seat.role === 'drunk' && <b className="tag micro">Drunk</b>}
+          </p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="step">
       {step.type === 'role' && step.role ? (
@@ -238,7 +274,7 @@ function StepHeading({ game, step }: { game: Game; step: Step }) {
         <RoleIcon role="imp" line={3.6} tint />
       )}
       <div>
-        <h2 className="caps">{step.type === 'become' ? 'New Demon' : stepTitle(step)}</h2>
+        <h2 className="caps">{step.type === 'become' ? 'New Demon' : stepTitle(game, step)}</h2>
         <p className="step__who">
           {names}
           {state && <b className="tag micro">{state}</b>}
@@ -252,6 +288,20 @@ function StepBody({ game, step, answer, done }: { game: Game; step: Step; answer
   const [picking, setPicking] = useState<'role' | number | null>(null);
   const name = (id: string) => seatName(game, id);
 
+  if (step.type === 'dusk') return introducing(game) ? <KnowAlready /> : null;
+  if (step.type === 'character') {
+    const seat = seatById(game, step.seats[0]);
+    if (done) return <p className="dim">Done. {name(step.seats[0]!)} has seen their character.</p>;
+    return (
+      <>
+        <p>
+          Wake {name(step.seats[0]!)} and show them who they are. Go on once their eyes are closed again.
+          {seat?.role === 'drunk' && seat.believes && <span className="dim"> They are the Drunk, so they see the {roleName(seat.believes)}.</span>}
+        </p>
+        <KnowAlready />
+      </>
+    );
+  }
   if (step.type === 'minions') return <p>Wake them together. Show them who the Demon is{step.seats.length > 1 && ', and who the other Minions are'}.</p>;
   if (step.type === 'become') return <p>Wake them and tell them they are now the Imp. {game.night.deaths.length > 0 ? 'They do not kill tonight.' : 'They choose a player to kill right after this.'}</p>;
   if (step.type === 'demon')

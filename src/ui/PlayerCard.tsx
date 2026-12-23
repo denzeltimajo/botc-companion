@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { ShowCard } from '../game/cards';
-import { roleOf } from '../game/roles';
+import { TEAM_LABEL, isEvilTeam, roleOf } from '../game/roles';
 import type { RoleId, Team } from '../game/types';
 import { Icon, RoleIcon } from './Icon';
 import { SeatRing } from './SeatRing';
@@ -97,9 +97,10 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], large }: P
         <div className="card">
           <p className="caps card__lead">{card.lead}</p>
           <RoleIcon role={card.role} className="card__icon" line={2.6} tint />
-          <p className="display card__name tint" data-team={role.team}>
+          <p className="display card__name tint" data-team={role.team} style={fitName(role.name)}>
             {role.name}
           </p>
+          {card.own && <Side role={card.role} />}
           <p className="card__note">{card.note ?? role.ability}</p>
         </div>
       );
@@ -205,6 +206,19 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], large }: P
         </div>
       );
   }
+}
+
+/** Smaller type for long words, so that even the Washerwoman fits across a phone. */
+export const fitName = (name: string): CSSProperties => ({ '--fit': Math.min(1, 9 / Math.max(...name.split(' ').map((word) => word.length))) }) as CSSProperties;
+
+/** Which kind of character it is and whose side that puts you on. New players cannot tell from the name. */
+export function Side({ role }: { role: RoleId }) {
+  const { team } = roleOf(role);
+  return (
+    <p className="caps side">
+      {team === 'demon' ? 'The Demon' : TEAM_LABEL[team].one}, <em>you are {isEvilTeam(team) ? 'evil' : 'good'}</em>
+    </p>
+  );
 }
 
 /** A seat with its character showing, for the Spy and for the end of the game. */

@@ -200,6 +200,8 @@ export function allowRoles(ids: readonly RoleId[], allowed: boolean): void {
 // What is on screen right now -------------------------------------------------------------------
 
 export interface Showing {
+  /** Goes up with every showing, so each one starts clean. */
+  id: number;
   cards: ShowCard[];
   index: number;
   on: 'phone' | 'screen';

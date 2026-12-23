@@ -26,7 +26,7 @@ function announcement(state: PublicState): string | null {
   const names = listNames(state.news.map((id) => nameOf(state, id)));
   switch (state.scene) {
     case 'night':
-      return `Night ${state.cycle}. Everyone, close your eyes.`;
+      return `Night ${state.cycle}. Everyone, close your eyes.${state.introductions ? ' You will be woken one at a time to see your character.' : ''}`;
     case 'wake':
       return 'Good morning. Wake up, everyone.';
     case 'news':
