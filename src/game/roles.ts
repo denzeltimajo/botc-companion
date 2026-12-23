@@ -18,6 +18,8 @@ export interface Role {
   team: Team;
   wakes: Wakes;
   ability: string;
+  /** What this character does to somebody else, when the ability alone does not explain it. Shown with the description, never as a tip. */
+  effect?: { title: string; points: string[] };
   how: string[];
   tips: Tips;
 }
@@ -379,9 +381,20 @@ const ROLE_DATA: Record<RoleId, Omit<Role, 'id'>> = {
     team: 'minion',
     wakes: 'every',
     ability: 'Each night, choose a player: they are poisoned tonight and during the next day.',
+    effect: {
+      title: 'What poison does',
+      points: [
+        'The poisoned player’s ability stops working, for that night and the whole next day.',
+        'Nobody tells them. They are still woken, asked to choose and given an answer, as if nothing were wrong.',
+        'Anything they learn may be false. A poisoned Empath can be shown a 0 while sitting next to a Minion.',
+        'Anything they do has no effect. A poisoned Monk protects nobody, and a poisoned Slayer cannot kill the Demon.',
+        'Protection is gone as well. A poisoned Soldier can be killed at night.',
+        'It wears off when the next night begins, or at once if the Poisoner dies.',
+      ],
+    },
     how: [
-      'A poisoned player loses their ability and is not told. Information they receive may be wrong, and protection like the Soldier’s stops working.',
-      'The poison ends when you choose again the next night, or when you die.',
+      'You wake before the other characters, so whoever you poison tonight is already affected when their turn comes.',
+      'You can choose anyone, and you can choose the same player again.',
     ],
     tips: {
       play: [

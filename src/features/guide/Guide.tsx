@@ -246,6 +246,16 @@ function RoleCard({ role, index, total, tips, open, onToggle }: { role: Role; in
       <p className="micro rolecard__team">{TEAM_LABEL[role.team].one}</p>
       <h2 className="display">{role.name}</h2>
       <p className="rolecard__ability">{role.ability}</p>
+      {role.effect && (
+        <section className="effect">
+          <h3 className="caps">{role.effect.title}</h3>
+          <ul>
+            {role.effect.points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       <ExampleBox role={role.id} />
       <button type="button" className="micro link" aria-expanded={open} onClick={onToggle}>
         {open ? 'Close' : tips ? 'How it works and tips' : 'How it works'} <Icon name={open ? 'arrow-up' : 'arrow-down'} />

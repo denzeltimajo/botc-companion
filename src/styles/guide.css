@@ -228,6 +228,24 @@
   border-color: rgb(255 255 255 / 0.16);
 }
 
+/* What a character does to others. Part of the description, so it is never folded away. */
+.effect {
+  max-width: 60ch;
+  margin-top: 26px;
+}
+.effect h3 {
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgb(0 0 0 / 0.4);
+  font-size: 24px;
+  font-weight: 600;
+}
+.effect li {
+  padding: 9px 0;
+  border-bottom: 1px solid rgb(0 0 0 / 0.16);
+  font-size: 16px;
+  line-height: 1.42;
+}
+
 /* A moment from a made-up game. Never folded away. */
 .example {
   display: grid;
@@ -366,6 +384,9 @@
   font-size: 19px;
   line-height: 1.12;
 }
+.example__card b {
+  font-weight: 700;
+}
 .example__card em {
   display: block;
 }
@@ -494,6 +515,14 @@
   --line: 4;
 }
 @media (min-width: 700px) {
+  .effect {
+    max-width: none;
+  }
+  .effect ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 30px;
+  }
   .example {
     grid-template-columns: 1fr 1fr;
     gap: 18px 30px;

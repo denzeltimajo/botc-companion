@@ -3,12 +3,12 @@ import type { ShowCard } from '../../src/game/cards';
 import { butlerNote, checkWin, execute, nominationVerdict, slayerShot, resolveShot } from '../../src/game/day';
 import { killSeat, placeToken, resolveAttack } from '../../src/game/effects';
 import { EXAMPLES } from '../../src/game/examples';
-import { createGame, newSeat } from '../../src/game/game';
-import { blankAnswer, cardsFor, fillAnswer, nightSteps } from '../../src/game/night';
+import { createGame, newSeat, startNight } from '../../src/game/game';
+import { blankAnswer, cardsFor, commitStep, fillAnswer, nightSteps } from '../../src/game/night';
 import { seededRng } from '../../src/game/random';
 import { chefCount, demonAmong, empathCount } from '../../src/game/readings';
 import { teamOf } from '../../src/game/roles';
-import { players, seatById } from '../../src/game/seating';
+import { isPoisoned, players, seatById } from '../../src/game/seating';
 import { baseCounts, expectedCounts } from '../../src/game/setup';
 import { ROLE_IDS, type Answer, type Game, type RoleId } from '../../src/game/types';
 import { ALL } from './helpers';
@@ -193,6 +193,34 @@ describe('examples in the players’ guide', () => {
     // A token placed by a poisoned Monk has no effect.
     placeToken(g, 'Dana', 'protected', 'monk', { void: true });
     expect(resolveAttack(g, 'Cleo', 'Dana').kind).not.toBe('none');
+  });
+
+  it('poison does what the guide says it does', () => {
+    const cast: Cast = [['Eli', 'poisoner'], ['Ana', 'empath'], ['Ben', 'monk'], ['Cleo', 'imp'], ['Dana', 'soldier'], ['Gus', 'slayer'], ['Hana', 'chef']];
+    const poisoned = (who: string, night = 2) => {
+      const g = game(cast, { size: 7, night });
+      placeToken(g, who, 'poisoned', 'poisoner');
+      return g;
+    };
+    // Still woken, and shown something that is not true.
+    expect(empathCount(poisoned('Ana'), 'Ana', NEITHER)).toBe(1);
+    expect(number(poisoned('Ana'), 'Ana')).toEqual([0, 2]);
+    // A choice that does nothing.
+    const monk = poisoned('Ben');
+    const step = nightSteps(monk).find((s) => s.role === 'monk')!;
+    monk.night.answers[step.key] = { ...blankAnswer(), targets: ['Hana'] };
+    commitStep(monk, step);
+    expect(resolveAttack(monk, 'Cleo', 'Hana')).toEqual({ kind: 'dies' });
+    expect(slayerShot(poisoned('Gus'), 'Gus', 'Cleo').dies).toBe(false);
+    expect(resolveAttack(poisoned('Dana'), 'Cleo', 'Dana')).toEqual({ kind: 'dies' });
+    // First to wake, on the first night and on every other one.
+    for (const night of [1, 2]) expect(nightSteps(poisoned('Ana', night)).find((s) => s.type === 'role')?.role).toBe('poisoner');
+    // Over at dusk, or with the Poisoner.
+    const dusk = poisoned('Ana');
+    startNight(dusk, ALL, seededRng(1));
+    const dead = poisoned('Ana');
+    killSeat(dead, 'Eli');
+    for (const g of [dusk, dead]) expect(isPoisoned(seatById(g, 'Ana')!)).toBe(false);
   });
 
   it('spy: sees the Grimoire, and Dana can be shown a 0', () => {
