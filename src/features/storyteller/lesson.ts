@@ -1,20 +1,33 @@
-import { createStore } from '../../app/store';
-import { isDeck, slidesOf, type DeckId, type Lesson, type Slide } from '../../game/lessons';
+import { createStore, gameStore } from '../../app/store';
+import type { ShowCard } from '../../game/cards';
+import { canPlay, isDeck, slidesOf, type Chair, type DeckId, type Lesson, type Play, type Slide } from '../../game/lessons';
+import { sample, secureRng } from '../../game/random';
+import type { Game, Seat } from '../../game/types';
 
 const KEY = 'belfry.lesson';
 
 type Place = 'screen' | 'phone';
 
+/** A tutorial as the storyteller's phone knows it. The public screen gets to know much less. */
+export interface Teaching extends Play {
+  deck: DeckId;
+  at: number;
+}
+
+const clean = (deck: DeckId): Teaching => ({ deck, at: 0, picks: [], seed: 1 + Math.floor(secureRng() * 1e6), actor: null, round: 0, yes: null, number: null });
+
 /**
  * Survives a reload, so that a phone that dozes off in the middle of a tutorial does not end it for everybody. Where it was
  * shown is part of that: a tutorial for one player's eyes must not turn up on the public screen afterwards.
  */
-function load(): { lesson: Lesson; place: Place } | null {
+function load(): { lesson: Teaching; place: Place } | null {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as (Lesson & { place?: Place }) | null;
-    if (!saved || !isDeck(saved.deck) || !(Number.isInteger(saved.at) && saved.at >= 0) || !Array.isArray(saved.picks) || !Number.isInteger(saved.seed)) return null;
-    const { place, ...lesson } = saved;
-    return { lesson, place: place === 'phone' ? 'phone' : 'screen' };
+    const saved = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as (Partial<Teaching> & { place?: Place }) | null;
+    if (!saved || !isDeck(saved.deck)) return null;
+    const { place, ...rest } = saved;
+    const lesson = { ...clean(saved.deck), ...rest };
+    const sound = Number.isInteger(lesson.at) && lesson.at >= 0 && Array.isArray(lesson.picks) && Number.isInteger(lesson.seed) && Number.isInteger(lesson.round);
+    return sound ? { lesson, place: place === 'phone' ? 'phone' : 'screen' } : null;
   } catch {
     return null;
   }
@@ -22,7 +35,7 @@ function load(): { lesson: Lesson; place: Place } | null {
 const before = load();
 
 /** The tutorial being presented. It goes to the public screen if there is one, and otherwise fills this phone. */
-export const lessonStore = createStore<Lesson | null>(before?.lesson ?? null);
+export const lessonStore = createStore<Teaching | null>(before?.lesson ?? null);
 
 /** The list of tutorials is open. */
 export const tutorialsStore = createStore(lessonStore.get() !== null);
@@ -31,15 +44,16 @@ export const tutorialsStore = createStore(lessonStore.get() !== null);
 export const placeStore = createStore<Place>(before?.place ?? 'screen');
 placeStore.subscribe(() => save(lessonStore.get()));
 
-/** The tutorial everybody can see. */
-export const lessonOnScreen = (): Lesson | null => (placeStore.get() === 'screen' ? lessonStore.get() : null);
-
-function set(lesson: Lesson | null): void {
+function set(lesson: Teaching | null): void {
   lessonStore.set(lesson);
   save(lesson);
 }
+const change = (patch: Partial<Teaching>): void => {
+  const lesson = lessonStore.get();
+  if (lesson) set({ ...lesson, ...patch });
+};
 
-function save(lesson: Lesson | null): void {
+function save(lesson: Teaching | null): void {
   try {
     if (lesson) sessionStorage.setItem(KEY, JSON.stringify({ ...lesson, place: placeStore.get() }));
     else sessionStorage.removeItem(KEY);
@@ -48,54 +62,91 @@ function save(lesson: Lesson | null): void {
   }
 }
 
-export const slidesFor = (lesson: Lesson): Slide[] => slidesOf(lesson.deck, lesson);
+// The slides ------------------------------------------------------------------------------------
 
-export const startLesson = (deck: DeckId): void => set({ deck, at: 0, picks: [], seed: 1 });
+/** Who sits where. The only thing a practice night is told about the real table. */
+const chairsOf = (seats: readonly Seat[]): Chair[] => seats.map(({ id, name, kind }) => ({ id, name, empty: kind === 'empty' }));
+
+let latest: { lesson: Teaching; seats: readonly Seat[]; slides: Slide[] } | null = null;
+
+/** All slides of a tutorial. Remembered until something changes, so that the phone and the public screen get the same night. */
+export function slidesFor(lesson: Teaching): Slide[] {
+  const { seats } = gameStore.get().game;
+  if (latest?.lesson !== lesson || latest.seats !== seats) latest = { lesson, seats, slides: slidesOf(lesson.deck, lesson, chairsOf(seats)) };
+  return latest.slides;
+}
+
+export const slideNow = (lesson: Teaching): Slide => {
+  const slides = slidesFor(lesson);
+  return slides[Math.min(lesson.at, slides.length - 1)]!;
+};
+
+/** What a tutorial puts on the public screen: a slide, or a night that is being practiced. */
+export function tutorialOnScreen(): { lesson: Lesson | null; night: { game: Game; card: ShowCard | null } | null } {
+  const lesson = placeStore.get() === 'screen' ? lessonStore.get() : null;
+  if (!lesson) return { lesson: null, night: null };
+  const { scene } = slideNow(lesson);
+  if (scene.kind === 'wake') return { lesson: null, night: { game: scene.game, card: scene.card } };
+  return { lesson: { deck: lesson.deck, at: lesson.at, picks: [...lesson.picks] }, night: null };
+}
+
+// The remote ------------------------------------------------------------------------------------
+
+export const startLesson = (deck: DeckId): void => set(clean(deck));
 export const stopLesson = (): void => set(null);
 
 export function goToSlide(at: number): void {
   const lesson = lessonStore.get();
-  if (lesson) set({ ...lesson, at: Math.max(0, Math.min(at, slidesFor(lesson).length - 1)) });
+  if (lesson) change({ at: Math.max(0, Math.min(at, slidesFor(lesson).length - 1)) });
 }
 
-export const previousSlide = (): void => {
-  const lesson = lessonStore.get();
-  if (lesson) goToSlide(lesson.at - 1);
-};
+export const previousSlide = (): void => goToSlide((lessonStore.get()?.at ?? 0) - 1);
 
-/**
- * On to the next slide, and out after the last. Where somebody has to be chosen first, an example is filled in, so that
- * everybody sees who is being pointed at before they see what comes of it.
- */
+/** Somebody still has to point at somebody before the night can go on. */
+export const isWaitingFor = (slide: Slide, picks: readonly string[]): number => (slide.scene.kind === 'wake' && slide.pick ? Math.max(0, slide.pick.count - picks.length) : 0);
+
+/** On to the next slide, and out after the last. A question waits until it has been answered. */
 export function nextSlide(): void {
   const lesson = lessonStore.get();
-  if (!lesson) return;
-  const slides = slidesFor(lesson);
-  const pick = slides[lesson.at]?.pick;
-  if (pick && lesson.picks.length < pick.count) set({ ...lesson, picks: pick.example });
-  else if (lesson.at >= slides.length - 1) stopLesson();
+  if (!lesson || isWaitingFor(slideNow(lesson), lesson.picks) > 0) return;
+  if (lesson.at >= slidesFor(lesson).length - 1) stopLesson();
   else goToSlide(lesson.at + 1);
 }
 
-/** Somebody points at this player, or changes their mind. */
+/** Somebody points at this player, or changes their mind. While everybody is asleep, it is who plays the character. */
 export function tapPerson(id: string): void {
   const lesson = lessonStore.get();
-  const pick = lesson && slidesFor(lesson)[lesson.at]?.pick;
-  if (!lesson || !pick || pick.blocked.includes(id)) return;
-  const picks = lesson.picks.includes(id) ? lesson.picks.filter((p) => p !== id) : [...lesson.picks, id].slice(-pick.count);
-  set({ ...lesson, picks });
+  if (!lesson) return;
+  const { pick, scene } = slideNow(lesson);
+  if (scene.kind === 'wake' && !scene.card) {
+    if (canPlay(scene.game, id) && id !== scene.actor) change({ actor: id, picks: [], yes: null, number: null });
+    return;
+  }
+  if (!pick || pick.blocked.includes(id)) return;
+  // Another choice has another answer.
+  change({ picks: lesson.picks.includes(id) ? lesson.picks.filter((p) => p !== id) : [...lesson.picks, id].slice(-pick.count), yes: null, number: null });
 }
 
-/** The same slide with other people. */
-export function anotherExample(): void {
+/** For a storyteller who practices alone. */
+export function pickAtRandom(): void {
   const lesson = lessonStore.get();
-  if (lesson) set({ ...lesson, seed: lesson.seed + 1 });
+  const slide = lesson && slideNow(lesson);
+  if (slide?.scene.kind !== 'wake' || !slide.pick) return;
+  const { game } = slide.scene;
+  const { blocked, count } = slide.pick;
+  const free = game.seats.filter((s) => canPlay(game, s.id) && !blocked.includes(s.id)).map((s) => s.id);
+  change({ picks: sample(free, count, secureRng), yes: null, number: null });
 }
 
-/** Back to where somebody was chosen, to see what happens with somebody else. */
-export function chooseAgain(): void {
+/** Shows something else than what the rules would say, or another answer altogether. */
+export const showYes = (yes: boolean): void => change({ yes });
+export const showNumber = (number: number): void => change({ number });
+export const showAnother = (): void => change({ round: (lessonStore.get()?.round ?? 0) + 1 });
+
+/** Back to where somebody was tapped, or to where everybody fell asleep, for another go. */
+export function onceMore(): void {
   const lesson = lessonStore.get();
   if (!lesson) return;
-  const at = slidesFor(lesson).findIndex((s) => s.pick);
-  if (at >= 0) set({ ...lesson, at, picks: [] });
+  const at = slidesFor(lesson).findIndex((s) => s.pick || s.scene.kind === 'wake');
+  if (at >= 0) set({ ...clean(lesson.deck), actor: lesson.actor, at });
 }

@@ -39,8 +39,10 @@ export interface PublicState {
   /** Before the first night: where to scan, and who has been told who they are. Never who that is. */
   join: PublicJoin | null;
   message: string;
-  /** A tutorial, played at a made-up table. It says nothing about this game. */
+  /** A tutorial slide. It says nothing about this game. */
   lesson: Lesson | null;
+  /** This is not the real game but a night played for practice, with made-up characters. */
+  practice: boolean;
   timer: { left: number; running: boolean } | null;
   /** What to play right now. Null is silence. */
   music: { track: string | null; volume: number };
@@ -159,21 +161,29 @@ const revealSeats = (game: Game, withTokens: (kind: string) => string): RevealSe
       : [],
   );
 
-export function toPublicState(
-  game: Game,
-  controls: ScreenControls,
-  extras: {
-    card: ShowCard | null;
-    guide: string;
-    tips: boolean;
-    joinUrl: string | null;
-    lesson: Lesson | null;
-    /** Music the screen can play, or null while that is not known. */
-    tracks: readonly string[] | null;
-    now: number;
-    tokenLabel: (kind: string) => string;
-  },
-): PublicState {
+interface Extras {
+  card: ShowCard | null;
+  guide: string;
+  tips: boolean;
+  joinUrl: string | null;
+  lesson: Lesson | null;
+  /** Music the screen can play, or null while that is not known. */
+  tracks: readonly string[] | null;
+  now: number;
+  tokenLabel: (kind: string) => string;
+}
+
+/**
+ * A practice night. It goes through the same function as a real one, so the screen cannot tell the two apart except by the
+ * label and the silence: somebody is explaining. `game` was made up for it and has never been near the real one.
+ */
+export const toPracticeState = (game: Game, card: ShowCard | null, controls: ScreenControls, extras: Omit<Extras, 'card' | 'joinUrl' | 'lesson'>): PublicState => ({
+  ...toPublicState(game, { ...controls, scene: 'auto', timer: null }, { ...extras, card, joinUrl: null, lesson: null }),
+  practice: true,
+  music: { track: null, volume: controls.volume },
+});
+
+export function toPublicState(game: Game, controls: ScreenControls, extras: Extras): PublicState {
   const everyone = players(game);
   const joining = extras.joinUrl !== null && everyone.length > 0 && everyone.every((s) => s.role !== null);
   const auto = followGame(game, extras.card, joining);
@@ -233,7 +243,8 @@ export function toPublicState(
     tips: extras.tips,
     join: scene === 'join' ? { url: extras.joinUrl!, ready: everyone.filter(knowsCharacter).map((s) => s.id) } : null,
     message: scene === 'message' ? controls.message : '',
-    lesson: scene === 'lesson' ? { deck: extras.lesson!.deck, at: extras.lesson!.at, picks: [...extras.lesson!.picks], seed: extras.lesson!.seed } : null,
+    lesson: scene === 'lesson' ? { deck: extras.lesson!.deck, at: extras.lesson!.at, picks: [...extras.lesson!.picks] } : null,
+    practice: false,
     timer: timer
       ? {
           left: timer.endsAt === null ? timer.left : Math.max(0, timer.endsAt - extras.now),

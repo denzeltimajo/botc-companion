@@ -1,5 +1,5 @@
 import type { ShowCard } from '../cards';
-import type { RoleId, Team } from '../types';
+import type { Game, RoleId, Team } from '../types';
 
 /**
  * What a tutorial slide shows. Slides are pictures first: a few words on the slide, and whatever there is to explain in
@@ -18,8 +18,8 @@ export interface Slide {
   scene: Scene;
   /** The storyteller taps who is chosen, and everything after that follows from it. */
   pick?: Pick;
-  /** The same thing again with other people, for a second example. */
-  again?: true;
+  /** What the main button on the remote says, if there is something better than “Next”. */
+  next?: string;
 }
 
 export interface Pick {
@@ -28,8 +28,6 @@ export interface Pick {
   blocked: string[];
   /** What the storyteller has to do. */
   hint: string;
-  /** The example that teaches the most, for a storyteller who does not want to choose. */
-  example: string[];
 }
 
 export type Scene =
@@ -40,10 +38,26 @@ export type Scene =
    * Shown one after the other. A loop starts again, anything else stays on the last. `dark` keeps the slide black by day
    * too: a wall that goes from black to white and back every few seconds hurts the eyes.
    */
-  | { kind: 'table'; views: TableView[]; ms: number; loop: boolean; dark?: true };
+  | { kind: 'table'; views: TableView[]; ms: number; loop: boolean; dark?: true }
+  | WakeScene;
+
+/**
+ * A practice night. The public screen draws it with the very screens of a real one, from a game made up for it. Everybody is
+ * asleep while there is no card.
+ */
+export interface WakeScene {
+  kind: 'wake';
+  role: RoleId;
+  game: Game;
+  /** Who plays the character. */
+  actor: string;
+  card: ShowCard | null;
+  /** What the storyteller may change about the answer, as in a real night. */
+  tune?: { kind: 'yes'; yes: boolean } | { kind: 'number'; n: number; max: number } | { kind: 'other' };
+}
 
 /** Small signs next to a player or in the middle of the table. */
-export type Sign = 'shield' | 'drop' | 'blade' | 'fish' | 'moon' | 'sun' | 'hand' | 'speech' | 'help';
+export type Sign = 'shield' | 'drop' | 'blade' | 'sun' | 'help';
 
 export type PictureId = 'similar' | 'everyone' | 'kinds' | 'secret' | 'cycle';
 
@@ -55,8 +69,6 @@ export interface TableView {
   people: Person[];
   links: Link[];
   middle?: Middle;
-  /** What the woken player is shown, on the very card a real game would show them. */
-  card?: { show: ShowCard; to: string };
 }
 
 export interface Person {
@@ -93,8 +105,23 @@ export interface Middle {
   team?: Team;
 }
 
-/** What the storyteller has done with a deck so far. The same input always gives the same slides, on the phone and on the screen. */
+/** What the storyteller has done with a deck so far. The same input always gives the same slides. */
 export interface Play {
   picks: string[];
+  /** Decides who is what at the practice table. */
   seed: number;
+  /** Who plays the character in a practice night. The first player until somebody else is chosen. */
+  actor: string | null;
+  /** How often the storyteller asked for another answer. */
+  round: number;
+  /** An answer the storyteller has chosen to show instead. */
+  yes: boolean | null;
+  number: number | null;
+}
+
+/** Somebody at the table: where they sit and what they are called. A practice night never gets to know more than that. */
+export interface Chair {
+  id: string;
+  name: string;
+  empty: boolean;
 }

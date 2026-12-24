@@ -3,13 +3,9 @@ import { useSize } from '../../app/hooks';
 import type { Middle, Person, Scene, TableView } from '../../game/lessons';
 import { isEvilTeam, roleName, teamOf } from '../../game/roles';
 import { Icon, RoleIcon } from '../../ui/Icon';
-import { PlayerCard } from '../../ui/PlayerCard';
 import { SeatRing } from '../../ui/SeatRing';
 
 type TableScene = Extract<Scene, { kind: 'table' }>;
-
-/** The shorter side of a slide with room for the table and a card at the same time, and seats that a finger can hit. */
-const ROOMY = 460;
 
 /** Which moment of the scene is up. Starts from the beginning whenever `id` changes. */
 export function useMoment(scene: TableScene, id: string): TableView {
@@ -29,10 +25,7 @@ export function useMoment(scene: TableScene, id: string): TableView {
   return scene.views[was === id ? Math.min(at, count - 1) : 0]!;
 }
 
-/**
- * A card that comes or goes, or a longer headline, gives the table another place on the slide. It moves there together with
- * the people round it, instead of jumping.
- */
+/** A longer headline gives the table another place on the slide. It moves there with the people round it, instead of jumping. */
 function useGlide(ref: RefObject<HTMLElement | null>): void {
   const last = useRef<{ x: number; y: number } | null>(null);
   useLayoutEffect(() => {
@@ -53,65 +46,46 @@ function useGlide(ref: RefObject<HTMLElement | null>): void {
 
 /** People round a table, seen from above. On the storyteller's phone they can be tapped when somebody has to be chosen. */
 export function LessonTable({ view, onPick, blocked = [] }: { view: TableView; onPick?: (id: string) => void; blocked?: readonly string[] }) {
-  const [ref, whole] = useSize<HTMLDivElement>();
-  const [ringRef, ring] = useSize<HTMLDivElement>();
+  const [ref, ring] = useSize<HTMLDivElement>();
   const unit = Math.min(ring.width, ring.height);
-  // On a phone the card makes way for bigger seats while somebody has to be tapped. A public screen shows both.
-  const card = onPick && Math.min(whole.width, whole.height) < ROOMY ? undefined : view.card;
   // Neither tall nor wide: people are close to the middle from every side, and give it some room.
   const square = ring.width > ring.height * 0.85 && ring.width < ring.height * 1.7;
-  useGlide(ringRef);
+  useGlide(ref);
   const faces = new Map(view.people.map((p) => [p.id, p.face]));
   const evil = (id: string) => {
     const face = faces.get(id);
     return face ? isEvilTeam(teamOf(face)) : false;
   };
   return (
-    <div className="ltable" ref={ref} data-card={card ? '' : undefined} data-open={view.people.length % 2 === 1 ? '' : undefined}>
-      <div className="ltable__ring" ref={ringRef}>
-        <SeatRing
-          seats={view.people}
-          place={(i, n) => i / n}
-          max={Math.max(40, unit * (square ? 0.25 : 0.3))}
-          min={26}
-          share={0.3}
-          // Room for the eyes above everybody, and for a raised hand.
-          gap={unit * 0.05}
-          labels={{ height: Math.max(12, unit * 0.062), width: Math.max(38, unit * 0.16) }}
-          links={view.links.map(({ from, to, kind, stopped }) => ({
-            from,
-            to,
-            className: `link link--${kind}${kind === 'bond' && evil(from) && evil(to) ? ' link--evil' : ''}${stopped ? ' link--stopped' : ''}`,
-          }))}
-          render={(person, index, layout) =>
-            onPick ? (
-              <button type="button" className="who" {...state(person, layout.points[index]!.x)} disabled={blocked.includes(person.id)} aria-pressed={person.lit === true} aria-label={person.name} onClick={() => onPick(person.id)}>
-                <Face person={person} />
-              </button>
-            ) : (
-              <span className="who" {...state(person, layout.points[index]!.x)}>
-                <Face person={person} />
-              </span>
-            )
-          }
-        >
-          {view.middle && <Centre {...view.middle} />}
-        </SeatRing>
-      </div>
-      {card && (
-        <aside className="ltable__card" data-theme="night" key={card.show.kind}>
-          <p className="micro">
-            <Icon name="eye" /> Only {view.people.find((p) => p.id === card.to)!.name} sees this
-          </p>
-          <div className="ltable__paper">
-            <PlayerCard
-              card={card.show}
-              seats={view.people.map((p) => ({ id: p.id, name: p.name, empty: false, dead: p.dead ?? false, role: p.face }))}
-              place={(i, n) => i / n}
-            />
-          </div>
-        </aside>
-      )}
+    <div className="ltable" ref={ref} data-open={view.people.length % 2 === 1 ? '' : undefined}>
+      <SeatRing
+        seats={view.people}
+        place={(i, n) => i / n}
+        max={Math.max(40, unit * (square ? 0.25 : 0.3))}
+        min={26}
+        share={0.3}
+        // Room for the eyes above everybody, and for a raised hand.
+        gap={unit * 0.05}
+        labels={{ height: Math.max(12, unit * 0.062), width: Math.max(38, unit * 0.16) }}
+        links={view.links.map(({ from, to, kind, stopped }) => ({
+          from,
+          to,
+          className: `link link--${kind}${kind === 'bond' && evil(from) && evil(to) ? ' link--evil' : ''}${stopped ? ' link--stopped' : ''}`,
+        }))}
+        render={(person, index, layout) =>
+          onPick ? (
+            <button type="button" className="who" {...state(person, layout.points[index]!.x)} disabled={blocked.includes(person.id)} aria-pressed={person.lit === true} aria-label={person.name} onClick={() => onPick(person.id)}>
+              <Face person={person} />
+            </button>
+          ) : (
+            <span className="who" {...state(person, layout.points[index]!.x)}>
+              <Face person={person} />
+            </span>
+          )
+        }
+      >
+        {view.middle && <Centre {...view.middle} />}
+      </SeatRing>
     </div>
   );
 }

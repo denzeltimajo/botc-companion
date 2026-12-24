@@ -1,15 +1,35 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useSettings } from '../../app/store';
-import { deckTitle, hasNight, slidesOf, type DeckId, type Lesson } from '../../game/lessons';
-import { ROLES, TEAMS, TEAM_LABEL } from '../../game/roles';
+import { deckTitle, pictureSlides, wakesUp, type DeckId, type WakeScene } from '../../game/lessons';
+import { ROLES, TEAMS, TEAM_LABEL, roleName } from '../../game/roles';
+import { seatName } from '../../game/seating';
 import type { RoleId } from '../../game/types';
 import { IconButton, Pill, Segments } from '../../ui/Controls';
 import { Icon, RoleIcon, type IconName } from '../../ui/Icon';
-import { LessonShow } from '../lesson/LessonShow';
-import { anotherExample, chooseAgain, goToSlide, lessonStore, nextSlide, placeStore, previousSlide, slidesFor, startLesson, stopLesson, tapPerson, tutorialsStore } from './lesson';
+import { LessonSlide } from '../lesson/LessonSlide';
+import {
+  goToSlide,
+  isWaitingFor,
+  lessonStore,
+  nextSlide,
+  onceMore,
+  pickAtRandom,
+  placeStore,
+  previousSlide,
+  showAnother,
+  showNumber,
+  showYes,
+  slidesFor,
+  startLesson,
+  stopLesson,
+  tapPerson,
+  tutorialsStore,
+  type Teaching,
+} from './lesson';
 import { PageTitle } from './PageTitle';
 import { linkStore } from './session';
+import { WakeView } from './WakeView';
 
 /** Everything the storyteller needs to explain the game: a list to choose from, and the remote for whatever is being shown. */
 export function Tutorials() {
@@ -69,7 +89,7 @@ function Choose() {
                   <button type="button" data-off={enabled.includes(id) ? undefined : ''} onClick={() => startLesson(id)}>
                     <RoleIcon role={id} line={4.2} />
                     <span className="caps">{name}</span>
-                    {hasNight(id) && <Icon name="moon" line={7} label="With a night to play through" />}
+                    {wakesUp(id) && <Icon name="moon" line={7} label="With a practice night" />}
                   </button>
                 </li>
               ))}
@@ -77,7 +97,7 @@ function Choose() {
           </section>
         ))}
         <p className="fine dim">
-          Characters with a moon have a night you can play through. You tap who they choose, and everyone sees what happens.
+          A moon means that you wake this character at night. Their tutorial goes through it: the screen shows what they will see, and you tap who they point at.
           {hidden && ' Faded characters are switched off in the players’ guide.'}
         </p>
       </div>
@@ -86,7 +106,7 @@ function Choose() {
 }
 
 function Deck({ deck, icon, note }: { deck: DeckId; icon: IconName; note: string }) {
-  const count = useMemo(() => slidesOf(deck, { picks: [], seed: 1 }).length, [deck]);
+  const count = useMemo(() => pictureSlides(deck, []).length, [deck]);
   return (
     <button type="button" className="deck" onClick={() => startLesson(deck)}>
       <Icon name={icon} line={3.6} />
@@ -102,23 +122,25 @@ function Deck({ deck, icon, note }: { deck: DeckId; icon: IconName; note: string
 
 // The remote ------------------------------------------------------------------------------------
 
-function Presenter({ lesson }: { lesson: Lesson }) {
+function Presenter({ lesson }: { lesson: Teaching }) {
   const { deck, picks } = lesson;
   const screen = useHasScreen();
   const answering = linkStore.use((l) => l.status === 'linked');
+  const turn = useSettings((s) => s.turn);
   // With a screen this phone is the remote. Without one, the slides are on this phone, and so are the players' eyes.
   const remote = placeStore.use((p) => p) === 'screen' && screen;
   const [notes, setNotes] = useState(false);
   const slides = slidesFor(lesson);
   const at = Math.min(lesson.at, slides.length - 1);
   const slide = slides[at]!;
+  const { scene, pick } = slide;
+  const wake = scene.kind === 'wake' ? scene : null;
   const last = at >= slides.length - 1;
-  const { pick } = slide;
-  const missing = pick ? pick.count - picks.length : 0;
-  const chosenAt = slides.findIndex((s) => s.pick);
+  const waiting = isWaitingFor(slide, picks);
   const following = useFollowing(deck);
-  const swipe = useSwipe(nextSlide, previousSlide, !remote && missing <= 0);
-  const reading = remote || notes;
+  // Beside a name there is nothing to tap by accident.
+  const taps = !remote && !pick && !(wake && !wake.card);
+  const swipe = useSwipe(nextSlide, previousSlide, taps);
 
   useEscape(stopLesson);
   useClicker();
@@ -142,7 +164,7 @@ function Presenter({ lesson }: { lesson: Lesson }) {
       </nav>
 
       <div className="teach__slide" {...swipe}>
-        <LessonShow lesson={lesson} onPick={tapPerson} />
+        {wake ? <WakeView key={at} scene={wake} turn={turn} over={last} onTap={tapPerson} mirror={remote} /> : <LessonSlide slide={slide} id={`${deck}/${at}/${picks.join()}`} onPick={tapPerson} />}
       </div>
 
       <div className="teach__side">
@@ -154,39 +176,35 @@ function Presenter({ lesson }: { lesson: Lesson }) {
             </button>
           </p>
         )}
-        {reading && (
+        {(remote || notes) && (
           <div className="teach__notes">
             <p className="micro dim">You could say</p>
             <p>{slide.say}</p>
           </div>
         )}
-        {pick && (
-          <p className="teach__hint caps" role="status">
-            {missing > 0 ? (
-              <>
-                {pick.hint} <em>{pick.count > 1 && picks.length > 0 ? 'one more' : ''}</em>
-              </>
-            ) : (
-              <>
-                Chosen. <em>Tap to change</em>
-              </>
-            )}
-          </p>
-        )}
+        {wake?.tune && <Tune tune={wake.tune} />}
+        {wake && !wake.card && !last && <Actor scene={wake} />}
+        {pick && !wake && <p className="teach__hint caps">{picks.length > 0 ? <Chosen /> : pick.hint}</p>}
         <div className="teach__more">
           {!remote && (
             <Pill icon="note" active={notes} onClick={() => setNotes(!notes)}>
               Notes
             </Pill>
           )}
-          {slide.again && (
-            <Pill icon="dice" onClick={anotherExample}>
-              Another example
+          {/* One line whatever happens, so that the seats stay put while somebody is tapping them. */}
+          {wake && pick && waiting > 0 && (
+            <Pill icon="dice" onClick={pickAtRandom}>
+              Pick at random
             </Pill>
           )}
-          {chosenAt >= 0 && at > chosenAt && (
-            <Pill icon="undo" onClick={chooseAgain}>
-              Choose someone else
+          {wake && pick && waiting === 0 && (
+            <p className="teach__hint caps">
+              <Chosen />
+            </p>
+          )}
+          {last && slides.some((s) => s.pick || s.scene.kind === 'wake') && (
+            <Pill icon="undo" onClick={onceMore}>
+              Once more
             </Pill>
           )}
           {last && following && (
@@ -199,14 +217,62 @@ function Presenter({ lesson }: { lesson: Lesson }) {
           <button type="button" className="teach__back" aria-label="Previous slide" disabled={at === 0} onClick={previousSlide}>
             <Icon name="arrow-left" />
           </button>
-          <button type="button" className="teach__next caps" onClick={nextSlide}>
-            {missing > 0 ? 'Example' : last ? 'Done' : 'Next'}
-            <Icon name={missing > 0 ? 'point' : last ? 'check' : 'arrow'} />
-          </button>
+          {waiting > 0 ? (
+            <p className="teach__next teach__next--wait caps" role="status">
+              <span>{picks.length > 0 ? 'And one more' : remote ? pick!.hint : pick!.count === 2 ? 'Tap two names' : 'Tap a name'}</span>
+              <Icon name="point" />
+            </p>
+          ) : (
+            <button type="button" className="teach__next caps" onClick={nextSlide}>
+              <span>{wake && pick && !remote ? `Choose ${picks.map((id) => seatName(wake.game, id)).join(' + ')}` : (slide.next ?? (last ? 'Done' : 'Next'))}</span>
+              <Icon name={last ? 'check' : wake ? iconFor(slide.next) : 'arrow'} />
+            </button>
+          )}
         </footer>
       </div>
     </div>
   );
+}
+
+const Chosen = () => (
+  <>
+    Chosen. <em>Tap to change</em>
+  </>
+);
+
+const iconFor = (next: string | undefined): IconName => (next?.startsWith('Wake') ? 'eye' : next === 'Back to sleep' ? 'eye-closed' : 'arrow');
+
+/** Anybody at the table can play the character. */
+const Actor = ({ scene: { game, actor, role } }: { scene: WakeScene }) => (
+  <p className="teach__hint caps">
+    {seatName(game, actor)} plays the {roleName(role)}. <em>Tap a name to change</em>
+  </p>
+);
+
+/** The storyteller decides what is shown, exactly as in a real night. */
+function Tune({ tune }: { tune: NonNullable<WakeScene['tune']> }): ReactNode {
+  if (tune.kind === 'other')
+    return (
+      <div className="teach__more">
+        <Pill icon="dice" onClick={showAnother}>
+          Another
+        </Pill>
+      </div>
+    );
+  if (tune.kind === 'yes')
+    return (
+      <Segments
+        big
+        label="Answer to show"
+        value={tune.yes ? 'yes' : 'no'}
+        options={[
+          { value: 'yes', label: 'Yes' },
+          { value: 'no', label: 'No' },
+        ]}
+        onChange={(value) => showYes(value === 'yes')}
+      />
+    );
+  return <Segments big label="Number to show" value={tune.n} options={Array.from({ length: tune.max + 1 }, (_, n) => ({ value: n, label: n }))} onChange={showNumber} />;
 }
 
 /** What usually comes after this one. Characters follow each other in the order of the list, without those switched off. */

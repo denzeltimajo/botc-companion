@@ -33,8 +33,8 @@ Open **Tutorials** on the first page, or **Teach the game** next to the players'
 
 - **Pictures first.** Slides are animated scenes at a made-up table with a handful of words. What you could say is on your phone, and never on the slide. A test keeps every headline short enough for one line on a television.
 - **Your phone is the remote.** With a public screen connected, the slides appear there, and you turn them with the buttons, a swipe, the arrow keys or a presentation clicker. Without one they fill your phone. You can also keep a tutorial on your phone on purpose, for a player with a question of their own.
-- **Nights to play through.** For the 13 characters who wake at night, you tap whoever they point at. The tutorial works out what happens with the same rules as a real game, and shows the card that player would really see. Go back and choose somebody else to show another outcome.
-- **Nothing is given away.** Tutorials know nothing about your game. The screen is only told which slide it is and who was tapped.
+- **Practice nights.** The 16 characters you ever wake at night come with a rehearsal. The public screen shows exactly what it shows in a real night, with your players' names: everybody asleep, the question, the players you tap as somebody points at them, the answer, asleep again. It runs on the code of the real night, and only a small label tells the two apart. You can let anyone play the character, and show any answer.
+- **Nothing is given away.** Tutorials and practice nights know who sits where, and nothing about who is who. The characters are made up.
 
 ### Players join with their own phone
 
@@ -96,7 +96,7 @@ Pushing to `main` tests, builds and publishes the site with GitHub Pages (`.gith
 | --- | --- |
 | `src/game` | The rules, with no interface code: setup, night order, information, deaths, votes, winning. Tested in `tests/unit`. |
 | `src/game/publicState.ts` | The only thing the public screen receives. A test plays random games and checks that no character name ever gets in. |
-| `src/game/lessons` | The tutorials: what every slide shows and what the storyteller could say. Nights are played through with the real rules, and a test tries every possible choice. |
+| `src/game/lessons` | The tutorials: what every slide shows and what the storyteller could say. Practice nights are played with the functions of the real night, and a test compares the two picture by picture. |
 | `src/game/claims.ts` | Which phone may see which character. Runs on the storyteller's phone only. A test lets random phones pick, look and cheat, and checks that nothing else ever reaches them. |
 | `src/net` | The links between the storyteller's phone, the public screen and players' phones. |
 | `src/audio` | The synthesizer, the music and the sound cues. |

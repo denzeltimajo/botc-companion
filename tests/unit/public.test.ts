@@ -148,7 +148,7 @@ describe('players joining', () => {
 });
 
 describe('tutorials on the public screen', () => {
-  const lesson: Lesson = { deck: 'fortuneteller', at: 3, picks: ['s2', 's5'], seed: 4 };
+  const lesson: Lesson = { deck: 'slayer', at: 2, picks: ['s2'] };
   const picture = (game: Game, patch: Partial<ScreenControls> = {}, card: ShowCard | null = null, shown: Lesson | null = lesson) =>
     toPublicState(game, { ...defaultControls(), ...patch }, { card, guide, tips: true, joinUrl: null, lesson: shown, tracks: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
 
@@ -171,7 +171,7 @@ describe('tutorials on the public screen', () => {
     const game = table('chef', 'drunk', 'monk', 'saint', 'spy', 'imp');
     seat(game, 1).believes = 'empath';
     const { lesson: sent, ...rest } = picture(game);
-    expect(Object.keys(sent!).sort()).toEqual(['at', 'deck', 'picks', 'seed']);
+    expect(Object.keys(sent!).sort()).toEqual(['at', 'deck', 'picks']);
     const text = JSON.stringify(rest).toLowerCase();
     for (const secret of SECRETS) expect(text).not.toContain(secret);
   });

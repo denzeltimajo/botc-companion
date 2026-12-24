@@ -72,7 +72,7 @@ export function GuidePage() {
         <Icon name="slides" line={3.6} />
         <span>
           <span className="caps">Teach the game</span>
-          <small>Slides for new players, and one set for every character{linked ? ', on the public screen' : ''}</small>
+          <small>Slides for new players, and a practice night for every character you wake{linked ? ', on the public screen' : ''}</small>
         </span>
         <Icon name="arrow" />
       </button>

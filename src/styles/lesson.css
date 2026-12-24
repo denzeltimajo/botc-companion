@@ -110,22 +110,8 @@
 .ltable {
   position: absolute;
   inset: 0;
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  gap: calc(var(--s) * 3);
-}
-.ltable[data-card] {
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-}
-.ltable__ring {
-  min-width: 0;
-  min-height: 0;
+  /* Room for the eyes above the topmost seat. */
   padding-top: calc(var(--s) * 2);
-}
-@container lesson (orientation: portrait) {
-  .ltable[data-card] {
-    grid-template: minmax(0, 1.15fr) minmax(0, 1fr) / minmax(0, 1fr);
-  }
 }
 .who {
   position: relative;
@@ -420,53 +406,6 @@ button.who[aria-pressed='true'] .who__oval {
 }
 .ltable .lmiddle[data-word] {
   padding-top: 0;
-}
-
-/* What only one player sees, on the card a real game would use. */
-.ltable__card {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: calc(var(--s) * 1);
-  min-width: 0;
-  min-height: 0;
-  color: inherit;
-  animation: card-in 0.7s var(--ease) both;
-}
-@keyframes card-in {
-  from {
-    opacity: 0;
-    transform: translateX(6%) rotate(2deg);
-  }
-}
-.ltable__card > .micro {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5em;
-  font-size: max(9px, calc(var(--s) * 1.5));
-}
-.ltable__card > .micro .icon {
-  font-size: 1.7em;
-}
-.ltable__paper {
-  container-type: size;
-  min-height: 0;
-  padding: 0;
-  border: max(1px, calc(var(--s) * 0.14)) solid var(--pale);
-  background: #000;
-  color: var(--pale);
-}
-.ltable__paper > .card {
-  --u: min(1cqw, 0.84cqh);
-  padding-inline: calc(var(--u) * 4);
-}
-.ltable__paper > .card--map {
-  --u: min(1cqw, 0.66cqh);
-}
-@container lesson (orientation: portrait) {
-  .ltable__card > .micro {
-    font-size: max(9px, calc(var(--s) * 1.9));
-  }
 }
 
 /* A character walks on ----------------------------------------------------------------------- */
@@ -1208,7 +1147,9 @@ section + section .kind + .kind {
 .teach__more {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+  min-height: 42px;
 }
 .teach__lost {
   display: flex;
@@ -1221,11 +1162,13 @@ section + section .kind + .kind {
   grid-template-columns: 76px minmax(0, 1fr);
   gap: 8px;
 }
-.teach__foot button {
+.teach__foot button,
+.teach__foot .teach__next {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 64px;
+  /* Two lines of text fit without making it any taller. */
+  min-height: 68px;
   border: 1.5px solid var(--pale);
   color: var(--pale);
 }
@@ -1240,7 +1183,7 @@ section + section .kind + .kind {
   padding: 0 18px;
   background: var(--pale);
   color: #000;
-  font-size: 30px;
+  font-size: 27px;
 }
 /* On a tablet the buttons fit next to everything else, which leaves more room for the slide. */
 @media (min-width: 720px) {
@@ -1303,4 +1246,69 @@ section + section .kind + .kind {
 /* The menu of the public screen lies on top of slides that change from black to paper by themselves. */
 .screen:has(.lesson[data-theme='day']) .screen__menu > .icon-button {
   color: #000;
+}
+
+/* A practice night on the storyteller's phone ------------------------------------------------------ */
+
+.wake {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  padding: 10px;
+  background: #000;
+  color: var(--pale);
+  animation: glow 0.6s;
+}
+.wake > .card {
+  --u: min(1cqw, 0.62cqh);
+}
+.wake .spot {
+  position: relative;
+  overflow: hidden;
+  background: #000;
+  color: inherit;
+  border-color: rgb(222 235 200 / 0.42);
+}
+.wake .spot[data-dead] > span {
+  text-decoration: line-through max(2px, 0.14em);
+  opacity: 0.74;
+}
+.wake .spot[data-team] {
+  align-content: center;
+  gap: 2px;
+  border: 2px solid var(--team);
+  color: var(--team);
+}
+.wake .spot[data-team] .icon {
+  font-size: calc(var(--t) * 0.42);
+}
+.wake button.spot:disabled {
+  opacity: 1;
+}
+.wake__hub {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  opacity: 0.6;
+}
+.wake__hub .icon {
+  font-size: min(44px, calc(var(--ch) * 0.2));
+}
+.wake__hub .display {
+  font-size: min(34px, calc(var(--cw) * 0.2), calc(var(--ch) * 0.2));
+}
+.wake__hub .caps {
+  font-size: min(19px, calc(var(--ch) * 0.12));
+}
+.teach__next > span {
+  min-width: 0;
+  padding: 6px 10px 6px 0;
+  text-align: left;
+  line-height: 0.98;
+  overflow-wrap: anywhere;
+}
+.teach__foot .teach__next--wait {
+  background: none;
+  color: var(--pale);
+  font-size: 24px;
 }

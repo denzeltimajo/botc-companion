@@ -19,7 +19,7 @@ interface Props {
 export function LessonSlide(props: Props) {
   const { scene } = props.slide;
   if (scene.kind === 'table') return <TableSlide {...props} scene={scene} />;
-  return <PictureSlide {...props} key={props.id} />;
+  return <PictureSlide slide={props.slide} key={props.id} />;
 }
 
 function TableSlide({ slide, id, onPick, scene }: Props & { scene: Extract<Slide['scene'], { kind: 'table' }> }) {
@@ -34,7 +34,7 @@ function TableSlide({ slide, id, onPick, scene }: Props & { scene: Extract<Slide
 
 const tap = (pick: Pick | undefined, onPick: Props['onPick'], view: TableView) => (pick && onPick ? { onPick, blocked: pick.blocked.filter((id) => view.people.some((p) => p.id === id)) } : {});
 
-function PictureSlide({ slide }: Props) {
+function PictureSlide({ slide }: { slide: Slide }) {
   const beat = useBeat(5000);
   const { scene } = slide;
   if (scene.kind === 'role') return <Meet {...scene} name={slide.title} />;

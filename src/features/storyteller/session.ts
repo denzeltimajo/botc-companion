@@ -4,12 +4,12 @@ import { TOKEN_LABEL } from '../../game/effects';
 import { guideUrl } from '../../game/guideLink';
 import { currentStep, finishStep } from '../../game/game';
 import { blankAnswer, cardsFor, fillAnswer, type Step } from '../../game/night';
-import { toPublicState } from '../../game/publicState';
+import { toPracticeState, toPublicState } from '../../game/publicState';
 import { secureRng } from '../../game/random';
 import { seatName } from '../../game/seating';
 import type { Answer, TokenKind } from '../../game/types';
 import { ScreenLink, type LinkSnapshot } from '../../net/screenLink';
-import { lessonOnScreen, lessonStore, placeStore } from './lesson';
+import { lessonStore, placeStore, tutorialOnScreen } from './lesson';
 import { openTableUrl, tableStore } from './table';
 
 export type Tab = 'players' | 'characters' | 'grimoire' | 'guide' | 'screen';
@@ -45,17 +45,20 @@ export function startBroadcast(): () => void {
   const push = () => {
     queued = false;
     const { controls, tips } = settingsStore.get();
+    const card = cardOnScreen();
+    const { lesson, night } = tutorialOnScreen();
+    const extras = {
+      guide: currentGuideUrl(),
+      tips,
+      tracks: linkStore.get().info?.tracks.map((t) => t.id) ?? null,
+      now: Date.now(),
+      tokenLabel: (kind: string) => TOKEN_LABEL[kind as TokenKind],
+    };
+    // Nothing is ever put in front of a card for a player who has really been woken.
     screenLink().push(
-      toPublicState(gameStore.get().game, controls, {
-        card: cardOnScreen(),
-        guide: currentGuideUrl(),
-        tips,
-        joinUrl: openTableUrl(),
-        lesson: lessonOnScreen(),
-        tracks: linkStore.get().info?.tracks.map((t) => t.id) ?? null,
-        now: Date.now(),
-        tokenLabel: (kind) => TOKEN_LABEL[kind as TokenKind],
-      }),
+      night && !card
+        ? toPracticeState(night.game, night.card, controls, extras)
+        : toPublicState(gameStore.get().game, controls, { ...extras, card, joinUrl: openTableUrl(), lesson }),
     );
   };
   const queue = () => {

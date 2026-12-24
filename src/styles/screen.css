@@ -25,6 +25,15 @@
   padding: calc(var(--u) * 0.75) 0;
 }
 
+/* The only thing on the screen that tells a practice night from a real one. */
+.screen__practice {
+  position: absolute;
+  left: calc(var(--u) * 2.4);
+  top: calc(var(--u) * 1.8 + var(--safe-top));
+  z-index: 5;
+  color: var(--pale);
+  opacity: 0.55;
+}
 .screen__menu {
   position: absolute;
   right: calc(10px + env(safe-area-inset-right, 0px));

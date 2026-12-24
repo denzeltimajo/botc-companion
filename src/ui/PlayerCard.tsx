@@ -23,6 +23,8 @@ interface Props {
   /** Lets the player tap their choice. Without it they point, and the card shows who the storyteller has picked for them. */
   onPick?: (id: string) => void;
   picked?: readonly string[];
+  /** A copy of the card on the public screen: it reads the same as there, and the storyteller taps for the player. */
+  mirror?: boolean;
   /** Names on the ring scale up on a television. */
   large?: boolean;
 }
@@ -49,14 +51,14 @@ const nameOf = (seats: readonly CardSeat[], id: string): string => {
  * The dark card itself. Outlines on black only: no filled areas that would light up a face or a room. And one color for
  * everything, because blue or red would tell the neighbors which side someone is on before they could read a word.
  */
-export function PlayerCard({ card, seats, place, onPick, picked = [], large }: Props) {
+export function PlayerCard({ card, seats, place, onPick, picked = [], mirror, large }: Props) {
   const map = (marked: readonly string[], { blocked = [], pickable = false }: { blocked?: readonly string[]; pickable?: boolean } = {}) => (
     <div className="card__map">
       <SeatRing
         seats={seats}
         place={place}
         max={large ? 150 : 84}
-        min={large ? 60 : 38}
+        min={large ? 60 : mirror && !onPick ? 28 : 38}
         squareness={2.3}
         {...(large ? { aspect: (w: number, h: number) => (w > h * 1.2 ? 1.36 : 0.96) } : {})}
         ray={(seat) => (marked.includes(seat.id) ? 'lit' : '')}
@@ -158,7 +160,7 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], large }: P
         </div>
       );
     case 'choose': {
-      if (onPick)
+      if (onPick && !mirror)
         return (
           <div className="card card--map">
             <div className="card__head">
@@ -185,7 +187,7 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], large }: P
               )}
             </p>
           </div>
-          {map(chosen, { blocked: card.blocked })}
+          {map(chosen, { blocked: card.blocked, pickable: onPick !== undefined })}
         </div>
       );
     }

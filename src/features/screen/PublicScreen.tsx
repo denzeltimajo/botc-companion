@@ -70,6 +70,8 @@ export function PublicScreen() {
     <main className="screen grain" data-theme={daylight ? 'day' : 'night'} data-scene={state?.scene ?? 'join'}>
       {state ? <Scene state={state} /> : <Join link={link} />}
 
+      {state?.practice && <p className="screen__practice micro">Practice</p>}
+
       {state && status === 'lost' && (
         <p className="screen__lost micro" role="status">
           Storyteller disconnected. Code <b>{code}</b>

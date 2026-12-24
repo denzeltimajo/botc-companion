@@ -12,7 +12,7 @@ import { tokenLabel } from '../../game/effects';
 import { closeCard, editAnswer, stopShowing } from './session';
 
 /** Seats as a card may show them. Characters are only included for the Spy's look at the Grimoire. */
-const cardSeats = (game: Game, withRoles: boolean): CardSeat[] =>
+export const cardSeats = (game: Game, withRoles: boolean): CardSeat[] =>
   game.seats.map((s) => ({
     id: s.id,
     name: s.name,
