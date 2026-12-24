@@ -6,7 +6,7 @@ import { blankAnswer, cardsFor, choiceOf, fillAnswer, nightSteps, randomTargets,
 import { pick, seededRng, shuffle, type Rng } from '../random';
 import { roleName } from '../roles';
 import { players, seatById, seatName } from '../seating';
-import { MAX_PLAYERS, MIN_PLAYERS, generateBag } from '../setup';
+import { EVIL_INFO_FROM, MAX_PLAYERS, MIN_PLAYERS, generateBag } from '../setup';
 import { ROLE_IDS, type Game, type RoleId } from '../types';
 import type { Chair, Play, Slide, WakeScene } from './scene';
 
@@ -74,6 +74,8 @@ function deal(role: RoleId, play: Play, chairs: readonly Chair[]): { game: Game;
   );
   for (const seat of everyone) seat.role = seat === actor ? role : bag.shift()!;
   if (role === 'drunk') actor.believes = BELIEF;
+  // A small table can see how the evil team meets as well, even though the storyteller decides whether it will.
+  game.tellEvil = true;
   settleSecrets(game, ALL, rng);
   for (const seat of everyone) seat.told = seat.believes ?? seat.role;
   return { game, actor: actor.id };
@@ -140,7 +142,7 @@ export function wakeSlides(role: RoleId, play: Play, chairs: readonly Chair[]): 
   startNight(table, ALL, rng);
   const nights: Record<Wake['night'], Game> = { 1: table, 2: wakes.some((w) => w.night === 2) ? secondNight(role, actor, table, rng) : table };
 
-  // With five or six players the evil team learns nothing, so nobody is woken for it.
+  const small = players(table).length < EVIL_INFO_FROM;
   const turns = wakes.flatMap(({ night, step: type }) => {
     const game = nights[night];
     const step = nightSteps(game).find((s) => s.type === type && s.seats.includes(actor) && (type !== 'role' || s.seats[0] === actor));
@@ -164,7 +166,7 @@ export function wakeSlides(role: RoleId, play: Play, chairs: readonly Chair[]): 
       slides.push({
         id: `wake-${slides.length}`,
         title: asks ? `The screen asks ${name}` : `The screen shows ${name}`,
-        say: wordsFor(role, step, card),
+        say: `${wordsFor(role, step, card)}${small && (step.type === 'minions' || step.type === 'demon') && c === 0 ? ' With fewer than seven players that only happens if I decide so.' : ''}`,
         next: asks ? (last ? 'Back to sleep' : 'Show result') : last ? 'Back to sleep' : 'Next',
         scene: { kind: 'wake', role, game, actor, card, ...(tune ? { tune } : {}) },
         ...(asks ? { pick: { count: card.count as 1 | 2, blocked: card.blocked, hint: `Tap who ${name} points at` } } : {}),

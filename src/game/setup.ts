@@ -1,7 +1,7 @@
 import { pick, sample, shuffle, type Rng } from './random';
 import { ROLES, TEAM_LABEL, alignmentOf, roleName, teamOf } from './roles';
 import { players } from './seating';
-import type { Game, RoleId, Team } from './types';
+import { ROLE_IDS, type Game, type RoleId, type Team } from './types';
 
 export const MIN_PLAYERS = 5;
 export const MAX_PLAYERS = 15;
@@ -116,11 +116,11 @@ export function checkBag(playerCount: number, bag: readonly RoleId[], enabled: R
   if (bag.includes('drunk') && spareTownsfolk(bag, enabled).length === 0)
     issues.push('The Drunk needs a Townsfolk that is not in play to believe in.');
   for (const id of bag) if (!enabled.has(id)) issues.push(`${roleName(id)} is in the bag but switched off in the players’ guide.`);
-  // The Demon learns three good characters nobody has. Players must have heard of them, or they are no use as a bluff.
+  // The Demon learns three good characters nobody has. They work best if the players have heard of them.
   const bluffs = ROLES.filter((r) => alignmentOf(r.id) === 'good' && r.id !== 'drunk' && enabled.has(r.id) && !bag.includes(r.id)).length;
   if (playerCount >= EVIL_INFO_FROM && bluffs < BLUFF_COUNT)
     issues.push(
-      `The players’ guide has ${bluffs === 0 ? 'no good character' : `only ${bluffs} good ${bluffs === 1 ? 'character' : 'characters'}`} left that nobody holds. The Demon needs ${BLUFF_COUNT} to bluff with, so show a few more there.`,
+      `The players’ guide has ${bluffs === 0 ? 'no good character' : `only ${bluffs} good ${bluffs === 1 ? 'character' : 'characters'}`} left that nobody holds. The Demon is shown ${BLUFF_COUNT}, so some of them will not be in the guide. Show a few more there to avoid that.`,
     );
   const matches = (Object.keys(counts) as Team[]).every((team) => counts[team] === expected[team]);
   if (extra === 0 && !matches && playerCount >= MIN_PLAYERS && playerCount <= MAX_PLAYERS) {
@@ -157,8 +157,21 @@ export function bluffPool(game: Game, enabled: ReadonlySet<RoleId>): RoleId[] {
   );
 }
 
-export const pickBluffs = (game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): RoleId[] =>
-  sample(bluffPool(game, enabled), BLUFF_COUNT, rng);
+/** What the storyteller can choose from. Characters missing from the players' guide only come in when it has too few to offer. */
+export function bluffChoices(game: Game, enabled: ReadonlySet<RoleId>): RoleId[] {
+  const listed = bluffPool(game, enabled);
+  return listed.length >= BLUFF_COUNT ? listed : bluffPool(game, new Set(ROLE_IDS));
+}
+
+/** Always three, whatever the players' guide lists. Characters the players have heard of come first. */
+export function pickBluffs(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): RoleId[] {
+  const listed = sample(bluffPool(game, enabled), BLUFF_COUNT, rng);
+  const others = bluffPool(game, new Set(ROLE_IDS)).filter((id) => !listed.includes(id));
+  return [...listed, ...sample(others, BLUFF_COUNT - listed.length, rng)];
+}
+
+/** Whether the Demon and the Minions learn about each other on the first night, and the Demon about three characters nobody has. */
+export const evilLearns = (game: Game): boolean => players(game).length >= EVIL_INFO_FROM || game.tellEvil;
 
 /** One good player who will always look like the Demon to the Fortune Teller. */
 export const pickHerring = (game: Game, rng: Rng, not?: string | null): string | null => {

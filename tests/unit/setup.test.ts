@@ -121,9 +121,9 @@ describe('drawing around what was picked by hand', () => {
 describe('a players’ guide without the characters that are left out', () => {
   const bag: RoleId[] = ['chef', 'empath', 'monk', 'virgin', 'mayor', 'spy', 'imp'];
   const only = (...more: RoleId[]) => new Set<RoleId>([...bag, ...more]);
-  const warning = (enabled: ReadonlySet<RoleId>, cast = bag) => checkBag(cast.length, cast, enabled).issues.filter((issue) => /bluff/.test(issue));
+  const warning = (enabled: ReadonlySet<RoleId>, cast = bag) => checkBag(cast.length, cast, enabled).issues.filter((issue) => /The Demon is shown/.test(issue));
 
-  it('says so when it leaves the Demon too little to bluff with', () => {
+  it('says so when it lists too few characters for the Demon to hide behind', () => {
     expect(warning(only('soldier', 'saint', 'butler'))).toEqual([]);
     expect(warning(only('soldier', 'saint'))[0]).toContain('only 2 good characters left that nobody holds');
     expect(warning(only('soldier', 'drunk', 'baron'))[0]).toContain('only 1 good character left');

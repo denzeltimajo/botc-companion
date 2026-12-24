@@ -8,7 +8,7 @@ import { defaultControls, toPracticeState, toPublicState, type PublicState } fro
 import { seededRng } from '../../src/game/random';
 import { ROLES, isEvilTeam, teamOf } from '../../src/game/roles';
 import { livingNeighbors, players } from '../../src/game/seating';
-import { EVIL_INFO_FROM, generateBag } from '../../src/game/setup';
+import { generateBag } from '../../src/game/setup';
 import { ROLE_IDS, type Game, type RoleId } from '../../src/game/types';
 import { ALL } from './helpers';
 
@@ -30,10 +30,7 @@ describe('practice nights', () => {
     for (const role of WOKEN)
       for (let count = 5; count <= 15; count++)
         for (const seed of [1, 2, 3]) {
-          const slides = night(role, { seed }, chairs(count));
-          // In a small game the evil team learns nothing, so nobody wakes the Baron.
-          if (count < EVIL_INFO_FROM && role === 'baron') expect(slides).toEqual([]);
-          else expect([role, count, slides.filter((s) => s.scene.card).length > 0]).toEqual([role, count, true]);
+          expect([role, count, night(role, { seed }, chairs(count)).filter((s) => s.scene.card).length > 0]).toEqual([role, count, true]);
         }
   });
 
@@ -62,10 +59,11 @@ describe('practice nights', () => {
     expect(kinds('baron')).toBe('seats');
     expect(kinds('scarletwoman')).toBe('seats role');
     expect(kinds('imp')).toBe('seats roles choose');
-    // Two Minions see each other, and with five or six players there is no meeting.
+    // Two Minions see each other.
     expect(kinds('baron', chairs(10))).toBe('seats seats');
-    expect(kinds('poisoner', chairs(6))).toBe('choose');
-    expect(kinds('imp', chairs(5))).toBe('choose');
+    // A small table goes through all of it as well, and hears that it is up to the storyteller.
+    expect(kinds('imp', chairs(5))).toBe('seats roles choose');
+    for (const [count, said] of [[5, true], [6, true], [7, false]] as const) expect([count, night('imp', {}, chairs(count)).some((s) => /fewer than seven/.test(s.say))]).toEqual([count, said]);
   });
 
   it('put the same pictures on the public screen as a real night with the same people', () => {
@@ -95,6 +93,18 @@ describe('practice nights', () => {
           if (card && (card.kind === 'choose' || card.kind === 'roles' || (card.kind === 'seats' && !card.role) || (card.kind === 'role' && card.own)))
             expect(words).toContainEqual(card.kind === 'choose' ? { kind: 'choose', lead: card.lead, count: card.count, blocked: card.blocked } : card);
         }
+      }
+  });
+
+  it('show the Imp three good characters that nobody has', () => {
+    for (let count = 5; count <= 15; count++)
+      for (const seed of [1, 2, 3, 4, 5]) {
+        const slide = night('imp', { seed }, chairs(count)).find((s) => s.scene.card?.kind === 'roles')!;
+        const card = slide.scene.card!;
+        if (card.kind !== 'roles') throw new Error('wrong card');
+        expect(new Set(card.roles).size).toBe(3);
+        const taken = players(slide.scene.game).flatMap((s) => [s.role, s.believes]);
+        for (const role of card.roles) expect([role, isEvilTeam(teamOf(role)), taken.includes(role)]).toEqual([role, false, false]);
       }
   });
 

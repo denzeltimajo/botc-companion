@@ -1,7 +1,7 @@
 import { checkWin, emptyDay, execute } from './day';
 import { clearTokens, log, placeToken } from './effects';
 import { autoAnswer, commitStep, nightSteps, type Step } from './night';
-import { dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
+import { BLUFF_COUNT, dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
 import { actingRole, seatById, seatName, players } from './seating';
 import { shuffle, uid, type Rng } from './random';
 import type { Game, NightState, RoleId, Seat, Win } from './types';
@@ -33,6 +33,7 @@ export const createGame = (seats: Seat[] = []): Game => ({
   bag: [],
   picked: [],
   bluffs: [],
+  tellEvil: false,
   night: emptyNight(),
   day: emptyDay(),
   pendingDemon: null,
@@ -41,8 +42,10 @@ export const createGame = (seats: Seat[] = []): Game => ({
 });
 
 /** Same people in the same chairs, everything else cleared. */
-export const rematch = (game: Game): Game =>
-  createGame(game.seats.map((s) => ({ ...newSeat(s.kind, s.name), id: s.id })));
+export const rematch = (game: Game): Game => ({
+  ...createGame(game.seats.map((s) => ({ ...newSeat(s.kind, s.name), id: s.id }))),
+  tellEvil: game.tellEvil,
+});
 
 // Seats -----------------------------------------------------------------------------------------
 
@@ -173,8 +176,13 @@ export function settleSecrets(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng
     if (hasTeller) setHerring(game, pickHerring(game, rng));
   }
 
-  const taken = new Set(everyone.flatMap((s) => [s.role, s.believes]));
-  if (force || game.bluffs.length < 3 || game.bluffs.some((id) => taken.has(id))) game.bluffs = pickBluffs(game, enabled, rng);
+  settleBluffs(game, enabled, rng, force);
+}
+
+/** Three characters that really are not in play. Keeps the storyteller's choice as long as that is true. */
+function settleBluffs(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng, force = false): void {
+  const taken = new Set(players(game).flatMap((s) => [s.role, s.believes]));
+  if (force || game.bluffs.length < BLUFF_COUNT || game.bluffs.some((id) => taken.has(id))) game.bluffs = pickBluffs(game, enabled, rng);
 }
 
 export function setHerring(game: Game, seatId: string | null): void {
@@ -237,6 +245,8 @@ export const currentStep = (game: Game): Step => {
 /** Makes sure the step on screen has its automatic answer ready. */
 export function prepareStep(game: Game, step: Step, enabled: ReadonlySet<RoleId>, rng: Rng): void {
   if (step.type === 'role' && !game.night.answers[step.key]) game.night.answers[step.key] = autoAnswer(game, step, enabled, rng);
+  // Characters may have changed hands since they were dealt.
+  if (step.type === 'demon') settleBluffs(game, enabled, rng);
 }
 
 export function goToStep(game: Game, key: string, enabled: ReadonlySet<RoleId>, rng: Rng): void {

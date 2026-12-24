@@ -6,9 +6,11 @@ import {
   currentStep,
   dealBag,
   finishStep,
+  goToStep,
   markTold,
   newSeat,
   previousStep,
+  rematch,
   skipCharacters,
   startDay,
   startNight,
@@ -439,5 +441,70 @@ describe('whole nights', () => {
         expect(game.seats.filter((s) => s.role === 'imp' && s.alive).length).toBeLessThanOrEqual(1);
       }
     }
+  });
+});
+
+describe('what the Demon learns on the first night', () => {
+  /** Plays up to the moment the Demon is woken, and returns what they are shown. */
+  const shown = (count: number, seed: number, guide: (bag: RoleId[]) => ReadonlySet<RoleId> = () => ALL, tellEvil = false) => {
+    const rng = seededRng(seed);
+    const game = createGame(Array.from({ length: count }, (_, i) => ({ ...newSeat('player', `P${i}`), id: `s${i}` })));
+    game.bag = generateBag(count, ALL, rng);
+    const enabled = guide(game.bag);
+    dealBag(game, ALL, enabled, rng);
+    game.tellEvil = tellEvil;
+    startNight(game, enabled, rng);
+    skipCharacters(game, enabled, rng);
+    for (let guard = 0; currentStep(game).type !== 'demon' && currentStep(game).type !== 'dawn' && guard < 40; guard++) finishStep(game, enabled, rng);
+    return { game, cards: currentStep(game).type === 'demon' ? cardsFor(game, currentStep(game), undefined) : [] };
+  };
+  const expectThree = (game: Game, cards: ReturnType<typeof cardsFor>, what: string) => {
+    const card = cards.at(-1);
+    if (card?.kind !== 'roles') throw new Error(`${what}: the three characters are missing`);
+    expect([what, new Set(card.roles).size]).toEqual([what, 3]);
+    const taken = players(game).flatMap((s) => [s.role, s.believes]);
+    for (const role of card.roles) expect([what, role, ['townsfolk', 'outsider'].includes(teamOf(role)), taken.includes(role), role === 'drunk']).toEqual([what, role, true, false, false]);
+  };
+
+  it('always ends with three good characters that nobody has', () => {
+    for (let count = 7; count <= 15; count++) for (let seed = 1; seed <= 25; seed++) {
+      const { game, cards } = shown(count, seed);
+      expect(cards[0]).toMatchObject({ kind: 'seats' });
+      expectThree(game, cards, `${count} players, seed ${seed}`);
+    }
+  });
+
+  it('is still three when the players’ guide lists nothing but the characters in play', () => {
+    for (let count = 7; count <= 15; count++) for (let seed = 1; seed <= 10; seed++) {
+      const { game, cards } = shown(count, seed, (bag) => new Set(bag));
+      expectThree(game, cards, `${count} players, seed ${seed}`);
+    }
+  });
+
+  it('takes them from the guide as long as it has enough', () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const spare: RoleId[] = ['soldier', 'saint', 'mayor', 'recluse'];
+      const { game, cards } = shown(8, seed, (bag) => new Set([...bag, ...spare]));
+      const card = cards.at(-1);
+      const left = spare.filter((id) => !players(game).some((s) => s.role === id || s.believes === id));
+      if (card?.kind === 'roles' && left.length >= 3) for (const role of card.roles) expect(left).toContain(role);
+    }
+  });
+
+  it('is nothing with five or six players, unless the storyteller decides to tell them', () => {
+    for (const count of [5, 6]) for (let seed = 1; seed <= 10; seed++) {
+      expect(shown(count, seed).cards).toEqual([]);
+      const { game, cards } = shown(count, seed, undefined, true);
+      expectThree(game, cards, `${count} players, seed ${seed}`);
+      expect(rematch(game).tellEvil).toBe(true);
+    }
+  });
+
+  it('is corrected when characters have changed hands since they were dealt', () => {
+    const { game } = shown(8, 3);
+    const [bluff] = game.bluffs;
+    seat(game, players(game).findIndex((s) => s.role !== 'imp' && teamOf(s.role!) === 'townsfolk')).role = bluff!;
+    goToStep(game, currentStep(game).key, ALL, seededRng(1));
+    expectThree(game, cardsFor(game, currentStep(game), undefined), 'after a swap');
   });
 });

@@ -17,12 +17,12 @@ import {
   truthLine,
   type Step,
 } from '../../game/night';
-import { pickBluffs, bluffPool, BLUFF_COUNT, EVIL_INFO_FROM } from '../../game/setup';
+import { pickBluffs, bluffChoices, evilLearns, BLUFF_COUNT, EVIL_INFO_FROM } from '../../game/setup';
 import { secureRng } from '../../game/random';
 import { rollRegisters } from '../../game/readings';
 import { roleName, teamOf } from '../../game/roles';
 import type { Answer, Game, RoleId } from '../../game/types';
-import { Cta, IconButton, Pill, Segments } from '../../ui/Controls';
+import { Cta, IconButton, Pill, Segments, Switch } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { RolePicker } from './RolePicker';
 import { NamePills, RoleChip } from './marks';
@@ -75,13 +75,18 @@ export function NightDock() {
   const infoKey = shownKey(game, step, answers);
   const infoShown = shown.has(infoKey) || done;
   const onScreen = showOn === 'screen' && linked;
+  const showing = showingStore.use((s) => (s?.step === step.key ? s : null));
   // The question is up on the public screen, and the player is pointing. The storyteller's part is to tap those seats.
-  const asking = showingStore.use((s) => s?.on === 'screen' && s.step === step.key && s.part === 'question');
+  const asking = showing?.on === 'screen' && showing.part === 'question';
+  // Some players are shown several things. The main button goes through all of them before it moves on to the next player.
+  const told = showing?.part === 'answer' ? showing : null;
+  const upNext = told?.on === 'screen' ? told.cards[told.index + 1] : undefined;
+  const everything = told && told.index === told.cards.length - 1 ? shownKey(game, step, told.cards) : null;
+  useEffect(() => {
+    if (everything) markShown(everything);
+  }, [everything]);
 
-  const tell = () => {
-    showStep(step, 'answer');
-    markShown(infoKey);
-  };
+  const tell = () => showStep(step, 'answer');
 
   let main: ReactNode;
   if (step.type === 'dusk')
@@ -94,6 +99,12 @@ export function NightDock() {
     main = (
       <Cta icon="dawn" onClick={() => act('Wake everyone', startDay)}>
         Wake <em>everyone</em>
+      </Cta>
+    );
+  else if (told && upNext)
+    main = (
+      <Cta icon="screen" onClick={() => showingStore.set({ ...told, index: told.index + 1 })}>
+        Show <em>{upNext.kind === 'roles' ? `${upNext.roles.length} not in play` : 'the Minions'}</em>
       </Cta>
     );
   else if (waiting && asking)
@@ -231,7 +242,7 @@ function StepHeading({ game, step }: { game: Game; step: Step }) {
         <p>
           Ask everyone to close their eyes, and wait until the table is quiet.
           {introducing(game) && ' Then you wake them one at a time to show them who they are.'}
-          {game.cycle === 1 && players(game).length < EVIL_INFO_FROM && ' With fewer than seven players, the Demon and Minions learn nothing tonight.'}
+          {game.cycle === 1 && !evilLearns(game) && ' With fewer than seven players, the Demon and Minions normally learn nothing tonight.'}
         </p>
       </>
     );
@@ -288,7 +299,21 @@ function StepBody({ game, step, answer, done }: { game: Game; step: Step; answer
   const [picking, setPicking] = useState<'role' | number | null>(null);
   const name = (id: string) => seatName(game, id);
 
-  if (step.type === 'dusk') return introducing(game) ? <KnowAlready /> : null;
+  if (step.type === 'dusk')
+    return (
+      <>
+        {game.cycle === 1 && players(game).length < EVIL_INFO_FROM && (
+          <Switch
+            checked={game.tellEvil}
+            onChange={(on) => act(on ? 'Tell the evil team' : 'Tell the evil team nothing', (g) => void (g.tellEvil = on))}
+            note="The Demon sees the Minions, and three good characters that are not in play."
+          >
+            Tell the evil team anyway
+          </Switch>
+        )}
+        {introducing(game) && <KnowAlready />}
+      </>
+    );
   if (step.type === 'character') {
     const seat = seatById(game, step.seats[0]);
     if (done) return <p className="dim">Done. {name(step.seats[0]!)} has seen their character.</p>;
@@ -320,7 +345,7 @@ function StepBody({ game, step, answer, done }: { game: Game; step: Step; answer
           <RolePicker
             title="Safe to claim"
             value={game.bluffs[picking] ?? null}
-            options={(id) => bluffPool(game, enabledRoles()).includes(id)}
+            options={(id) => bluffChoices(game, enabledRoles()).includes(id)}
             onClose={() => setPicking(null)}
             onPick={(id) => {
               act('Change bluff', (g) => {

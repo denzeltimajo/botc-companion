@@ -4,7 +4,7 @@ import { setHerring } from '../../game/game';
 import { secureRng } from '../../game/random';
 import { alignmentOf, teamOf } from '../../game/roles';
 import { players, seatById, seatName } from '../../game/seating';
-import { bluffPool, pickBelief, pickBluffs, pickHerring } from '../../game/setup';
+import { bluffChoices, pickBelief, pickBluffs, pickHerring } from '../../game/setup';
 import type { RoleId } from '../../game/types';
 import { IconButton } from '../../ui/Controls';
 import { RolePicker } from './RolePicker';
@@ -18,7 +18,7 @@ export function Secrets() {
   const drunk = everyone.find((s) => s.role === 'drunk');
   const teller = everyone.find((s) => s.role === 'fortuneteller');
   const herring = everyone.find((s) => s.tokens.some((t) => t.kind === 'herring'));
-  const pool = bluffPool(game, enabledRoles());
+  const pool = bluffChoices(game, enabledRoles());
 
   return (
     <div className="secrets">

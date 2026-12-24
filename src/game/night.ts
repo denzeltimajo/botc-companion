@@ -16,7 +16,7 @@ import {
 } from './readings';
 import { FIRST_NIGHT_ORDER, OTHER_NIGHT_ORDER, roleName, teamOf } from './roles';
 import { actingRole, alivePlayers, isImpaired, isPoisoned, knowsCharacter, players, seatById, seatName } from './seating';
-import { EVIL_INFO_FROM } from './setup';
+import { evilLearns } from './setup';
 import type { Answer, Game, RoleId, Seat } from './types';
 
 export interface Step {
@@ -90,7 +90,7 @@ export function nightSteps(game: Game): Step[] {
       if (seat.role !== null && (done.has(key) || !knowsCharacter(seat))) steps.push(plain(key, 'character', [seat.id]));
     }
 
-  if (first && everyone.length >= EVIL_INFO_FROM) {
+  if (first && evilLearns(game)) {
     const minions = everyone.filter((s) => s.role !== null && teamOf(s.role) === 'minion').map((s) => s.id);
     const demons = everyone.filter((s) => s.role === 'imp').map((s) => s.id);
     if (minions.length > 0) steps.push(plain('minions', 'minions', minions));

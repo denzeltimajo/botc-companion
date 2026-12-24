@@ -169,7 +169,10 @@ export interface Game {
   bag: RoleId[];
   /** Characters the storyteller put in the bag by hand. A new draw leaves them alone. */
   picked: RoleId[];
+  /** Three good characters nobody has, for the Demon to hide behind. */
   bluffs: RoleId[];
+  /** With five or six players the evil team normally learns nothing on the first night. The storyteller may tell them anyway. */
+  tellEvil: boolean;
   night: NightState;
   day: DayState;
   /** A player who has become the Imp and has not been told yet. */
