@@ -20,6 +20,8 @@ const SCORE = {
   vote: 'vote',
   execution: null,
   ongoing: null,
+  /** Somebody is explaining. */
+  lesson: null,
   over: 'finale',
 } as const satisfies Partial<Record<PublicScene, string | null>>;
 

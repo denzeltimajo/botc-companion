@@ -9,6 +9,7 @@ import { secureRng } from '../../game/random';
 import { seatName } from '../../game/seating';
 import type { Answer, TokenKind } from '../../game/types';
 import { ScreenLink, type LinkSnapshot } from '../../net/screenLink';
+import { lessonOnScreen, lessonStore, placeStore } from './lesson';
 import { openTableUrl, tableStore } from './table';
 
 export type Tab = 'players' | 'characters' | 'grimoire' | 'guide' | 'screen';
@@ -50,6 +51,7 @@ export function startBroadcast(): () => void {
         guide: currentGuideUrl(),
         tips,
         joinUrl: openTableUrl(),
+        lesson: lessonOnScreen(),
         tracks: linkStore.get().info?.tracks.map((t) => t.id) ?? null,
         now: Date.now(),
         tokenLabel: (kind) => TOKEN_LABEL[kind as TokenKind],
@@ -62,7 +64,7 @@ export function startBroadcast(): () => void {
     queueMicrotask(push);
   };
   queue();
-  const stops = [gameStore, settingsStore, showingStore, tableStore, linkStore].map((store) => store.subscribe(queue));
+  const stops = [gameStore, settingsStore, showingStore, tableStore, linkStore, lessonStore, placeStore].map((store) => store.subscribe(queue));
   return () => stops.forEach((stop) => stop());
 }
 

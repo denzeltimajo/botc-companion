@@ -51,6 +51,13 @@ export function fitRing(width: number, height: number, count: number, place: (in
   return attempt(min);
 }
 
+/** A line from one seat to another. */
+export interface RingLink {
+  from: string;
+  to: string;
+  className: string;
+}
+
 interface Props<T extends { id: string }> {
   seats: readonly T[];
   /** Fraction around the ring for a seat index. 0 is the top, clockwise. */
@@ -72,6 +79,8 @@ interface Props<T extends { id: string }> {
   aspect?: (width: number, height: number) => number;
   /** Extra class for the ray that points at a seat. */
   ray?: (seat: T, index: number) => string;
+  /** Lines between seats, drawn on top of everything but the seats. */
+  links?: readonly RingLink[];
   /** Seat the clock hand points at. */
   hand?: string | null;
   handMs?: number;
@@ -189,6 +198,7 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
         <>
           <Rays layout={layout} aspect={aspect} size={size} start={lineStart} classes={ray ? seats.map(ray) : null} />
           <Hand layout={layout} aspect={aspect} start={lineStart} index={hand ? order.indexOf(hand) : -1} ms={props.handMs ?? 400} />
+          {props.links && <Links links={props.links} order={order} layout={layout} aspect={aspect} size={size} />}
           <div
             className="ring__centre"
             style={
@@ -263,6 +273,43 @@ function Rays({ layout, aspect, size, start, classes }: RaysProps) {
         const [x2, y2] = at(to);
         return <line key={i} className={classes[i]} x1={x1} y1={y1} x2={x2} y2={y2} />;
       })}
+    </svg>
+  );
+}
+
+/** Lines that bend towards the middle, so that they pass in front of nobody on their way. */
+function Links({ links, order, layout, aspect, size }: { links: readonly RingLink[]; order: string[]; layout: RingLayout; aspect: number; size: { width: number; height: number } }) {
+  const lift = layout.labelHeight / 2;
+  return (
+    <svg className="ring__links" width={size.width} height={size.height} aria-hidden="true">
+      <g transform={`translate(${size.width / 2} ${size.height / 2 - lift})`}>
+        {links.map(({ from, to, className }) => {
+          const a = layout.points[order.indexOf(from)];
+          const b = layout.points[order.indexOf(to)];
+          if (!a || !b) return null;
+          // Between neighbors almost straight, and further round the table the longer the way is.
+          const way = Math.hypot(a.x - b.x, a.y - b.y) / (2 * Math.hypot(layout.rx, layout.ry));
+          const pull = Math.max(0.4, Math.min(0.9, 1.05 - 1.1 * way));
+          const bend = { x: ((a.x + b.x) / 2) * pull, y: ((a.y + b.y) / 2) * pull };
+          const rim = (p: RingPoint, gap: number): RingPoint => {
+            const away = { x: bend.x - p.x, y: bend.y - p.y };
+            const far = Math.max(1, Math.hypot(away.x, away.y));
+            const out = edge(away, layout.token, aspect) + gap;
+            return { x: p.x + (away.x / far) * out, y: p.y + (away.y / far) * out };
+          };
+          const start = rim(a, layout.token * 0.06);
+          const end = rim(b, layout.token * 0.13);
+          const turn = (Math.atan2(end.y - bend.y, end.x - bend.x) * 180) / Math.PI;
+          const head = layout.token * 0.13;
+          const at = (p: RingPoint) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+          return (
+            <g key={`${from}>${to}`} className={className} style={{ '--w': `${Math.max(1.5, layout.token * 0.032)}px` } as CSSProperties}>
+              <path pathLength={1} d={`M${at(start)}Q${at(bend)} ${at(end)}`} />
+              <path className="ring__tip" transform={`translate(${at(end)}) rotate(${turn.toFixed(1)})`} d={`M${-head} ${-head * 0.8}L0 0L${-head} ${head * 0.8}`} />
+            </g>
+          );
+        })}
+      </g>
     </svg>
   );
 }

@@ -13,7 +13,7 @@ const playing = (game: Game, music: MusicChoices, more: { scene?: ScreenControls
   toPublicState(
     game,
     { ...defaultControls(), scene: more.scene ?? 'auto', music },
-    { card: more.card ?? null, guide: '', tips: true, joinUrl: null, tracks: more.tracks === undefined ? OWN : more.tracks, now: 0, tokenLabel: (k) => k },
+    { card: more.card ?? null, guide: '', tips: true, joinUrl: null, lesson: null, tracks: more.tracks === undefined ? OWN : more.tracks, now: 0, tokenLabel: (k) => k },
   ).music.track;
 
 /** Every moment of a game in order, and what plays there. */

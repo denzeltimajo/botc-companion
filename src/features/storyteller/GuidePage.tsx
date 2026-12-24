@@ -9,6 +9,7 @@ import { Icon, RoleIcon } from '../../ui/Icon';
 import { QrCode } from '../../ui/QrCode';
 import { PageTitle } from './PageTitle';
 import { linkStore } from './session';
+import { openTutorials } from './Tutorials';
 
 /**
  * The code players scan. This page never mentions who or what is in play, because the storyteller holds it out
@@ -66,6 +67,15 @@ export function GuidePage() {
           </Pill>
         )}
       </div>
+
+      <button type="button" className="deck deck--open" onClick={openTutorials}>
+        <Icon name="slides" line={3.6} />
+        <span>
+          <span className="caps">Teach the game</span>
+          <small>Slides for new players, and one set for every character{linked ? ', on the public screen' : ''}</small>
+        </span>
+        <Icon name="arrow" />
+      </button>
 
       <div className="rule">
         <Switch checked={tips} onChange={(on) => setSettings({ tips: on })} note="Advice for playing, claiming and facing each character, with an example.">

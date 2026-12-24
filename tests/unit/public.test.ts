@@ -19,7 +19,9 @@ import {
 } from '../../src/game/game';
 import { decodeGuide, encodeGuide, guideUrl } from '../../src/game/guideLink';
 import { fillAnswer } from '../../src/game/night';
-import { defaultControls, toPublicState } from '../../src/game/publicState';
+import type { ShowCard } from '../../src/game/cards';
+import type { Lesson } from '../../src/game/lessons';
+import { defaultControls, toPublicState, type ScreenControls } from '../../src/game/publicState';
 import { seededRng } from '../../src/game/random';
 import { ROLES } from '../../src/game/roles';
 import { nearestFraction, ringPoint, screenFraction } from '../../src/game/ring';
@@ -30,7 +32,7 @@ import { ALL, seat, table } from './helpers';
 
 const guide = 'https://example.github.io/botc-companion/#/guide/1abc';
 const snapshot = (game: Game, card: Parameters<typeof toPublicState>[2]['card'] = null) =>
-  toPublicState(game, defaultControls(), { card, guide, tips: true, joinUrl: null, tracks: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
+  toPublicState(game, defaultControls(), { card, guide, tips: true, joinUrl: null, lesson: null, tracks: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
 
 /** Words that would give a character or a private marker away. */
 const SECRETS = [
@@ -122,7 +124,7 @@ describe('public screen privacy', () => {
 describe('players joining', () => {
   const url = 'https://example.github.io/botc-companion/#/join/CDFGHJKLMN';
   const picture = (game: Game, joinUrl: string | null = url) =>
-    toPublicState(game, defaultControls(), { card: null, guide, tips: true, joinUrl, tracks: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
+    toPublicState(game, defaultControls(), { card: null, guide, tips: true, joinUrl, lesson: null, tracks: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
 
   it('puts the code up once everyone has a character, and only before the first night', () => {
     const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');
@@ -142,6 +144,43 @@ describe('players joining', () => {
     expect(picture(game).join?.ready).toEqual(['s1', 's4', 's5']);
     const text = JSON.stringify(picture(game)).toLowerCase();
     for (const secret of SECRETS) expect(text).not.toContain(secret);
+  });
+});
+
+describe('tutorials on the public screen', () => {
+  const lesson: Lesson = { deck: 'fortuneteller', at: 3, picks: ['s2', 's5'], seed: 4 };
+  const picture = (game: Game, patch: Partial<ScreenControls> = {}, card: ShowCard | null = null, shown: Lesson | null = lesson) =>
+    toPublicState(game, { ...defaultControls(), ...patch }, { card, guide, tips: true, joinUrl: null, lesson: shown, tracks: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
+
+  it('come before anything else on the screen, and leave it as it was', () => {
+    const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');
+    for (const scene of ['auto', 'guide', 'message', 'blank'] as const) {
+      expect(picture(game, { scene })).toMatchObject({ scene: 'lesson', lesson });
+      expect(picture(game, { scene }, null, null)).toMatchObject({ scene: scene === 'auto' ? 'lobby' : scene, lesson: null });
+    }
+  });
+
+  it('never cover the card of a player who has just been woken', () => {
+    const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');
+    startNight(game, ALL, seededRng(1));
+    expect(picture(game, {}, { kind: 'number', n: 1, note: 'pair' })).toMatchObject({ scene: 'card', lesson: null });
+    expect(picture(game)).toMatchObject({ scene: 'lesson', card: null });
+  });
+
+  it('only say which slide it is, and nothing about who is who at the real table', () => {
+    const game = table('chef', 'drunk', 'monk', 'saint', 'spy', 'imp');
+    seat(game, 1).believes = 'empath';
+    const { lesson: sent, ...rest } = picture(game);
+    expect(Object.keys(sent!).sort()).toEqual(['at', 'deck', 'picks', 'seed']);
+    const text = JSON.stringify(rest).toLowerCase();
+    for (const secret of SECRETS) expect(text).not.toContain(secret);
+  });
+
+  it('are quiet, unless the storyteller has picked a song for the day', () => {
+    const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');
+    expect(picture(game).music.track).toBeNull();
+    expect(picture(game, {}, null, null).music.track).toBe('day');
+    expect(picture(game, { music: { night: 'night', day: 'vote' } }).music.track).toBe('vote');
   });
 });
 

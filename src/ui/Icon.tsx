@@ -34,11 +34,12 @@ function Drawing({ id, className, line, label, team }: Props & { id: string; tea
 }
 
 export type IconName =
-  | 'arrow' | 'arrow-corner' | 'arrow-down' | 'arrow-left' | 'arrow-up' | 'bell' | 'blade' | 'bow' | 'chair' | 'check'
-  | 'chevron' | 'close' | 'copy' | 'dawn' | 'dead' | 'dice' | 'door' | 'drop' | 'expand' | 'eye' | 'eye-closed' | 'fish'
-  | 'flip' | 'grip' | 'hand' | 'help' | 'lock' | 'minus' | 'moon' | 'music' | 'mute' | 'note' | 'pause' | 'pencil'
-  | 'phone' | 'pin' | 'play' | 'players' | 'plus' | 'point' | 'qr' | 'reveal' | 'ring' | 'screen' | 'search' | 'share' | 'shield'
-  | 'spent' | 'stop' | 'sun' | 'timer' | 'token' | 'trash' | 'turn' | 'undo' | 'voice' | 'volume';
+  | 'arrow' | 'arrow-corner' | 'arrow-down' | 'arrow-left' | 'arrow-up' | 'bell' | 'blade' | 'bow' | 'chair'
+  | 'check' | 'chevron' | 'close' | 'copy' | 'dawn' | 'dead' | 'dice' | 'door' | 'drop' | 'expand' | 'eye'
+  | 'eye-closed' | 'fish' | 'flip' | 'ghost' | 'grip' | 'hand' | 'help' | 'lock' | 'mafia' | 'minus' | 'moon'
+  | 'music' | 'mute' | 'note' | 'pause' | 'pencil' | 'phone' | 'pin' | 'play' | 'players' | 'plus' | 'point' | 'qr'
+  | 'reveal' | 'ring' | 'screen' | 'search' | 'share' | 'shield' | 'slides' | 'speech' | 'spent' | 'stop' | 'sun'
+  | 'timer' | 'token' | 'tower' | 'trash' | 'turn' | 'undo' | 'voice' | 'volume' | 'wolf';
 
 export const Icon = ({ name, ...rest }: Props & { name: IconName }) => <Drawing id={`ui/${name}`} {...rest} />;
 

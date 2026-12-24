@@ -11,7 +11,9 @@ import { ScreenPage } from './ScreenPage';
 import { SecretsPage } from './SecretsPage';
 import { ScreenRemote, ShowOverlay } from './ShowOverlay';
 import { linkStore, openStore, screenLink, startBroadcast, stopShowing, tabStore, type Tab } from './session';
+import { tutorialsStore } from './lesson';
 import { startTable } from './table';
+import { Tutorials } from './Tutorials';
 
 const TABS: Array<{ id: Tab; label: string; icon: IconName }> = [
   { id: 'players', label: 'Players', icon: 'players' },
@@ -25,6 +27,7 @@ export function Storyteller() {
   const tab = tabStore.use((t) => t);
   const stage = useGame((g) => g.stage);
   const linked = linkStore.use((l) => l.status);
+  const teaching = tutorialsStore.use((open) => open);
   // Daylight on the grimoire once the town is awake. Everything else, and everything at night, is black.
   const theme = stage === 'day' && (tab === 'grimoire' || tab === 'characters') ? 'day' : 'night';
 
@@ -65,7 +68,7 @@ export function Storyteller() {
   );
 
   return (
-    <div className="st" data-theme={theme}>
+    <div className="st" data-theme={theme} inert={teaching}>
       <div className="st__view" key={tab}>
         {tab === 'players' && <PlayersPage />}
         {tab === 'characters' && (stage === 'setup' ? <CharactersPage /> : <SecretsPage />)}
@@ -87,6 +90,7 @@ export function Storyteller() {
         ))}
       </nav>
       <ShowOverlay />
+      <Tutorials />
     </div>
   );
 }

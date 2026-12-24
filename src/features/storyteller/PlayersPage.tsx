@@ -10,6 +10,7 @@ import { Icon } from '../../ui/Icon';
 import { SeatRing } from '../../ui/SeatRing';
 import { PageTitle } from './PageTitle';
 import { tabStore } from './session';
+import { openTutorials } from './Tutorials';
 
 const ROW = 56;
 
@@ -33,7 +34,11 @@ export function PlayersPage() {
 
   return (
     <div className="page grain">
-      <PageTitle lines={['Take', 'your seats']} note={`${count} ${count === 1 ? 'player' : 'players'}${chairs ? ` · ${chairs} empty` : ''}`} />
+      <PageTitle lines={['Take', 'your seats']} note={`${count} ${count === 1 ? 'player' : 'players'}${chairs ? ` · ${chairs} empty` : ''}`}>
+        <Pill icon="slides" onClick={openTutorials}>
+          Tutorials
+        </Pill>
+      </PageTitle>
 
       {seats.length > 0 && (
         <section className="arrange" aria-label="Seating plan">

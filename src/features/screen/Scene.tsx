@@ -7,6 +7,7 @@ import { QrCode } from '../../ui/QrCode';
 import { SeatRing } from '../../ui/SeatRing';
 import { Burst, Cut, Marquee } from '../../ui/Type';
 import { formatTime } from '../../ui/time';
+import { LessonShow } from '../lesson/LessonShow';
 
 const nameOf = (state: PublicState, id: string | null): string => {
   const index = state.seats.findIndex((s) => s.id === id);
@@ -47,6 +48,8 @@ export function Scene({ state }: { state: PublicState }) {
           <QrCode value={state.guide} label="QR code for the character guide" />
         </div>
       );
+    case 'lesson':
+      return state.lesson && <LessonShow lesson={state.lesson} />;
     case 'card':
       return <NightCard state={state} />;
     case 'wake':

@@ -60,6 +60,8 @@ export function useScreenSound(state: PublicState | null): void {
     if (state.scene !== last.scene) {
       // A line that has not been spoken yet belongs to a scene that is over.
       clearTimeout(speaking.current);
+      // After a tutorial the screen is back where it was before, and nothing has happened in between.
+      if (last.scene === 'lesson') return;
       if (state.scene === 'night' && last.scene !== 'card') jukebox.cue('nightfall');
       else if (state.scene === 'wake') jukebox.cue('wake');
       else if (state.scene === 'news') jukebox.cue(state.news.length > 0 ? 'toll' : 'quiet');

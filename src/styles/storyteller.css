@@ -104,6 +104,11 @@
   top: 0;
   right: -10px;
 }
+.title > .pill {
+  position: absolute;
+  top: 4px;
+  right: 0;
+}
 .page__next {
   position: sticky;
   bottom: -28px;

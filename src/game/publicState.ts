@@ -1,5 +1,6 @@
 import type { ShowCard } from './cards';
 import { hasNominated, onTheBlock, votesNeeded, wasNominated } from './day';
+import type { Lesson } from './lessons';
 import { defaultMusic, trackFor, type Moment, type MusicChoices } from './music';
 import { nightSteps } from './night';
 import { knowsCharacter, players } from './seating';
@@ -38,6 +39,8 @@ export interface PublicState {
   /** Before the first night: where to scan, and who has been told who they are. Never who that is. */
   join: PublicJoin | null;
   message: string;
+  /** A tutorial, played at a made-up table. It says nothing about this game. */
+  lesson: Lesson | null;
   timer: { left: number; running: boolean } | null;
   /** What to play right now. Null is silence. */
   music: { track: string | null; volume: number };
@@ -69,6 +72,7 @@ export type PublicScene =
   | 'over'
   | 'guide'
   | 'message'
+  | 'lesson'
   | 'blank';
 
 export interface PublicSeat {
@@ -163,6 +167,7 @@ export function toPublicState(
     guide: string;
     tips: boolean;
     joinUrl: string | null;
+    lesson: Lesson | null;
     /** Music the screen can play, or null while that is not known. */
     tracks: readonly string[] | null;
     now: number;
@@ -173,7 +178,7 @@ export function toPublicState(
   const joining = extras.joinUrl !== null && everyone.length > 0 && everyone.every((s) => s.role !== null);
   const auto = followGame(game, extras.card, joining);
   // A card for a woken player always wins, and never survives into the day.
-  const scene: PublicScene = auto === 'card' || controls.scene === 'auto' ? auto : controls.scene;
+  const scene: PublicScene = auto === 'card' ? auto : extras.lesson ? 'lesson' : controls.scene === 'auto' ? auto : controls.scene;
   const card = scene === 'card' ? extras.card : null;
   const living = game.seats.filter((s) => s.kind === 'player' && !s.shownDead).length;
   const vote = game.day.vote;
@@ -228,6 +233,7 @@ export function toPublicState(
     tips: extras.tips,
     join: scene === 'join' ? { url: extras.joinUrl!, ready: everyone.filter(knowsCharacter).map((s) => s.id) } : null,
     message: scene === 'message' ? controls.message : '',
+    lesson: scene === 'lesson' ? { deck: extras.lesson!.deck, at: extras.lesson!.at, picks: [...extras.lesson!.picks], seed: extras.lesson!.seed } : null,
     timer: timer
       ? {
           left: timer.endsAt === null ? timer.left : Math.max(0, timer.endsAt - extras.now),
@@ -235,7 +241,7 @@ export function toPublicState(
         }
       : null,
     // Goes by the game, not by the picture, so the QR code or a message can stay up from night to day.
-    music: { track: trackFor(auto, controls.music, extras.tracks), volume: controls.volume },
+    music: { track: trackFor(scene === 'lesson' ? scene : auto, controls.music, extras.tracks), volume: controls.volume },
     voice: controls.voice,
     bell: controls.bell,
   };

@@ -25,6 +25,17 @@ One phone or tablet runs the game. A spare screen shows the town. Players scan a
 - **Days.** Nominations, a vote count that sweeps round the table, dead votes, ties, executions, the Virgin, the Slayer and every way the game can end.
 - **Undo** for everything.
 
+### Teaching the game
+
+![A tutorial on the public screen, with the storyteller's phone as the remote](docs/tutorials.jpg)
+
+Open **Tutorials** on the first page, or **Teach the game** next to the players' QR code. There is an introduction in six slides for people who have never played, one on how a game goes, and one for each of the 22 characters.
+
+- **Pictures first.** Slides are animated scenes at a made-up table with a handful of words. What you could say is on your phone, and never on the slide. A test keeps every headline short enough for one line on a television.
+- **Your phone is the remote.** With a public screen connected, the slides appear there, and you turn them with the buttons, a swipe, the arrow keys or a presentation clicker. Without one they fill your phone. You can also keep a tutorial on your phone on purpose, for a player with a question of their own.
+- **Nights to play through.** For the 13 characters who wake at night, you tap whoever they point at. The tutorial works out what happens with the same rules as a real game, and shows the card that player would really see. Go back and choose somebody else to show another outcome.
+- **Nothing is given away.** Tutorials know nothing about your game. The screen is only told which slide it is and who was tapped.
+
 ### Players join with their own phone
 
 ![A player's phone: picking a name, the character in white on black, and the guide with two characters pinned](docs/players.jpg)
@@ -85,11 +96,12 @@ Pushing to `main` tests, builds and publishes the site with GitHub Pages (`.gith
 | --- | --- |
 | `src/game` | The rules, with no interface code: setup, night order, information, deaths, votes, winning. Tested in `tests/unit`. |
 | `src/game/publicState.ts` | The only thing the public screen receives. A test plays random games and checks that no character name ever gets in. |
+| `src/game/lessons` | The tutorials: what every slide shows and what the storyteller could say. Nights are played through with the real rules, and a test tries every possible choice. |
 | `src/game/claims.ts` | Which phone may see which character. Runs on the storyteller's phone only. A test lets random phones pick, look and cheat, and checks that nothing else ever reaches them. |
 | `src/net` | The links between the storyteller's phone, the public screen and players' phones. |
 | `src/audio` | The synthesizer, the music and the sound cues. |
 | `src/icons` | One SVG per character and per interface icon, all drawn for this project. |
-| `src/features` | The home page, storyteller, public screen and guide. |
+| `src/features` | The home page, storyteller, public screen, guide and tutorial slides. |
 
 The devices find each other through the free [PeerJS](https://peerjs.com) introduction server. To use your own, set `VITE_PEER_HOST`, `VITE_PEER_PORT`, `VITE_PEER_PATH` and `VITE_PEER_SECURE` when building.
 

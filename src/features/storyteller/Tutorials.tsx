@@ -1,0 +1,283 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useSettings } from '../../app/store';
+import { deckTitle, hasNight, slidesOf, type DeckId, type Lesson } from '../../game/lessons';
+import { ROLES, TEAMS, TEAM_LABEL } from '../../game/roles';
+import type { RoleId } from '../../game/types';
+import { IconButton, Pill, Segments } from '../../ui/Controls';
+import { Icon, RoleIcon, type IconName } from '../../ui/Icon';
+import { LessonShow } from '../lesson/LessonShow';
+import { anotherExample, chooseAgain, goToSlide, lessonStore, nextSlide, placeStore, previousSlide, slidesFor, startLesson, stopLesson, tapPerson, tutorialsStore } from './lesson';
+import { PageTitle } from './PageTitle';
+import { linkStore } from './session';
+
+/** Everything the storyteller needs to explain the game: a list to choose from, and the remote for whatever is being shown. */
+export function Tutorials() {
+  const open = tutorialsStore.use((o) => o);
+  const lesson = lessonStore.use((l) => l);
+  if (!open) return null;
+  return createPortal(lesson ? <Presenter lesson={lesson} /> : <Choose />, document.body);
+}
+
+export const openTutorials = (): void => tutorialsStore.set(true);
+
+function closeTutorials(): void {
+  tutorialsStore.set(false);
+  // Next time everybody can see it again.
+  placeStore.set('screen');
+}
+
+/** A screen that has been there before counts as there. It comes back by itself. */
+const useHasScreen = (): boolean => linkStore.use(({ status, info }) => info !== null && (status === 'linked' || status === 'retrying' || status === 'offline'));
+
+// The list --------------------------------------------------------------------------------------
+
+function Choose() {
+  const enabled = useSettings((s) => s.enabled);
+  const place = placeStore.use((p) => p);
+  const screen = useHasScreen();
+  useEscape(closeTutorials);
+  const hidden = ROLES.some((r) => !enabled.includes(r.id));
+
+  return (
+    <div className="overlay tutorials" data-theme="night" role="dialog" aria-modal="true" aria-label="Tutorials">
+      <div className="page grain">
+        <PageTitle lines={['Teach', 'the game']} note={screen && place === 'screen' ? 'On the public screen' : 'On this phone'}>
+          <IconButton icon="close" label="Close" onClick={closeTutorials} />
+        </PageTitle>
+        {screen && (
+          <Segments
+            label="Where tutorials are shown"
+            value={place}
+            options={[
+              { value: 'screen', label: <><Icon name="screen" /> Public screen</> },
+              { value: 'phone', label: <><Icon name="phone" /> This phone</> },
+            ]}
+            onChange={(value) => placeStore.set(value)}
+          />
+        )}
+        <div className="decks">
+          <Deck deck="intro" icon="tower" note="For a table that has never played" />
+          <Deck deck="game" icon="moon" note="Nights, days and votes" />
+        </div>
+        {TEAMS.map((team) => (
+          <section key={team} className="cast" data-team={team}>
+            <h2 className="micro dim">{TEAM_LABEL[team].many}</h2>
+            <ul>
+              {ROLES.filter((r) => r.team === team).map(({ id, name }) => (
+                <li key={id}>
+                  <button type="button" data-off={enabled.includes(id) ? undefined : ''} onClick={() => startLesson(id)}>
+                    <RoleIcon role={id} line={4.2} />
+                    <span className="caps">{name}</span>
+                    {hasNight(id) && <Icon name="moon" line={7} label="With a night to play through" />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <p className="fine dim">
+          Characters with a moon have a night you can play through. You tap who they choose, and everyone sees what happens.
+          {hidden && ' Faded characters are switched off in the players’ guide.'}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Deck({ deck, icon, note }: { deck: DeckId; icon: IconName; note: string }) {
+  const count = useMemo(() => slidesOf(deck, { picks: [], seed: 1 }).length, [deck]);
+  return (
+    <button type="button" className="deck" onClick={() => startLesson(deck)}>
+      <Icon name={icon} line={3.6} />
+      <span>
+        <span className="caps">{deckTitle(deck)}</span>
+        <small>{note}</small>
+        <span className="micro">{count} slides</span>
+      </span>
+      <Icon name="arrow" />
+    </button>
+  );
+}
+
+// The remote ------------------------------------------------------------------------------------
+
+function Presenter({ lesson }: { lesson: Lesson }) {
+  const { deck, picks } = lesson;
+  const screen = useHasScreen();
+  const answering = linkStore.use((l) => l.status === 'linked');
+  // With a screen this phone is the remote. Without one, the slides are on this phone, and so are the players' eyes.
+  const remote = placeStore.use((p) => p) === 'screen' && screen;
+  const [notes, setNotes] = useState(false);
+  const slides = slidesFor(lesson);
+  const at = Math.min(lesson.at, slides.length - 1);
+  const slide = slides[at]!;
+  const last = at >= slides.length - 1;
+  const { pick } = slide;
+  const missing = pick ? pick.count - picks.length : 0;
+  const chosenAt = slides.findIndex((s) => s.pick);
+  const following = useFollowing(deck);
+  const swipe = useSwipe(nextSlide, previousSlide, !remote && missing <= 0);
+  const reading = remote || notes;
+
+  useEscape(stopLesson);
+  useClicker();
+
+  return (
+    <div className="overlay teach" data-theme="night" data-remote={remote ? '' : undefined} role="dialog" aria-modal="true" aria-label={`${deckTitle(deck)}, slide ${at + 1} of ${slides.length}`}>
+      <header className="teach__top">
+        <p className="micro">
+          {remote && <Icon name="screen" label="On the public screen" />}
+          <b>{deckTitle(deck)}</b>
+          <span className="dim">
+            {at + 1} / {slides.length}
+          </span>
+        </p>
+        <IconButton icon="close" label="End this tutorial" onClick={stopLesson} />
+      </header>
+      <nav className="teach__bar" aria-label="Slides">
+        {slides.map((s, i) => (
+          <button key={i} type="button" data-done={i <= at ? '' : undefined} aria-current={i === at ? 'step' : undefined} aria-label={`Slide ${i + 1}: ${s.title}`} onClick={() => goToSlide(i)} />
+        ))}
+      </nav>
+
+      <div className="teach__slide" {...swipe}>
+        <LessonShow lesson={lesson} onPick={tapPerson} />
+      </div>
+
+      <div className="teach__side">
+        {remote && !answering && (
+          <p className="issues teach__lost">
+            The screen is not answering.
+            <button type="button" className="pill micro" onClick={() => placeStore.set('phone')}>
+              Show it here
+            </button>
+          </p>
+        )}
+        {reading && (
+          <div className="teach__notes">
+            <p className="micro dim">You could say</p>
+            <p>{slide.say}</p>
+          </div>
+        )}
+        {pick && (
+          <p className="teach__hint caps" role="status">
+            {missing > 0 ? (
+              <>
+                {pick.hint} <em>{pick.count > 1 && picks.length > 0 ? 'one more' : ''}</em>
+              </>
+            ) : (
+              <>
+                Chosen. <em>Tap to change</em>
+              </>
+            )}
+          </p>
+        )}
+        <div className="teach__more">
+          {!remote && (
+            <Pill icon="note" active={notes} onClick={() => setNotes(!notes)}>
+              Notes
+            </Pill>
+          )}
+          {slide.again && (
+            <Pill icon="dice" onClick={anotherExample}>
+              Another example
+            </Pill>
+          )}
+          {chosenAt >= 0 && at > chosenAt && (
+            <Pill icon="undo" onClick={chooseAgain}>
+              Choose someone else
+            </Pill>
+          )}
+          {last && following && (
+            <Pill icon="arrow" onClick={() => startLesson(following)}>
+              {deckTitle(following)}
+            </Pill>
+          )}
+        </div>
+        <footer className="teach__foot">
+          <button type="button" className="teach__back" aria-label="Previous slide" disabled={at === 0} onClick={previousSlide}>
+            <Icon name="arrow-left" />
+          </button>
+          <button type="button" className="teach__next caps" onClick={nextSlide}>
+            {missing > 0 ? 'Example' : last ? 'Done' : 'Next'}
+            <Icon name={missing > 0 ? 'point' : last ? 'check' : 'arrow'} />
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+/** What usually comes after this one. Characters follow each other in the order of the list, without those switched off. */
+function useFollowing(deck: DeckId): DeckId | null {
+  const enabled = useSettings((s) => s.enabled);
+  if (deck === 'intro') return 'game';
+  if (deck === 'game') return null;
+  const roles = ROLES.map((r) => r.id);
+  return roles.slice(roles.indexOf(deck as RoleId) + 1).find((id) => enabled.includes(id)) ?? null;
+}
+
+function useEscape(run: () => void): void {
+  const callback = useRef(run);
+  callback.current = run;
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') callback.current();
+    };
+    addEventListener('keydown', press);
+    return () => removeEventListener('keydown', press);
+  }, []);
+}
+
+/** Arrow keys on a laptop, and the page keys that presentation clickers send. */
+function useClicker(): void {
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') nextSlide();
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') previousSlide();
+      else return;
+      e.preventDefault();
+    };
+    addEventListener('keydown', press);
+    return () => removeEventListener('keydown', press);
+  }, []);
+}
+
+/** Swiping turns the slides. With the slides on this phone, a tap does too: on the left goes back, anywhere else goes on. */
+function useSwipe(next: () => void, previous: () => void, taps: boolean) {
+  const from = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      from.current = { x: e.clientX, y: e.clientY };
+      swiped.current = false;
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const start = from.current;
+      from.current = null;
+      if (!start) return;
+      const dx = e.clientX - start.x;
+      if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(e.clientY - start.y) * 1.4) return;
+      swiped.current = true;
+      if (dx < 0) next();
+      else previous();
+    },
+    onPointerCancel: () => {
+      from.current = null;
+    },
+    // Decided before anybody at the table notices the tap: the end of a swipe is not one.
+    onClickCapture: (e: React.MouseEvent) => {
+      if (!swiped.current) return;
+      swiped.current = false;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    onClick: (e: React.MouseEvent<HTMLElement>) => {
+      if (!taps || (e.target as Element).closest('button')) return;
+      const box = e.currentTarget.getBoundingClientRect();
+      if (e.clientX < box.left + box.width * 0.3) previous();
+      else next();
+    },
+  };
+}
