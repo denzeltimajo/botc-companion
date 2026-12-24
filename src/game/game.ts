@@ -1,5 +1,5 @@
 import { checkWin, emptyDay, execute } from './day';
-import { clearTokens, log, placeToken } from './effects';
+import { clearTokens, killSeat, log, placeToken } from './effects';
 import { autoAnswer, commitStep, nightSteps, type Step } from './night';
 import { BLUFF_COUNT, dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
 import { actingRole, seatById, seatName, players } from './seating';
@@ -256,14 +256,35 @@ export function goToStep(game: Game, key: string, enabled: ReadonlySet<RoleId>, 
   prepareStep(game, step, enabled, rng);
 }
 
-/** Finishes the step on screen and moves to the next one that still needs doing. */
+/**
+ * A Ravenkeeper who died tonight without being woken for it, because the death was decided after their turn had gone by. The
+ * Mayor may have died first, for example, and the storyteller moved that death over to them.
+ */
+export function overdueStep(game: Game, step: Step = currentStep(game)): Step | undefined {
+  const steps = nightSteps(game);
+  const at = steps.findIndex((s) => s.key === step.key);
+  return steps.slice(0, Math.max(0, at)).find((s) => s.type === 'role' && s.role === 'ravenkeeper' && !game.night.done.includes(s.key));
+}
+
+/** What comes after a step: whoever has been missed, and then the next one that still needs doing. */
+export function upcomingStep(game: Game, step: Step = currentStep(game)): Step {
+  const steps = nightSteps(game);
+  const at = steps.findIndex((s) => s.key === step.key);
+  return overdueStep(game, step) ?? steps.slice(at + 1).find((s) => !game.night.done.includes(s.key)) ?? steps[steps.length - 1]!;
+}
+
+/** Finishes the step on screen and moves to the next one. */
 export function finishStep(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): void {
   const step = currentStep(game);
   commitStep(game, step);
-  const steps = nightSteps(game);
-  const at = steps.findIndex((s) => s.key === step.key);
-  const next = steps.slice(at + 1).find((s) => !game.night.done.includes(s.key)) ?? steps[steps.length - 1]!;
-  goToStep(game, next.key, enabled, rng);
+  goToStep(game, upcomingStep(game, step).key, enabled, rng);
+}
+
+/** Someone dies by the storyteller's hand. A Ravenkeeper is woken right away if their turn has already gone by. */
+export function dieByHand(game: Game, seatId: string, enabled: ReadonlySet<RoleId>, rng: Rng): void {
+  killSeat(game, seatId);
+  const missed = game.stage === 'night' ? overdueStep(game) : undefined;
+  if (missed) goToStep(game, missed.key, enabled, rng);
 }
 
 /** Everyone who is left knows their character already, for example from a real bag. Goes on with the rest of the night. */

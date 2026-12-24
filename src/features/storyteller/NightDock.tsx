@@ -1,14 +1,17 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { act, createStore, enabledRoles, setSettings, showingStore, useGame, useSettings } from '../../app/store';
 import type { ShowCard } from '../../game/cards';
-import { currentStep, finishStep, goToStep, previousStep, skipCharacters, startDay } from '../../game/game';
+import { currentStep, finishStep, goToStep, overdueStep, previousStep, skipCharacters, startDay, upcomingStep } from '../../game/game';
 import { actingRole, aliveDemon, isPoisoned, players, seatById, seatName } from '../../game/seating';
 import {
+  attackAsMade,
   attackOf,
   cardsFor,
   choiceOf,
+  commitStep,
   givesInfo,
   isWaiting,
+  moveDeath,
   nightSteps,
   pairTeamOf,
   progress,
@@ -67,7 +70,14 @@ export function NightDock() {
 
   const next = () =>
     act(step.type === 'character' ? `Show ${names} their character` : `Finish ${stepTitle(game, step)}`, (g) => finishStep(g, enabledRoles(), secureRng));
-  const upcoming = steps.slice(at + 1).find((s) => !game.night.done.includes(s.key)) ?? steps[steps.length - 1]!;
+  // What the Demon does can wake somebody else, so the button says what comes after it has been done.
+  const upcoming = useMemo(() => {
+    if (step.role !== 'imp' || step.type !== 'role' || game.night.done.includes(step.key)) return upcomingStep(game, step);
+    const after = structuredClone(game);
+    commitStep(after, step);
+    return upcomingStep(after, step);
+  }, [game, step.key]);
+  const missed = step.type === 'dawn' ? overdueStep(game) : undefined;
 
   const answers = cardsFor(game, step, answer).filter((c) => c.kind !== 'choose');
   const tells = answers.length > 0;
@@ -93,6 +103,12 @@ export function NightDock() {
     main = (
       <Cta onClick={next}>
         Everyone <em>is asleep</em>
+      </Cta>
+    );
+  else if (missed)
+    main = (
+      <Cta onClick={() => act(null, (g) => goToStep(g, missed.key, enabledRoles(), secureRng))}>
+        Next: <em>{stepTitle(game, missed)}</em>
       </Cta>
     );
   else if (step.type === 'dawn')
@@ -370,12 +386,16 @@ function StepBody({ game, step, answer, done }: { game: Game; step: Step; answer
   const random = () => setTargets(step, randomTargets(game, step, secureRng), 'Choose at random');
   const showsRole = step.role === 'undertaker' || step.role === 'ravenkeeper';
 
-  if (done)
+  if (done) {
+    // The storyteller may come back to this one: whether the Mayor dies is theirs to decide until morning.
+    const made = attackAsMade(game, step, answer);
+    if (made?.kind === 'mayor') return <MayorDeath game={game} answer={answer} candidates={made.candidates} onPick={(id) => act('Change who dies', (g) => moveDeath(g, step, id))} />;
     return (
       <p className="dim">
         Done. {answer.targets.length > 0 && `${answer.targets.map(name).join(' and ')}.`} {truth}
       </p>
     );
+  }
 
   return (
     <>
@@ -494,6 +514,23 @@ function StepBody({ game, step, answer, done }: { game: Game; step: Step; answer
   );
 }
 
+/** The Mayor was attacked. The storyteller may let somebody else die for them. */
+function MayorDeath({ game, answer, candidates, onPick }: { game: Game; answer: Answer; candidates: string[]; onPick: (id: string) => void }) {
+  const mayor = answer.targets[0]!;
+  const dies = answer.bounce ?? mayor;
+  const name = (id: string) => seatName(game, id);
+  const raven = seatById(game, dies);
+  return (
+    <>
+      <p>
+        {name(mayor)} is the Mayor. <b>{answer.bounce ? `${name(dies)} dies instead.` : `${name(dies)} dies.`}</b> <span className="dim">Tap a name to change who dies.</span>
+        {raven && actingRole(raven) === 'ravenkeeper' && <span className="dim"> {name(dies)} is the Ravenkeeper, and is woken for it.</span>}
+      </p>
+      <NamePills label="Who dies" ids={[mayor, ...candidates]} value={dies} name={name} onPick={onPick} />
+    </>
+  );
+}
+
 function AttackResult({ game, step, answer }: { game: Game; step: Step; answer: Answer }) {
   const attack = attackOf(game, step, answer);
   const target = answer.targets[0]!;
@@ -519,21 +556,7 @@ function AttackResult({ game, step, answer }: { game: Game; step: Step; answer: 
         }
       </p>
     );
-  if (attack.kind === 'mayor')
-    return (
-      <>
-        <p>
-          {name(target)} is the Mayor. {answer.bounce ? <b>{name(answer.bounce)} dies instead.</b> : <b>{name(target)} dies.</b>}
-        </p>
-        <NamePills
-          label="Who dies"
-          ids={[target, ...attack.candidates]}
-          value={answer.bounce ?? target}
-          name={name}
-          onPick={(id) => editAnswer(step, { bounce: id === target ? null : id }, false)}
-        />
-      </>
-    );
+  if (attack.kind === 'mayor') return <MayorDeath game={game} answer={answer} candidates={attack.candidates} onPick={(id) => editAnswer(step, { bounce: id === target ? null : id }, false)} />;
   return (
     <>
       <p>

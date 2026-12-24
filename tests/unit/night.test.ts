@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { cardsFor, fillAnswer, nightSteps, progress, relevantRegisters, truthLine, type Step } from '../../src/game/night';
+import { attackAsMade, cardsFor, fillAnswer, moveDeath, nightSteps, progress, relevantRegisters, truthLine, type Step } from '../../src/game/night';
 import {
   assignRole,
   createGame,
   currentStep,
   dealBag,
+  dieByHand,
   finishStep,
   goToStep,
   markTold,
@@ -14,9 +15,10 @@ import {
   skipCharacters,
   startDay,
   startNight,
+  upcomingStep,
 } from '../../src/game/game';
 import { execute } from '../../src/game/day';
-import { killSeat, placeToken, resolveAttack } from '../../src/game/effects';
+import { killSeat, placeToken, resolveAttack, reviveSeat } from '../../src/game/effects';
 import { chefCount, demonAmong, empathCount, falseNumber, truePair, falsePair } from '../../src/game/readings';
 import { seededRng } from '../../src/game/random';
 import { teamOf } from '../../src/game/roles';
@@ -506,5 +508,104 @@ describe('what the Demon learns on the first night', () => {
     seat(game, players(game).findIndex((s) => s.role !== 'imp' && teamOf(s.role!) === 'townsfolk')).role = bluff!;
     goToStep(game, currentStep(game).key, ALL, seededRng(1));
     expectThree(game, cardsFor(game, currentStep(game), undefined), 'after a swap');
+  });
+});
+
+describe('the Mayor’s death lands on the Ravenkeeper', () => {
+  const CAST: RoleId[] = ['mayor', 'ravenkeeper', 'imp', 'empath', 'poisoner', 'fortuneteller', 'butler', 'spy'];
+  /** The Demon has pointed at the Mayor on the second night, and the storyteller is about to go on. */
+  const attacked = (bounce: string | null, cast: RoleId[] = CAST) => {
+    const rng = seededRng(4);
+    const game = table(...cast);
+    for (const s of players(game)) s.told = s.role;
+    if (cast[1] === 'drunk') seat(game, 1).believes = 'ravenkeeper';
+    startNight(game, ALL, rng);
+    game.stage = 'day';
+    startNight(game, ALL, rng);
+    const go = (until: string) => {
+      for (let guard = 0; guard < 20 && (currentStep(game).role ?? currentStep(game).type) !== until && currentStep(game).type !== 'dawn'; guard++) finishStep(game, ALL, rng);
+      return currentStep(game);
+    };
+    const step = go('imp');
+    game.night.answers[step.key] = { ...fillAnswer(game, step, { ...game.night.answers[step.key]!, targets: ['s0'] }, ALL, rng), bounce };
+    return { game, rng, go, imp: step };
+  };
+  /** Everybody who still gets a turn, in order. */
+  const rest = (game: Game, rng: () => number) => {
+    const turns: string[] = [];
+    for (let guard = 0; guard < 20 && currentStep(game).type !== 'dawn'; guard++) {
+      turns.push(currentStep(game).role ?? currentStep(game).type);
+      finishStep(game, ALL, rng);
+    }
+    return turns;
+  };
+  const learns = (game: Game, rng: () => number, target: string) => {
+    const step = currentStep(game);
+    expect(step.role).toBe('ravenkeeper');
+    const answer = fillAnswer(game, step, { ...game.night.answers[step.key]!, registers: plain, targets: [target] }, ALL, rng);
+    game.night.answers[step.key] = answer;
+    return cardsFor(game, step, answer).at(-1);
+  };
+
+  it('wakes them next, and shows them who they point at', () => {
+    for (const target of ['s0', 's1', 's2', 's4', 's7']) {
+      const { game, rng } = attacked('s1');
+      finishStep(game, ALL, rng);
+      expect([seat(game, 0).alive, seat(game, 1).alive]).toEqual([true, false]);
+      expect(learns(game, rng, target)).toMatchObject({ kind: 'role', role: seat(game, Number(target[1])).role });
+    }
+  });
+
+  it('wakes them as well when the storyteller moves the death by hand, however late it is', () => {
+    for (const later of ['empath', 'fortuneteller', 'butler', 'spy', 'dawn']) {
+      const { game, rng, go } = attacked(null);
+      go(later);
+      const waiting = rest(structuredClone(game), rng);
+      reviveSeat(game, 's0');
+      dieByHand(game, 's1', ALL, rng);
+      expect([later, currentStep(game).role]).toEqual([later, 'ravenkeeper']);
+      expect(learns(game, rng, 's4')).toMatchObject({ kind: 'role', lead: 'P4 is the', role: 'poisoner' });
+      // Whoever was interrupted still gets their turn, and nobody gets a second one.
+      expect([later, rest(game, rng)]).toEqual([later, ['ravenkeeper', ...waiting]]);
+      expect(game.night.deaths).toEqual(['s1']);
+    }
+  });
+
+  it('can still be decided when the storyteller goes back to the Demon', () => {
+    const { game, rng, go, imp } = attacked(null);
+    go('fortuneteller');
+    goToStep(game, imp.key, ALL, rng);
+    const answer = game.night.answers[imp.key]!;
+    expect(attackAsMade(game, imp, answer)).toMatchObject({ kind: 'mayor', candidates: expect.arrayContaining(['s1', 's3']) });
+    moveDeath(game, imp, 's1');
+    expect([seat(game, 0).alive, seat(game, 1).alive, game.night.deaths]).toEqual([true, false, ['s1']]);
+    expect(upcomingStep(game).role).toBe('ravenkeeper');
+    // And back again.
+    moveDeath(game, imp, 's0');
+    expect([seat(game, 0).alive, seat(game, 1).alive, game.night.deaths]).toEqual([false, true, ['s0']]);
+    expect(upcomingStep(game).role).toBe('fortuneteller');
+  });
+
+  it('does not wake them early, twice, or when they live after all', () => {
+    const early = attacked('s1');
+    dieByHand(early.game, 's1', ALL, early.rng);
+    expect(currentStep(early.game).role).toBe('imp');
+    expect(rest(early.game, early.rng).filter((role) => role === 'ravenkeeper')).toHaveLength(1);
+
+    const saved = attacked(null);
+    saved.go('empath');
+    dieByHand(saved.game, 's1', ALL, saved.rng);
+    reviveSeat(saved.game, 's1');
+    expect(rest(saved.game, saved.rng)).toEqual(['empath', 'fortuneteller', 'butler', 'spy']);
+  });
+
+  it('wakes a Drunk who believes they are the Ravenkeeper, with a wrong answer', () => {
+    const { game, rng, go } = attacked(null, ['mayor', 'drunk', 'imp', 'empath', 'poisoner', 'fortuneteller', 'butler', 'spy']);
+    go('fortuneteller');
+    reviveSeat(game, 's0');
+    dieByHand(game, 's1', ALL, rng);
+    const card = learns(game, rng, 's4');
+    expect(card).toMatchObject({ kind: 'role', lead: 'P4 is the' });
+    expect(card).not.toMatchObject({ role: 'poisoner' });
   });
 });

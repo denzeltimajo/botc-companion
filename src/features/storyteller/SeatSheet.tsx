@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { act, enabledRoles, listRole, useGame } from '../../app/store';
-import { TOKEN_LABEL, killSeat, placeToken, reviveSeat } from '../../game/effects';
-import { assignRole, markTold, setHerring } from '../../game/game';
+import { TOKEN_LABEL, placeToken, reviveSeat } from '../../game/effects';
+import { assignRole, dieByHand, markTold, setHerring } from '../../game/game';
 import { secureRng } from '../../game/random';
 import { roleName } from '../../game/roles';
 import { players, seatById, seatName } from '../../game/seating';
@@ -70,7 +70,7 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
               { value: 'dead', label: 'Dead' },
             ]}
             onChange={(value) =>
-              act(value === 'dead' ? `${name} dies` : `${name} lives`, (g) => (value === 'dead' ? killSeat(g, id) : reviveSeat(g, id)))
+              act(value === 'dead' ? `${name} dies` : `${name} lives`, (g) => (value === 'dead' ? dieByHand(g, id, enabledRoles(), secureRng) : reviveSeat(g, id)))
             }
           />
           {!alive && (

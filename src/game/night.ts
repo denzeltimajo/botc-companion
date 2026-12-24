@@ -1,5 +1,5 @@
 import type { ShowCard } from './cards';
-import { clearTokens, killSeat, log, passDemon, placeToken, resolveAttack, type Attack } from './effects';
+import { clearTokens, killSeat, log, passDemon, placeToken, resolveAttack, reviveSeat, type Attack } from './effects';
 import { chance, pick, type Rng } from './random';
 import {
   chefCeiling,
@@ -243,6 +243,28 @@ export function fillAnswer(game: Game, step: Step, answer: Answer, enabled: Read
     default:
       return answer;
   }
+}
+
+/** The Demon's attack as it was before anybody died of it. */
+export function attackAsMade(game: Game, step: Step, answer: Answer): Attack | null {
+  const victim = answer.bounce ?? answer.targets[0];
+  if (step.role !== 'imp' || !victim) return null;
+  const before = structuredClone(game);
+  if (before.night.deaths.includes(victim)) reviveSeat(before, victim);
+  return attackOf(before, step, answer);
+}
+
+/** The Mayor's death goes to somebody else after all, or back to the Mayor, when the Demon's turn is already over. */
+export function moveDeath(game: Game, step: Step, to: string): void {
+  const answer = game.night.answers[step.key];
+  const mayor = answer?.targets[0];
+  if (!answer || !mayor) return;
+  const from = answer.bounce ?? mayor;
+  if (from === to) return;
+  reviveSeat(game, from);
+  killSeat(game, to);
+  answer.bounce = to === mayor ? null : to;
+  log(game, `${seatName(game, to)} died instead of ${seatName(game, from)}.`);
 }
 
 export const attackOf = (game: Game, step: Step, answer: Answer): Attack | null =>
