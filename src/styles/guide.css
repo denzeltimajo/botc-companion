@@ -1,191 +1,177 @@
 .guide {
   min-height: 100dvh;
-  overflow: hidden;
   padding-top: var(--safe-top);
+  /* Pinning moves the page by hand, the same way in every browser. */
+  overflow-anchor: none;
 }
 .guide > * {
-  max-width: 760px;
+  max-width: 980px;
   margin-inline: auto;
-}
-.guide > .marquee {
-  max-width: none;
-  /* Leaves the end of the page clear for the button back to the list. */
-  margin-bottom: calc(86px + var(--safe-bottom));
 }
 .guide__top {
   position: relative;
-  padding: 20px var(--gutter) 34px;
+  overflow: hidden;
+  padding: 16px var(--gutter) 22px;
 }
 .guide__brand {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .guide__brand .icon {
-  font-size: 30px;
+  font-size: 26px;
   --line: 4.4;
 }
 .guide__top h1 {
   position: relative;
-  margin-top: 34px;
-  font-size: clamp(76px, 23vw, 168px);
+  margin-top: 14px;
+  /* One line on every phone. */
+  font-size: clamp(34px, 11.6vw, 92px);
+  white-space: nowrap;
   color: #dcdcd8;
-}
-.guide__top h1 > span {
-  display: block;
-}
-.guide__top h1 > span:nth-child(2) {
-  padding-left: 0.42em;
-}
-.guide__top h1 > span:nth-child(3) {
-  padding-left: 1.35em;
 }
 .guide__burst {
   position: absolute;
-  right: -46px;
-  top: 6px;
-  width: min(62vw, 420px);
+  right: -40px;
+  top: -34px;
+  width: min(40vw, 240px);
   color: var(--pale);
-  opacity: 0.62;
+  opacity: 0.4;
   animation: turn 120s linear infinite;
 }
 .guide__intro {
-  max-width: 30ch;
-  margin-top: 28px;
-  font-size: 17px;
-  line-height: 1.4;
+  position: relative;
+  max-width: 54ch;
+  margin-top: 14px;
+  font-size: 15.5px;
+  line-height: 1.42;
+}
+.guide__top .fine {
+  position: relative;
+  margin-top: 7px;
 }
 
-.guide__index:focus {
-  outline: none;
-}
+/* One row for each character, on paper tinted by team. */
 .guide__index {
-  scroll-margin-top: calc(18px + var(--safe-top));
   display: grid;
-  gap: 30px;
-  padding: 6px var(--gutter) 46px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  padding-bottom: 34px;
 }
 .guide__index h2 {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--hair);
-  font-size: 27px;
+  padding: 0 var(--gutter) 7px;
+  font-size: 25px;
 }
 .guide__index h2 .numeral {
-  font-size: 24px;
+  font-size: 22px;
 }
-.guide__index ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-  gap: 16px 6px;
-  margin-top: 16px;
-}
-.guide__index button {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  width: 100%;
-  text-align: center;
-}
-.guide__index .micro {
-  font-size: 10.5px;
-}
-.guide__stamp {
-  display: grid;
-  place-items: center;
-  width: 58px;
-  height: 74px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  font-size: 38px;
-  transition:
-    background 0.2s,
-    color 0.2s;
-}
-.guide__index button:active .guide__stamp,
-.guide__index button:hover .guide__stamp {
-  background: var(--team);
-  color: var(--on-team);
-}
-.guide__stamp {
-  color: var(--team);
-}
-
-.guide__cards {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  padding: 0 12px 58px;
-}
-.rolecard {
-  position: relative;
-  scroll-margin-top: 10px;
-  padding: 18px 18px 20px;
+.role {
+  scroll-margin-top: calc(var(--pins, 0px) + 6px);
   --sheet: hsl(var(--paper, 70 5%) var(--shade));
   background: var(--sheet);
   color: #000;
 }
+.role + .role {
+  border-top: 1px solid rgb(0 0 0 / 0.55);
+}
 /* Inks a little deeper than elsewhere, so that small labels stay readable on the tinted paper. */
-.rolecard[data-theme='day'] {
+.role[data-theme='day'] {
   --townsfolk: #184aa4;
   --outsider: #085566;
   --minion: #931f14;
 }
-.rolecard[data-team='townsfolk'] {
+.role[data-team='townsfolk'] {
   --paper: 216 46%;
 }
-.rolecard[data-team='outsider'] {
+.role[data-team='outsider'] {
   --paper: 189 44%;
 }
-.rolecard[data-team='minion'] {
+.role[data-team='minion'] {
   --paper: 6 60%;
 }
-.rolecard__number,
-.rolecard__icon,
-.rolecard__team {
+.role[data-team='demon'] {
+  --sheet: #000;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px var(--team);
+}
+.role__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 11px;
+  padding: 10px var(--gutter) 12px;
+  cursor: pointer;
+}
+.role__row > .icon {
+  grid-row: 1 / span 2;
+  font-size: 40px;
   color: var(--team);
 }
-.rolecard__number {
+.role__who {
+  padding-right: 42px;
+}
+.role__who .micro {
+  font-size: 10px;
+  color: var(--team);
+}
+.role__who h3 {
+  font-size: 23px;
+  line-height: 1.05;
+  font-weight: 600;
+}
+.role__who button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+.role__who button .icon {
+  flex: none;
+  margin-top: 3px;
+  font-size: 13px;
+  transition: rotate 0.25s;
+}
+.role__who button[aria-expanded='true'] .icon {
+  rotate: 180deg;
+}
+.role__ability {
+  margin-top: 3px;
+  font-size: 14.5px;
+  line-height: 1.32;
+}
+/* Pinned, it is filled in. */
+.role__pin {
   position: absolute;
-  top: 18px;
-  right: 18px;
-  font-size: 32px;
-}
-.rolecard__icon {
-  font-size: 104px;
-  margin-left: -8px;
-}
-.rolecard__team {
-  margin-top: 34px;
-}
-.rolecard h2 {
-  margin-top: 8px;
-  /* As large as "Washerwoman" allows. */
-  font-size: clamp(38px, 13vw, 84px);
-}
-.rolecard__ability {
-  max-width: 36ch;
-  margin: 18px 0 12px;
-  font-size: 17px;
-  line-height: 1.36;
-  font-weight: 500;
-}
-.rolecard .link {
-  min-height: 40px;
-}
-.rolecard .link .icon {
-  font-size: 17px;
-}
-.rolecard__more {
+  top: 0;
+  right: calc(var(--gutter) - 12px);
   display: grid;
-  gap: 12px;
-  max-width: 60ch;
-  margin-top: 22px;
-  font-size: 16px;
-  line-height: 1.45;
-  animation: enter-up 0.5s var(--ease);
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  font-size: 21px;
+}
+.role__pin .icon {
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: 50%;
+  --line: 6;
+}
+.role__pin[aria-pressed='true'] .icon {
+  background: var(--team);
+  color: var(--on-team);
+}
+.role__more {
+  display: grid;
+  gap: 10px;
+  max-width: 66ch;
+  padding: 2px var(--gutter) 20px;
+  font-size: 15px;
+  line-height: 1.44;
+  animation: enter-up 0.35s var(--ease);
 }
 @keyframes enter-up {
   from {
@@ -193,70 +179,136 @@
     transform: translateY(14px);
   }
 }
-.rolecard__wakes {
+.role__wakes {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.rolecard__wakes .icon {
-  font-size: 20px;
+.role__wakes .icon {
+  font-size: 19px;
 }
-.rolecard__more section {
-  margin-top: 12px;
+.role__more section {
+  margin-top: 8px;
 }
-.rolecard__more h3 {
-  padding-bottom: 7px;
+.role__more h4 {
+  margin: 0;
+  padding-bottom: 6px;
   border-bottom: 1px solid rgb(0 0 0 / 0.4);
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 600;
 }
-.rolecard__more li {
-  padding: 10px 0;
+.role__more section > ul > li {
+  padding: 8px 0;
   border-bottom: 1px solid rgb(0 0 0 / 0.18);
 }
-.rolecard[data-team='demon'] {
-  --sheet: #000;
-  background: #000;
-  color: #fff;
-  box-shadow: inset 0 0 0 1px var(--team);
-}
-.rolecard[data-team='demon'] h3 {
+.role[data-team='demon'] h4 {
   border-color: var(--hair);
 }
-.rolecard[data-team='demon'] li {
+.role[data-team='demon'] .role__more section > ul > li {
   border-color: rgb(255 255 255 / 0.16);
 }
+.role__more .link {
+  justify-self: start;
+  min-height: 44px;
+}
+.role__more .link .icon {
+  font-size: 17px;
+}
 
-/* What a character does to others. Part of the description, so it is never folded away. */
-.effect {
-  max-width: 60ch;
-  margin-top: 26px;
+/* Always on top of the screen, and of anything else on it. There is no limit, so in the end they scroll by themselves. */
+.pins {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  max-height: 100dvh;
+  margin-top: calc(var(--safe-top) * -1);
+  padding-top: var(--safe-top);
+  background: #000;
+  box-shadow: 0 10px 18px -8px rgb(0 0 0 / 0.75);
 }
-.effect h3 {
-  padding-bottom: 7px;
-  border-bottom: 1px solid rgb(0 0 0 / 0.4);
-  font-size: 24px;
-  font-weight: 600;
+.pins ul {
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
 }
-.effect li {
-  padding: 9px 0;
-  border-bottom: 1px solid rgb(0 0 0 / 0.16);
+.pins ul::after {
+  content: '';
+  display: block;
+  height: 2px;
+  background: #000;
+}
+.pins .role__row {
+  grid-template-columns: 32px minmax(0, 1fr);
+  padding-block: 7px 9px;
+}
+.pins .role__row > .icon {
+  font-size: 32px;
+}
+.pins .role__who {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.pins .role__who h3 {
+  font-size: 20px;
+  line-height: 1.12;
+}
+.pins .role__ability {
+  margin-top: 1px;
+  font-size: 14px;
+  line-height: 1.28;
+}
+/* Small enough to stay on the line with the name. */
+.pins .role__pin {
+  top: -7px;
+}
+.pins .role__pin .icon {
+  padding: 4px;
   font-size: 16px;
-  line-height: 1.42;
+}
+.pins__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 var(--gutter);
+}
+.pins__bar button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+}
+.pins__bar button > .icon {
+  flex: none;
+  font-size: 13px;
+  rotate: 180deg;
+  transition: rotate 0.25s;
+}
+.pins__bar button[aria-expanded='false'] > .icon {
+  rotate: 0deg;
+}
+.pins__bar button > span:not(.pins__faces) {
+  white-space: nowrap;
+}
+.pins__faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  padding: 6px 0;
+  font-size: 23px;
 }
 
-/* A moment from a made-up game. Never folded away. */
+/* A moment from a made-up game, at the end of the tips. */
 .example {
   display: grid;
   gap: 14px;
   max-width: 60ch;
-  margin: 26px 0 14px;
-}
-.example h3 {
-  padding-bottom: 7px;
-  border-bottom: 1px solid rgb(0 0 0 / 0.4);
-  font-size: 24px;
-  font-weight: 600;
 }
 .example__scene {
   display: grid;
@@ -397,82 +449,89 @@
   line-height: 1.45;
 }
 
-/* Follows along once the list is out of sight. */
+/* Follows along once the top is out of sight. */
 .guide__back {
   position: fixed;
   z-index: 5;
-  left: 50%;
-  bottom: calc(16px + var(--safe-bottom));
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 0 24px 2px 20px;
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: calc(14px + var(--safe-bottom));
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
   border: 1px solid var(--pale);
   border-radius: 50%;
   background: #000;
   color: var(--pale);
-  font-size: 21px;
-  white-space: nowrap;
+  font-size: 24px;
   animation: enter-up 0.35s var(--ease);
 }
-.guide__back .icon {
-  font-size: 22px;
-}
 
-.guide__plain {
-  padding: 0 var(--gutter) 54px;
+/* The rest of what players may want to look up. */
+.guide > .guide__fold {
+  width: calc(100% - 2 * var(--gutter));
+  max-width: calc(980px - 2 * var(--gutter));
+  border-top: 1px solid var(--hair);
 }
-.guide__plain h2.display {
-  font-size: clamp(60px, 18vw, 120px);
-  padding-bottom: 20px;
+.guide__fold[open] {
+  padding-bottom: 26px;
 }
-.guide__plain h2.display span {
-  display: block;
-  padding-left: 0.8em;
+.guide__fold summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 58px;
+  font-size: 25px;
+  cursor: pointer;
+  list-style: none;
 }
-.guide__plain h2.caps {
-  font-size: 34px;
-  padding-bottom: 14px;
+.guide__fold summary::-webkit-details-marker {
+  display: none;
 }
-.guide__plain dl > div {
+.guide__fold summary .icon {
+  font-size: 16px;
+  transition: rotate 0.25s;
+}
+.guide__fold[open] summary .icon {
+  rotate: 180deg;
+}
+.guide__fold dl > div {
   display: grid;
   grid-template-columns: 118px 1fr;
   gap: 14px;
   padding: 13px 0;
   border-top: 1px solid var(--hair);
 }
-.guide__plain dt {
+.guide__fold dt {
   font-size: 20px;
 }
-.guide__plain dd {
+.guide__fold dd {
   font-size: 15.5px;
   line-height: 1.42;
 }
-.guide__plain table {
+.guide__fold table {
   width: 100%;
   border-collapse: collapse;
 }
-.guide__plain th,
-.guide__plain td {
+.guide__fold th,
+.guide__fold td {
   padding: 8px 2px 7px;
   border-bottom: 1px solid var(--hair);
   font-weight: 500;
   text-align: right;
 }
-.guide__plain th:first-child {
+.guide__fold th:first-child {
   text-align: left;
 }
-.guide__plain thead th {
+.guide__fold thead th {
   font-size: 10px;
   color: var(--dim);
 }
-.guide__plain tbody th {
+.guide__fold tbody th {
   font: 900 21px/1 var(--serif);
   font-stretch: 62.5%;
 }
-.guide__plain td {
+.guide__fold td {
   font-size: 15px;
 }
 .guide__fine {
@@ -503,7 +562,8 @@
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  padding: 0 var(--gutter) 24px;
+  /* Clear of the button back to the top. */
+  padding: 24px calc(var(--gutter) + 58px) calc(28px + var(--safe-bottom)) var(--gutter);
   font-size: 12px;
   line-height: 1.4;
   color: var(--dim);
@@ -514,42 +574,71 @@
   --line: 4;
 }
 @media (min-width: 700px) {
-  .effect {
-    max-width: none;
+  .role__row,
+  .pins .role__row {
+    grid-template-columns: 46px 172px minmax(0, 1fr) 40px;
+    column-gap: 18px;
+    align-items: center;
+    padding-block: 10px;
   }
-  .effect ul {
-    display: grid;
+  .role__row > .icon,
+  .pins .role__row > .icon {
+    grid-row: auto;
+    font-size: 46px;
+  }
+  .role__who,
+  .pins .role__who {
+    display: block;
+    padding-right: 0;
+  }
+  .role__who h3,
+  .pins .role__who h3 {
+    font-size: 24px;
+  }
+  .role__ability,
+  .pins .role__ability {
+    margin-top: 0;
+    font-size: 15.5px;
+    line-height: 1.36;
+  }
+  .role__pin,
+  .pins .role__pin {
+    top: 50%;
+    translate: 0 -50%;
+  }
+  .pins .role__pin .icon {
+    padding: 5px;
+    font-size: 21px;
+  }
+  .role__more {
     grid-template-columns: 1fr 1fr;
-    column-gap: 30px;
+    gap: 12px 34px;
+    max-width: none;
+    padding: 4px var(--gutter) 24px calc(var(--gutter) + 64px);
+  }
+  .role__more > p,
+  .role__more > .example,
+  .role__more > .link {
+    grid-column: 1 / -1;
   }
   .example {
     grid-template-columns: 1fr 1fr;
-    gap: 18px 30px;
+    gap: 14px 30px;
     max-width: none;
   }
-  .example h3 {
+  .example h4 {
     grid-column: 1 / -1;
-  }
-  .guide__cards {
-    gap: 16px;
-  }
-  .rolecard {
-    padding: 28px 30px 30px;
-  }
-  .rolecard__number {
-    top: 28px;
-    right: 30px;
-    font-size: 44px;
-  }
-  .rolecard__icon {
-    font-size: 140px;
   }
 }
 @media print {
   .guide__burst,
   .guide__back,
-  .marquee,
-  .rolecard .link {
+  .role__pin,
+  .role__more .link {
     display: none;
+  }
+  .pins {
+    position: static;
+    max-height: none;
   }
 }

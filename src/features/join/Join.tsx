@@ -139,13 +139,23 @@ function Names({ names, taken, online, onPick }: { names: PlayerView['names']; t
       <p>{left ? 'Tap your name. From then on nobody else can take it.' : 'Every name is taken.'}</p>
       {taken && (
         <p className="issues" role="alert">
-          Somebody just took that name.
+          That name is taken. If it is yours, tell the storyteller.
         </p>
       )}
       <ul className="join-page__names">
         {names.map(({ id, name, free }) => (
           <li key={id}>
-            <button type="button" className="caps" style={fitName(name)} disabled={!free || !online} data-taken={free ? undefined : ''} aria-label={free ? name : `${name}, taken`} onClick={() => onPick(id)}>
+            {/* A taken name can still be tapped. The storyteller's phone turns it down, and the player is told why nothing happens. */}
+            <button
+              type="button"
+              className="caps"
+              style={fitName(name)}
+              disabled={!online}
+              aria-disabled={!free}
+              data-taken={free ? undefined : ''}
+              aria-label={free ? name : `${name}, taken`}
+              onClick={() => onPick(id)}
+            >
               {name}
             </button>
           </li>

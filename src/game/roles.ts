@@ -18,7 +18,7 @@ export interface Role {
   team: Team;
   wakes: Wakes;
   ability: string;
-  /** What this character does to somebody else, when the ability alone does not explain it. Shown with the description, never as a tip. */
+  /** What this character does to somebody else, when the ability alone does not explain it. A rule, not a tip, so it is there with tips switched off. */
   effect?: { title: string; points: string[] };
   how: string[];
   tips: Tips;

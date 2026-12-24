@@ -26,7 +26,7 @@ function announcement(state: PublicState): string | null {
     case 'question':
       return 'Is it over?';
     case 'ongoing':
-      return 'Not yet. The game goes on.';
+      return state.suspense ? 'Not yet. The game goes on.' : 'The game goes on.';
     case 'over':
       return state.win ? `${state.win.team === 'good' ? 'Good' : 'Evil'} wins.` : null;
     default:

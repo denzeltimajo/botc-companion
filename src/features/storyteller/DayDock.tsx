@@ -69,6 +69,7 @@ export function tapByDay(game: Game, id: string): boolean {
 export function DayDock() {
   const game = useGame((g) => g);
   const task = dayTask.use((t) => t);
+  const suspense = useSettings((s) => s.controls.suspense);
   const { day } = game;
   const found = checkWin(game, { dayOver: day.execution !== null });
   // The storyteller has the last word. Playing on hides this result for the rest of the day.
@@ -147,7 +148,7 @@ export function DayDock() {
             </>
           )}
         </h2>
-        {day.goesOn ? <p className="dim">The screen asks whether it is over, lets them wait, and then says not yet.</p> : <Whisper>{executionNote(game)}</Whisper>}
+        {day.goesOn ? <p className="dim">{suspense ? 'The screen asks whether it is over, lets them wait, and then says not yet.' : 'The screen says that nobody has won yet.'}</p> : <Whisper>{executionNote(game)}</Whisper>}
         <Onward game={game} />
       </Panel>
     );

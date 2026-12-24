@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { act, allowRoles, drawPool, enabledRoles, gameStore, listRole, undo, useGame, useSettings } from '../../app/store';
+import { act, allowRoles, drawPool, enabledRoles, gameStore, listRole, listRoles, undo, useGame, useSettings } from '../../app/store';
 import { clearBag, dealRest, fillBag, handPicked, toggleInBag } from '../../game/game';
 import { secureRng } from '../../game/random';
 import { ROLES, TEAMS, TEAM_LABEL } from '../../game/roles';
@@ -45,6 +45,9 @@ export function CharactersPage() {
     act('Deal characters', (g) => dealRest(g, drawPool(), enabledRoles(), secureRng));
     toGrimoire();
   };
+  // Left out of the draw and not in the game either, so players need not read about them.
+  const unused = ROLES.map((r) => r.id).filter((id) => leftOut.includes(id) && !cast.includes(id));
+  const listed = unused.filter((id) => enabled.includes(id));
   const without = everyone.filter((s) => s.role === null).length;
   const extra = cast.length - count;
 
@@ -132,7 +135,7 @@ export function CharactersPage() {
           </section>
         );
       })}
-      <p className="fine dim">A check marks what you picked yourself. Those stay when you draw again. Players never see any of this.</p>
+      <p className="fine dim">A check marks what you picked yourself. Those stay when you draw again. Players never see any of this. Characters without dice stay in their guide, unless you hide them there.</p>
 
       <div className="page__next page__next--two">
         {/* Down here, so that a note coming or going never moves the tiles under a finger. */}
@@ -142,6 +145,11 @@ export function CharactersPage() {
               <li key={note}>{note}</li>
             ))}
           </ul>
+        )}
+        {unused.length > 0 && (
+          <Pill icon={listed.length > 0 ? 'eye-closed' : 'eye'} onClick={() => (listed.length > 0 ? listRoles(listed, false) : listRoles(unused, true))}>
+            {listed.length > 0 ? `Hide ${listed.length} from the players’ guide` : `Show ${unused.length} in the players’ guide again`}
+          </Pill>
         )}
         {check.missing > 0 || !playable ? (
           <Cta icon="dice" disabled={!playable || runsDry} onClick={() => draw(cast)}>

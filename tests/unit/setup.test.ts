@@ -118,6 +118,24 @@ describe('drawing around what was picked by hand', () => {
   });
 });
 
+describe('a players’ guide without the characters that are left out', () => {
+  const bag: RoleId[] = ['chef', 'empath', 'monk', 'virgin', 'mayor', 'spy', 'imp'];
+  const only = (...more: RoleId[]) => new Set<RoleId>([...bag, ...more]);
+  const warning = (enabled: ReadonlySet<RoleId>, cast = bag) => checkBag(cast.length, cast, enabled).issues.filter((issue) => /bluff/.test(issue));
+
+  it('says so when it leaves the Demon too little to bluff with', () => {
+    expect(warning(only('soldier', 'saint', 'butler'))).toEqual([]);
+    expect(warning(only('soldier', 'saint'))[0]).toContain('only 2 good characters left that nobody holds');
+    expect(warning(only('soldier', 'drunk', 'baron'))[0]).toContain('only 1 good character left');
+    expect(warning(only())[0]).toContain('no good character left');
+    expect(warning(ALL)).toEqual([]);
+  });
+
+  it('does not matter at a small table, where the Demon learns nothing', () => {
+    expect(warning(new Set<RoleId>(['chef', 'empath', 'monk', 'spy', 'imp']), ['chef', 'empath', 'monk', 'spy', 'imp'])).toEqual([]);
+  });
+});
+
 describe('the bag and the people at the table', () => {
   const setup = (count = 7, seed = 3) => {
     const rng = seededRng(seed);

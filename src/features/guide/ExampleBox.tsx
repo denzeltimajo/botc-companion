@@ -5,12 +5,12 @@ import { roleName, teamOf } from '../../game/roles';
 import type { RoleId } from '../../game/types';
 import { Icon, RoleIcon } from '../../ui/Icon';
 
-/** How a character plays out at the table: who is involved, what is shown at night, and what it means. Always open. */
+/** How a character plays out at the table: who is involved, what is shown at night, and what it means. One of the tips. */
 export function ExampleBox({ role }: { role: RoleId }) {
   const { seats, row, card, to, story } = EXAMPLES[role];
   return (
     <section className="example">
-      <h3 className="caps">For example</h3>
+      <h4 className="caps">For example</h4>
       <div className="example__scene">
         <ul className="example__seats" data-row={row ? '' : undefined}>
           {seats.map((seat) => (

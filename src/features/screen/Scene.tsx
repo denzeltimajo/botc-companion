@@ -73,10 +73,24 @@ export function Scene({ state }: { state: PublicState }) {
       return (
         <div className="scene scene--ongoing" key="ongoing">
           <Burst className="scene__burst" rays={36} />
-          <p className="display">Not yet</p>
-          <p className="caps">
-            The game <em>goes on</em>
-          </p>
+          {state.suspense ? (
+            <>
+              <p className="display">Not yet</p>
+              <p className="caps">
+                The game <em>goes on</em>
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="display scene__plain">
+                The game <br />
+                goes on
+              </p>
+              <p className="caps">
+                Nobody has won <em>yet</em>
+              </p>
+            </>
+          )}
         </div>
       );
     default:

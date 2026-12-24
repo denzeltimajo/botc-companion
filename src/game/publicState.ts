@@ -31,6 +31,8 @@ export interface PublicState {
   grimoire: RevealSeat[] | null;
   reveal: RevealSeat[] | null;
   win: Win | null;
+  /** After an execution, ask whether it is over before saying so. */
+  suspense: boolean;
   guide: string;
   tips: boolean;
   /** Before the first night: where to scan, and who has been told who they are. Never who that is. */
@@ -116,6 +118,8 @@ export interface ScreenControls {
   stepMs: number;
   /** Show every character once the game is over. */
   reveal: boolean;
+  /** After an execution, ask “Is it over?” and let everyone wait for the answer. */
+  suspense: boolean;
 }
 
 export const defaultControls = (): ScreenControls => ({
@@ -130,6 +134,7 @@ export const defaultControls = (): ScreenControls => ({
   bell: 0,
   stepMs: 1500,
   reveal: true,
+  suspense: false,
 });
 
 function followGame(game: Game, card: ShowCard | null, joining: boolean): Moment {
@@ -218,6 +223,7 @@ export function toPublicState(
     grimoire: card?.kind === 'grimoire' ? revealSeats(game, extras.tokenLabel) : null,
     reveal: game.stage === 'over' && controls.reveal ? revealSeats(game, extras.tokenLabel).map((s) => ({ ...s, tokens: [] })) : null,
     win: game.stage === 'over' ? game.win : null,
+    suspense: controls.suspense,
     guide: extras.guide,
     tips: extras.tips,
     join: scene === 'join' ? { url: extras.joinUrl!, ready: everyone.filter(knowsCharacter).map((s) => s.id) } : null,

@@ -116,6 +116,12 @@ export function checkBag(playerCount: number, bag: readonly RoleId[], enabled: R
   if (bag.includes('drunk') && spareTownsfolk(bag, enabled).length === 0)
     issues.push('The Drunk needs a Townsfolk that is not in play to believe in.');
   for (const id of bag) if (!enabled.has(id)) issues.push(`${roleName(id)} is in the bag but switched off in the players’ guide.`);
+  // The Demon learns three good characters nobody has. Players must have heard of them, or they are no use as a bluff.
+  const bluffs = ROLES.filter((r) => alignmentOf(r.id) === 'good' && r.id !== 'drunk' && enabled.has(r.id) && !bag.includes(r.id)).length;
+  if (playerCount >= EVIL_INFO_FROM && bluffs < BLUFF_COUNT)
+    issues.push(
+      `The players’ guide has ${bluffs === 0 ? 'no good character' : `only ${bluffs} good ${bluffs === 1 ? 'character' : 'characters'}`} left that nobody holds. The Demon needs ${BLUFF_COUNT} to bluff with, so show a few more there.`,
+    );
   const matches = (Object.keys(counts) as Team[]).every((team) => counts[team] === expected[team]);
   if (extra === 0 && !matches && playerCount >= MIN_PLAYERS && playerCount <= MAX_PLAYERS) {
     const usual = (['townsfolk', 'outsider', 'minion'] as const).map((team) => `${expected[team]} ${expected[team] === 1 ? TEAM_LABEL[team].one : TEAM_LABEL[team].many}`);

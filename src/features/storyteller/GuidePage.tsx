@@ -68,7 +68,7 @@ export function GuidePage() {
       </div>
 
       <div className="rule">
-        <Switch checked={tips} onChange={(on) => setSettings({ tips: on })} note="Advice for playing, claiming and facing each character.">
+        <Switch checked={tips} onChange={(on) => setSettings({ tips: on })} note="Advice for playing, claiming and facing each character, with an example.">
           Tips and tricks
         </Switch>
       </div>

@@ -116,6 +116,11 @@
   display: grid;
   gap: 8px;
 }
+.page__next--two .pill {
+  grid-column: 1 / -1;
+  justify-self: start;
+  background: var(--bg);
+}
 .page__next .issues {
   grid-column: 1 / -1;
   max-height: 26dvh;
@@ -295,12 +300,6 @@ h3.micro + .chips {
 /* Characters -------------------------------------------------------------------------------- */
 
 /* Every tile has two controls that never do each other's job: the tile itself, and the dice in its corner. */
-.inline-icon {
-  display: inline-block;
-  font-size: 1.25em;
-  vertical-align: -0.24em;
-  --line: 6;
-}
 .roster header {
   display: grid;
   grid-template-columns: 1fr auto;

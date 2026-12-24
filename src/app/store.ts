@@ -202,11 +202,16 @@ export function allowRoles(ids: readonly RoleId[], allowed: boolean): void {
   });
 }
 
-/** Lists a character in the players' guide, because it is about to be in the game. */
-export function listRole(id: RoleId): void {
+/** Shows characters in the players' guide, or takes them out of it. */
+export function listRoles(ids: readonly RoleId[], listed: boolean): void {
   const { enabled } = settingsStore.get();
-  if (!enabled.includes(id)) setSettings({ enabled: ROLE_IDS.filter((r) => r === id || enabled.includes(r)) });
+  // There is only one Demon, so it is always listed.
+  const next = ROLE_IDS.filter((r) => (ids.includes(r) && r !== 'imp' ? listed : enabled.includes(r)));
+  if (next.length !== enabled.length) setSettings({ enabled: next });
 }
+
+/** Lists a character that is about to be in the game. */
+export const listRole = (id: RoleId): void => listRoles([id], true);
 
 // What is on screen right now -------------------------------------------------------------------
 

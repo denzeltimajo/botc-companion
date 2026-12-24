@@ -5,12 +5,13 @@ import type { PublicState } from '../../game/publicState';
 export const SUSPENSE_MS = 3200;
 
 /**
- * An execution may just have decided the game. Before saying so, the big screen asks whether it is over, and it asks
- * the same way whatever comes next: good wins, evil wins, or nobody yet. While it asks, it only knows what it knew
- * before, so nothing about the answer can slip through. Returns the picture to ask with, or null when there is nothing to ask.
+ * An execution may just have decided the game. If the storyteller wants it, the big screen asks whether it is over before
+ * saying so, and it asks the same way whatever comes next: good wins, evil wins, or nobody yet. While it asks, it only
+ * knows what it knew before, so nothing about the answer can slip through. Returns the picture to ask with, or null when
+ * there is nothing to ask.
  */
 export function questionBefore(last: PublicState | null, next: PublicState | null, asking: PublicState | null): PublicState | null {
-  if (!last || !next || (next.scene !== 'over' && next.scene !== 'ongoing')) return null;
+  if (!last || !next?.suspense || (next.scene !== 'over' && next.scene !== 'ongoing')) return null;
   // The same answer again with some detail changed: go on asking, or stay with the answer.
   if (last.scene === next.scene) return asking;
   return last.scene === 'execution' ? { ...last, scene: 'question' } : null;

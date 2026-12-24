@@ -5,8 +5,8 @@ import { defaultControls, toPublicState, type PublicState } from '../../src/game
 import { seededRng } from '../../src/game/random';
 import { ALL, seat, table } from './helpers';
 
-const picture = (game: Parameters<typeof toPublicState>[0], volume = 0.7): PublicState =>
-  toPublicState(game, { ...defaultControls(), volume }, { card: null, guide: '', tips: true, joinUrl: null, tracks: null, now: 0, tokenLabel: (k) => k });
+const picture = (game: Parameters<typeof toPublicState>[0], volume = 0.7, suspense = true): PublicState =>
+  toPublicState(game, { ...defaultControls(), volume, suspense }, { card: null, guide: '', tips: true, joinUrl: null, tracks: null, now: 0, tokenLabel: (k) => k });
 
 /** The end of a day on which `seatId` is executed. */
 function dusk(seatId: string | null) {
@@ -49,12 +49,27 @@ describe('the end of a day', () => {
     expect(asked[0]).toMatchObject({ win: null, reveal: null });
   });
 
+  it('does not ask unless the storyteller wants it to, which is not the case at first', () => {
+    expect(defaultControls().suspense).toBe(false);
+    for (const team of ['good', 'evil', null] as const) {
+      const game = dusk('s0');
+      const before = picture(game, 0.7, false);
+      if (team) endGame(game, { team, reason: 'Because.' });
+      else game.day.goesOn = true;
+      expect(questionBefore(before, picture(game, 0.7, false), null)).toBeNull();
+      // A phone that still runs an older version says nothing about it.
+      const { suspense: _, ...older } = picture(game);
+      expect(questionBefore(before, older as PublicState, null)).toBeNull();
+    }
+  });
+
   it('keeps asking when only a detail changes, and stops when the storyteller takes it back', () => {
     const game = dusk('s0');
     const execution = picture(game);
     game.day.goesOn = true;
     const answer = picture(game);
     const question = questionBefore(execution, answer, null);
+    expect(question).not.toBeNull();
     expect(questionBefore(answer, picture(game, 0.2), question)).toBe(question);
     // Once it has been answered it stays answered.
     expect(questionBefore(answer, picture(game, 0.2), null)).toBeNull();

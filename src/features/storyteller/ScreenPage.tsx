@@ -3,7 +3,7 @@ import { setControls, setSettings, useGame, useSettings } from '../../app/store'
 import { nearestFraction, ringPoint, screenFraction, wrap } from '../../game/ring';
 import { CODE_LENGTH, cleanCode } from '../../net/protocol';
 import type { LinkStatus } from '../../net/screenLink';
-import { Cta, IconButton, Pill, Segments } from '../../ui/Controls';
+import { Cta, IconButton, Pill, Segments, Switch } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { useSize } from '../../app/hooks';
 import { Music } from './Music';
@@ -80,6 +80,17 @@ export function ScreenPage() {
           </section>
 
           <Music />
+
+          <section className="block">
+            <h2 className="micro dim">End of the day</h2>
+            <Switch
+              checked={controls.suspense}
+              onChange={(suspense) => setControls({ suspense })}
+              note="After an execution, the screen waits three heartbeats before it says who has won, or that the game goes on."
+            >
+              Ask “Is it over?” first
+            </Switch>
+          </section>
 
           <section className="block">
             <h2 className="micro dim">Cards for woken players</h2>

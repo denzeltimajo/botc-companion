@@ -420,6 +420,11 @@
   font-size: min(calc(var(--u) * 27), 25vw);
   animation: land 0.7s var(--ease) both;
 }
+.scene--ongoing .scene__plain {
+  font-size: min(calc(var(--u) * 20), 19vw);
+  /* Room for the tail of the g above the next line. */
+  line-height: 1.02;
+}
 .scene--ongoing .caps {
   /* Clear of the tail of the y. */
   margin-top: calc(var(--u) * 3.4);
