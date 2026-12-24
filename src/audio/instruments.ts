@@ -17,18 +17,23 @@ export function n(name: string): number {
 
 export interface Kit {
   ctx: BaseAudioContext;
-  /** Plucked string. */
-  pluck(note: number, at: number, velocity?: number): void;
+  /** Felt piano: a soft hammer and a round tone. Nothing in the kit is plucked, because plucked strings grate after a while. */
+  keys(note: number, at: number, velocity?: number): void;
   /** Music box: a bright tine with a long tail. */
   box(note: number, at: number, velocity?: number): void;
   /** Soft wooden flute. */
   flute(note: number, at: number, length: number, velocity?: number): void;
-  /** Slow string chord. */
-  pad(notes: number[], at: number, length: number, velocity?: number): void;
+  /**
+   * Slow string chord that swells and sinks. With `fade` it stays even, and melts into the next chord in that many
+   * seconds, for harmonies that move on before a swell would be over.
+   */
+  pad(notes: number[], at: number, length: number, velocity?: number, fade?: number): void;
   /** Tower bell. */
   bell(note: number, at: number, velocity?: number, length?: number): void;
   /** Two soft low thumps. */
   heart(at: number, velocity?: number): void;
+  /** Large drum, struck softly and left to ring. */
+  drum(at: number, velocity?: number): void;
   /** Clock mechanism. */
   tick(at: number, velocity?: number, low?: boolean): void;
   /** Knuckles on a wooden table. */
@@ -61,46 +66,10 @@ function noiseBuffer(ctx: BaseAudioContext, seconds: number): AudioBuffer {
   return buffer;
 }
 
-interface StringSample {
-  buffer: AudioBuffer;
-  /** Playback speed that corrects the loop's whole-sample length to the exact pitch. */
-  rate: number;
-}
-
-/** Karplus-Strong: a burst of noise going round a loop one period long, losing its edge each time. */
-function stringSample(ctx: BaseAudioContext, frequency: number): StringSample {
-  /** Time to fade by 60 dB. Low strings ring longer. */
-  const ring = 1.3 + 160 / frequency;
-  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * ring), ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  const size = Math.round(ctx.sampleRate / frequency + 0.5);
-  const loop = new Float32Array(size);
-  let smooth = 0;
-  for (let i = 0; i < size; i++) {
-    smooth = smooth * 0.55 + (Math.random() * 2 - 1) * 0.45;
-    loop[i] = smooth;
-  }
-  const loss = 10 ** (-3 / (ring * frequency));
-  let at = 0;
-  let peak = 0;
-  for (let i = 0; i < data.length; i++) {
-    const next = (at + 1) % size;
-    data[i] = loop[at]!;
-    peak = Math.max(peak, Math.abs(loop[at]!));
-    // Averaging with the next, newer sample shortens the loop by half a sample.
-    loop[at] = (loop[at]! + loop[next]!) * 0.5 * loss;
-    at = next;
-  }
-  const fade = Math.floor(ctx.sampleRate * 0.15);
-  for (let i = 0; i < data.length; i++) data[i] = (data[i]! / (peak || 1)) * Math.min(1, (data.length - i) / fade);
-  return { buffer, rate: (frequency * (size - 0.5)) / ctx.sampleRate };
-}
-
 /** Shared between tracks: buffers are expensive to compute and never change. */
 interface Samples {
   room: AudioBuffer;
   noise: AudioBuffer;
-  strings: Map<number, StringSample>;
 }
 
 const sampleCache = new WeakMap<BaseAudioContext, Samples>();
@@ -108,7 +77,7 @@ const sampleCache = new WeakMap<BaseAudioContext, Samples>();
 function samplesFor(ctx: BaseAudioContext): Samples {
   let samples = sampleCache.get(ctx);
   if (!samples) {
-    samples = { room: roomImpulse(ctx, 3.6), noise: noiseBuffer(ctx, 3), strings: new Map() };
+    samples = { room: roomImpulse(ctx, 3.6), noise: noiseBuffer(ctx, 3) };
     sampleCache.set(ctx, samples);
   }
   return samples;
@@ -134,14 +103,14 @@ export function createKit(ctx: BaseAudioContext, output: AudioNode, wetness = 0.
     return gain;
   };
 
-  /** One decaying sine. */
-  const partial = (frequency: number, at: number, level: number, decay: number, target: AudioNode) => {
+  /** One decaying sine. The longer it takes to rise, the softer it is struck. */
+  const partial = (frequency: number, at: number, level: number, decay: number, target: AudioNode, rise = 0.004) => {
     if (frequency > 14000) return;
     const osc = ctx.createOscillator();
     const env = ctx.createGain();
     osc.frequency.value = frequency;
     env.gain.setValueAtTime(0, at);
-    env.gain.linearRampToValueAtTime(level, at + 0.004);
+    env.gain.linearRampToValueAtTime(level, at + rise);
     env.gain.exponentialRampToValueAtTime(0.0001, at + decay);
     osc.connect(env).connect(target);
     osc.start(at);
@@ -164,21 +133,15 @@ export function createKit(ctx: BaseAudioContext, output: AudioNode, wetness = 0.
 
   return {
     ctx,
-    pluck(note, at, velocity = 0.5) {
-      const key = Math.round(note);
-      let sample = samples.strings.get(key);
-      if (!sample) {
-        sample = stringSample(ctx, midi(key));
-        samples.strings.set(key, sample);
-      }
-      const source = ctx.createBufferSource();
-      source.buffer = sample.buffer;
-      source.playbackRate.value = sample.rate;
-      const tone = ctx.createBiquadFilter();
-      tone.type = 'lowpass';
-      tone.frequency.value = 900 + 3600 * velocity;
-      source.connect(tone).connect(out(velocity * 0.6, 0.5));
-      source.start(at);
+    keys(note, at, velocity = 0.5) {
+      const f = midi(note);
+      const target = out(velocity * 0.42, 0.7);
+      // Low notes ring longer. The upper harmonics are gone almost at once, which leaves the tone round.
+      const life = Math.max(1.4, Math.min(4, 2.6 * (220 / f) ** 0.4));
+      partial(f, at, 0.8, life, target, 0.028);
+      partial(f * 1.003, at, 0.2, life * 0.9, target, 0.04);
+      partial(f * 2, at, 0.13, life * 0.5, target, 0.024);
+      partial(f * 3, at, 0.03, life * 0.28, target, 0.02);
     },
     box(note, at, velocity = 0.5) {
       const f = midi(note);
@@ -213,21 +176,24 @@ export function createKit(ctx: BaseAudioContext, output: AudioNode, wetness = 0.
       osc.stop(at + length + 0.1);
       wobble.stop(at + length + 0.1);
     },
-    pad(notes, at, length, velocity = 0.5) {
+    pad(notes, at, length, velocity = 0.5, fade) {
       const target = out(1, 0.7);
       const tone = ctx.createBiquadFilter();
       tone.type = 'lowpass';
       tone.Q.value = 0.4;
-      tone.frequency.setValueAtTime(320, at);
-      tone.frequency.linearRampToValueAtTime(760, at + length * 0.5);
-      tone.frequency.linearRampToValueAtTime(320, at + length);
+      if (fade === undefined) {
+        tone.frequency.setValueAtTime(320, at);
+        tone.frequency.linearRampToValueAtTime(760, at + length * 0.5);
+        tone.frequency.linearRampToValueAtTime(320, at + length);
+      } else tone.frequency.value = 600;
       const env = ctx.createGain();
       const peak = (velocity * 0.16) / Math.sqrt(notes.length);
-      const rise = Math.min(2.4, length * 0.4);
+      const rise = fade ?? Math.min(2.4, length * 0.4);
+      const end = at + length + (fade ?? 1.8);
       env.gain.setValueAtTime(0, at);
       env.gain.linearRampToValueAtTime(peak, at + rise);
-      env.gain.setValueAtTime(peak, at + Math.max(rise, length - 0.6));
-      env.gain.linearRampToValueAtTime(0, at + length + 1.8);
+      env.gain.setValueAtTime(peak, at + Math.max(rise, fade === undefined ? length - 0.6 : length));
+      env.gain.linearRampToValueAtTime(0, end);
       tone.connect(env).connect(target);
       for (const note of notes) {
         for (const cents of [-5, 5]) {
@@ -237,7 +203,7 @@ export function createKit(ctx: BaseAudioContext, output: AudioNode, wetness = 0.
           osc.detune.value = cents;
           osc.connect(tone);
           osc.start(at);
-          osc.stop(at + length + 1.9);
+          osc.stop(end + 0.1);
         }
       }
     },
@@ -274,6 +240,19 @@ export function createKit(ctx: BaseAudioContext, output: AudioNode, wetness = 0.
         osc.start(at + delay);
         osc.stop(at + delay + 0.3);
       }
+    },
+    drum(at, velocity = 0.5) {
+      const osc = ctx.createOscillator();
+      const env = out(0, 0.6);
+      osc.frequency.setValueAtTime(92, at);
+      osc.frequency.exponentialRampToValueAtTime(55, at + 0.16);
+      env.gain.setValueAtTime(0.0001, at);
+      env.gain.linearRampToValueAtTime(velocity * 0.6, at + 0.016);
+      env.gain.exponentialRampToValueAtTime(0.0001, at + 1.1);
+      osc.connect(env);
+      osc.start(at);
+      osc.stop(at + 1.15);
+      burst(at, 0.09, 210, 0.6, velocity * 0.22, 'lowpass', 0.6);
     },
     tick(at, velocity = 0.5, low = false) {
       burst(at, 0.035, low ? 1500 : 2600, 5, velocity * 0.9, 'bandpass', 0.35);

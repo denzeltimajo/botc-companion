@@ -67,24 +67,29 @@ const THEME_B: typeof THEME_A = {
   ],
 };
 
-function waltz(kit: Kit, theme: typeof THEME_A, at: number, voice: 'box' | 'harp' | 'flute' | 'none', padded: boolean) {
+/** Warm strings, a slow waltz on felt piano underneath, and every other time round a melody on top. */
+function waltz(kit: Kit, theme: typeof THEME_A, at: number, voice: 'box' | 'keys' | 'flute' | null) {
   const bar = WALTZ_BEAT * 3;
   theme.chords.forEach((chord, i) => {
     const start = at + i * bar;
-    const [bass, ...upper] = chord.map(n) as [number, ...number[]];
-    kit.pluck(bass, start, 0.62);
-    for (const beat of [1, 2]) upper.forEach((note, k) => kit.pluck(note, start + beat * WALTZ_BEAT + k * 0.014, 0.26));
-    if (padded && i % 2 === 0) kit.pad([bass + 12, ...upper.slice(0, 2)], start, bar * 2, 0.32);
+    const [bass, low, middle, high] = chord.map(n) as [number, number, number, number];
+    kit.keys(bass + 12, start, 0.4);
+    kit.keys(low, start + WALTZ_BEAT, 0.15);
+    kit.keys(i % 2 === 0 ? middle : high, start + WALTZ_BEAT * 2, 0.17);
+    // The strings change with the harmony, and hold a chord that comes twice.
+    if (chord === theme.chords[i - 1]) return;
+    const bars = chord === theme.chords[i + 1] ? 2 : 1;
+    kit.pad([bass + 12, low, middle], start, bar * bars, 0.46, 0.8);
   });
-  if (voice === 'none') return;
+  if (!voice) return;
   let cursor = at;
   for (const bars of theme.melody)
     for (const [name, beats] of bars) {
       const note = n(name);
       const length = beats * WALTZ_BEAT;
-      if (voice === 'box') kit.box(note + 12, cursor, 0.42);
-      else if (voice === 'harp') kit.pluck(note, cursor, 0.6);
-      else kit.flute(note, cursor, length * 0.94, 0.5);
+      if (voice === 'box') kit.box(note + 12, cursor, 0.3);
+      else if (voice === 'keys') kit.keys(note, cursor, 0.42);
+      else kit.flute(note, cursor, length * 0.94, 0.42);
       cursor += length;
     }
 }
@@ -94,19 +99,16 @@ const day: Track = {
   name: 'Town square',
   section: 16 * 3 * WALTZ_BEAT,
   play(kit, section, at) {
+    // People are talking over this, so it leaves them room half of the time.
     switch (section % 6) {
       case 0:
-        return waltz(kit, THEME_A, at, 'box', false);
-      case 1:
-        return waltz(kit, THEME_A, at, 'harp', true);
+        return waltz(kit, THEME_A, at, 'flute');
       case 2:
-        return waltz(kit, THEME_B, at, 'flute', true);
-      case 3:
-        return waltz(kit, THEME_A, at, 'none', true);
+        return waltz(kit, THEME_B, at, 'keys');
       case 4:
-        return waltz(kit, THEME_B, at, 'box', false);
+        return waltz(kit, THEME_A, at, 'box');
       default:
-        return waltz(kit, THEME_A, at, 'flute', true);
+        return waltz(kit, section % 6 === 3 ? THEME_B : THEME_A, at, null);
     }
   },
 };
@@ -146,19 +148,24 @@ const vote: Track = {
   name: 'Show of hands',
   section: 16 * VOTE_BEAT,
   play(kit, section, at) {
-    const low = ['D2', 'D2', 'Eb2', 'D2'].map(n);
-    for (let beat = 0; beat < 16; beat++) {
-      const start = at + beat * VOTE_BEAT;
-      const root = low[Math.floor(beat / 4)]!;
-      if (beat % 2 === 0) kit.heart(start, 0.5);
-      kit.pluck(root, start, 0.55);
-      kit.pluck(root + 12, start + VOTE_BEAT / 2, 0.26);
-      if (section % 2 === 1 && beat % 4 === 3) kit.pluck(root + 19, start + VOTE_BEAT / 2, 0.3);
-    }
-    kit.pad([n('D3'), n('A3')], at, 8 * VOTE_BEAT, 0.4);
-    kit.pad([n('Eb3'), n('Bb3')], at + 8 * VOTE_BEAT, 4 * VOTE_BEAT, 0.42);
-    kit.pad([n('D3'), n('A3'), n('F4')], at + 12 * VOTE_BEAT, 4 * VOTE_BEAT, 0.42);
-    if (section % 2 === 1) [n('A5'), n('Bb5'), n('A5')].forEach((note, i) => kit.box(note, at + (6 + i * 4) * VOTE_BEAT, 0.2));
+    const beat = (count: number) => at + count * VOTE_BEAT;
+    // A heartbeat, and low strings that lean up by the smallest step there is before they sink back.
+    for (let i = 0; i < 16; i += 2) kit.heart(beat(i), 0.5);
+    kit.drum(beat(0), 0.5);
+    kit.drum(beat(8), 0.44);
+    kit.drum(beat(12), 0.36);
+    kit.pad([n('D2'), n('A2'), n('D3')], beat(0), 8 * VOTE_BEAT, 0.9, 1);
+    kit.pad([n('Eb2'), n('Bb2'), n('Eb3')], beat(8), 4 * VOTE_BEAT, 0.9, 1);
+    kit.pad([n('D2'), n('A2'), n('D3')], beat(12), 4 * VOTE_BEAT, 0.9, 1);
+    kit.pad([n('A3'), n('F4')], beat(4), 4 * VOTE_BEAT, 0.42, 1.2);
+    kit.pad([n('Bb3'), n('G4')], beat(8), 4 * VOTE_BEAT, 0.46, 1.2);
+    if (section % 2 === 0) return;
+    for (const [name, from, length] of [
+      ['A4', 1, 5],
+      ['Bb4', 8, 3.5],
+      ['A4', 12, 3.5],
+    ] as const)
+      kit.flute(n(name), beat(from), length * VOTE_BEAT, 0.2);
   },
 };
 
@@ -177,17 +184,18 @@ const dawn: Track = {
     const chord = DAWN_CHORDS[section % DAWN_CHORDS.length]!.map(n);
     kit.pad(chord, at, 8, 0.6);
     const climb = [chord[1]!, chord[2]!, chord[3]!, chord[1]! + 12, chord[2]! + 12, chord[3]! + 12];
-    climb.forEach((note, i) => kit.pluck(note, at + i * 0.5, 0.28 + i * 0.03));
+    climb.forEach((note, i) => kit.keys(note, at + i * 0.55, 0.24 + i * 0.02));
     kit.box(climb[5]! + 12, at + 4 + random() * 0.05, 0.24);
     kit.box(climb[4]! + 12, at + 5.5, 0.18);
   },
 };
 
-const FINALE: string[][] = [
-  ['D3', 'F3', 'A3', 'D4'],
-  ['Bb2', 'F3', 'Bb3', 'D4'],
-  ['G2', 'G3', 'Bb3', 'D4'],
-  ['A2', 'E3', 'A3', 'C#4'],
+/** A chord, and what the flute answers every other time round: note, start and length in seconds. */
+const FINALE: Array<{ chord: string[]; answer: Array<[string, number, number]> }> = [
+  { chord: ['D3', 'F3', 'A3', 'D4'], answer: [['A4', 1, 3], ['F4', 4.2, 3.4]] },
+  { chord: ['Bb2', 'F3', 'Bb3', 'D4'], answer: [['D5', 1, 2], ['C5', 3.1, 1.3], ['Bb4', 4.6, 3.2]] },
+  { chord: ['G2', 'G3', 'Bb3', 'D4'], answer: [['Bb4', 1, 2], ['A4', 3.1, 1.3], ['G4', 4.6, 3.2]] },
+  { chord: ['A2', 'E3', 'A3', 'C#4'], answer: [['E4', 1, 3], ['C#5', 4.2, 3.6]] },
 ];
 
 const finale: Track = {
@@ -195,11 +203,13 @@ const finale: Track = {
   name: 'Last bell',
   section: 9,
   play(kit, section, at) {
-    const chord = FINALE[section % FINALE.length]!.map(n);
-    kit.pad(chord, at, 9, 0.7);
-    kit.pluck(chord[0]! - 12, at, 0.6);
-    chord.slice(1).forEach((note, i) => kit.pluck(note + 12, at + 1.5 + i * 0.75, 0.34));
+    const { chord, answer } = FINALE[section % FINALE.length]!;
+    const [bass, ...upper] = chord.map(n) as [number, ...number[]];
+    kit.pad([bass, ...upper], at, 9, 0.8);
+    kit.keys(bass, at, 0.42);
+    upper.forEach((note, i) => kit.keys(note, at + 1.5 + i * 1.5, 0.28));
     if (section % 2 === 0) kit.bell(n('D3'), at, 0.36, 9);
+    if (section % 8 >= 4) for (const [name, from, length] of answer) kit.flute(n(name), at + from, length, 0.34);
   },
 };
 

@@ -76,7 +76,7 @@
 .join-page__names button[data-taken] {
   color: var(--faint);
   text-decoration: line-through;
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: 2px;
 }
 .join-page__lead {
   margin-top: auto;

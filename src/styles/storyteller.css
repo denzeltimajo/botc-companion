@@ -1757,9 +1757,12 @@ input[type='range']::-moz-range-thumb {
   color: inherit;
   border-color: rgb(222 235 200 / 0.42);
 }
+/* The dead: the name steps back a little, the line through it does not. Seen across a dark room, so it is thick. */
 .card .spot[data-dead] > span {
-  text-decoration: line-through;
-  opacity: 0.7;
+  color: rgb(222 235 200 / 0.74);
+  text-decoration-line: line-through;
+  text-decoration-color: var(--pale);
+  text-decoration-thickness: max(2.5px, 0.16em);
 }
 .card .spot[data-marked] {
   border-color: currentColor;
@@ -1813,7 +1816,13 @@ input[type='range']::-moz-range-thumb {
   opacity: 0.5;
 }
 .reveal[data-dead] .reveal__name {
-  text-decoration: line-through;
+  color: color-mix(in srgb, currentColor 74%, transparent);
+  text-decoration-line: line-through;
+  text-decoration-color: var(--fg);
+  text-decoration-thickness: max(2px, 0.16em);
+}
+.card .reveal[data-dead] .reveal__name {
+  text-decoration-color: var(--pale);
 }
 .reveal[data-team] .reveal__oval,
 .reveal[data-team] small {
