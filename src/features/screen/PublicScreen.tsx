@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { go } from '../../app/router';
 import { useThemeColor, useWakeLock } from '../../app/hooks';
-import { jukebox } from '../../audio';
+import { jukebox, videos } from '../../audio';
 import type { PublicState } from '../../game/publicState';
 import type { ScreenInfo } from '../../net/protocol';
 import { ScreenHost, type HostSnapshot } from '../../net/screenHost';
@@ -12,7 +12,7 @@ import { Scene } from './Scene';
 import { useScreenSound } from './useScreenSound';
 import { useSuspense } from './useSuspense';
 
-const describe = (): ScreenInfo => ({ sound: jukebox.ready, tracks: jukebox.tracks(), aspect: innerWidth / Math.max(1, innerHeight) });
+const describe = (): ScreenInfo => ({ sound: jukebox.ready, tracks: jukebox.tracks(), videos: videos.report(), aspect: innerWidth / Math.max(1, innerHeight) });
 
 /** Scenes lit like the day. Everything else stays black. */
 const isDaylight = (state: PublicState | null): boolean =>
@@ -22,7 +22,9 @@ export function PublicScreen() {
   const [link, setLink] = useState<HostSnapshot>({ status: 'starting', code: '', state: null });
   const [sound, setSound] = useState(jukebox.ready);
   const [menu, setMenu] = useState(false);
+  const [video, setVideo] = useState({ visible: false, waiting: false });
   const host = useRef<ScreenHost | null>(null);
+  const room = useRef<HTMLDivElement>(null);
   const { status, code } = link;
   const state = useSuspense(link.state);
   const daylight = isDaylight(state);
@@ -44,9 +46,24 @@ export function PublicScreen() {
     };
   }, []);
 
+  // YouTube's player may only be heard while it can be seen, so the picture makes room for it.
+  useEffect(() => {
+    videos.onChange = () => {
+      const { visible, waiting } = videos;
+      setVideo((v) => (v.visible === visible && v.waiting === waiting ? v : { visible, waiting }));
+      host.current?.setInfo(describe());
+    };
+    videos.attach(room.current);
+    return () => {
+      videos.onChange = () => undefined;
+      videos.attach(null);
+    };
+  }, []);
+
   // Browsers keep a page silent until someone touches it. Any tap or key will do.
   useEffect(() => {
     const unlock = async () => {
+      videos.nudge();
       if (await jukebox.unlock()) {
         setSound(true);
         host.current?.setInfo(describe());
@@ -67,8 +84,16 @@ export function PublicScreen() {
   };
 
   return (
-    <main className="screen grain" data-theme={daylight ? 'day' : 'night'} data-scene={state?.scene ?? 'join'}>
-      {state ? <Scene state={state} /> : <Join link={link} />}
+    <main className="screen grain" data-theme={daylight ? 'day' : 'night'} data-scene={state?.scene ?? 'join'} data-video={video.visible ? '' : undefined}>
+      <div className="screen__stage">{state ? <Scene state={state} /> : <Join link={link} />}</div>
+
+      {/* Always in the same place, because a player that is moved starts all over. */}
+      <div className="screen__video" ref={room} />
+      {video.visible && video.waiting && (
+        <p className="screen__tap micro" role="status">
+          Tap the video once to start the music
+        </p>
+      )}
 
       {state?.practice && <p className="screen__practice micro">Practice</p>}
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { jukebox } from '../../audio';
+import { jukebox, videos } from '../../audio';
 import { scoreFor } from '../../game/music';
 import type { PublicScene, PublicState } from '../../game/publicState';
+import { videoOf } from '../../game/youtube';
 
 const nameOf = (state: PublicState, id: string): string => {
   const index = state.seats.findIndex((s) => s.id === id);
@@ -47,13 +48,16 @@ export function useScreenSound(state: PublicState | null): void {
     before.current = state;
     if (!state) {
       jukebox.play(null);
+      videos.play(null, 0);
       return;
     }
 
-    const { track, volume } = state.music;
-    jukebox.setVolume(volume);
+    const { track, volume, retry } = state.music;
     // The storyteller's phone says what to play. One that still runs an older version may leave it to the screen.
-    jukebox.play(track === 'auto' ? scoreFor(state.scene) : track);
+    const piece = track === 'auto' ? scoreFor(state.scene) : track;
+    const link = videoOf(piece) !== null;
+    jukebox.play(link ? null : piece, volume);
+    videos.play(link ? piece : null, volume, retry);
 
     // The first picture after joining is not news.
     if (!last) return;
@@ -90,5 +94,11 @@ export function useScreenSound(state: PublicState | null): void {
     return () => clearTimeout(alarm);
   }, [timer]);
 
-  useEffect(() => () => jukebox.play(null), []);
+  useEffect(
+    () => () => {
+      jukebox.play(null);
+      videos.play(null, 0);
+    },
+    [],
+  );
 }

@@ -2,9 +2,10 @@ import { produce, setAutoFreeze } from 'immer';
 import { useSyncExternalStore } from 'react';
 import type { ShowCard } from '../game/cards';
 import { createGame, keepTold } from '../game/game';
-import { savedMusic } from '../game/music';
+import { savedMusic, savedVolumes } from '../game/music';
 import { defaultControls, type ScreenControls } from '../game/publicState';
 import { ROLE_IDS, type Game, type RoleId } from '../game/types';
+import { videoOf } from '../game/youtube';
 
 setAutoFreeze(true);
 
@@ -149,6 +150,14 @@ export const useGame = <S>(select: (game: Game) => S): S => gameStore.use((s) =>
 
 // Settings --------------------------------------------------------------------------------------
 
+/** A video or a playlist on YouTube, for use as music. */
+export interface MusicLink {
+  /** See `game/youtube`. */
+  id: string;
+  /** Empty until the screen has found out. */
+  name: string;
+}
+
 export interface Settings {
   /** Characters in this game as far as the players know: the ones listed in their guide. */
   enabled: RoleId[];
@@ -168,6 +177,8 @@ export interface Settings {
   glow: number;
   /** Turns the storyteller's own ring, 0 to 1 clockwise. */
   turn: number;
+  /** Music from YouTube, listed after the app's own. */
+  links: MusicLink[];
   controls: ScreenControls;
   /** Last public screen, for rejoining. */
   screenCode: string;
@@ -187,6 +198,7 @@ const defaultSettings = (): Settings => ({
   count: 'hand',
   glow: 0.6,
   turn: 0,
+  links: [],
   controls: defaultControls(),
   screenCode: '',
   toured: false,
@@ -201,7 +213,8 @@ function loadSettings(): Settings {
     ...saved,
     enabled: Array.isArray(saved.enabled) ? ROLE_IDS.filter((id) => saved.enabled!.includes(id) || id === 'imp') : base.enabled,
     leftOut: Array.isArray(saved.leftOut) ? ROLE_IDS.filter((id) => saved.leftOut!.includes(id) && id !== 'imp') : base.leftOut,
-    controls: { ...base.controls, ...saved.controls, music: savedMusic(saved.controls), timer: null },
+    links: Array.isArray(saved.links) ? saved.links.filter((l) => isObject(l) && typeof l.id === 'string' && typeof l.name === 'string' && videoOf(l.id) !== null) : base.links,
+    controls: { ...base.controls, ...saved.controls, music: savedMusic(saved.controls), volumes: savedVolumes(saved.controls), timer: null },
   };
 }
 
@@ -248,6 +261,20 @@ export function allowRoles(ids: readonly RoleId[], allowed: boolean): void {
     leftOut: ROLE_IDS.filter((id) => (changes(id) ? !allowed : leftOut.includes(id))),
     enabled: allowed ? ROLE_IDS.filter((id) => enabled.includes(id) || changes(id)) : enabled,
   });
+}
+
+/** Adds a link to the list of music. */
+export function addLink(id: string, name: string): void {
+  const { links } = settingsStore.get();
+  setSettings({ links: links.some((l) => l.id === id) ? links.map((l) => (l.id === id ? { id, name: name || l.name } : l)) : [...links, { id, name }] });
+}
+
+/** Takes a link off the list. Wherever it was playing, the app's own music comes back. */
+export function removeLink(id: string): void {
+  const { links, controls } = settingsStore.get();
+  const own = defaultControls().music;
+  const { night, day } = controls.music;
+  setSettings({ links: links.filter((l) => l.id !== id), controls: { ...controls, music: { night: night === id ? own.night : night, day: day === id ? own.day : day } } });
 }
 
 /** Shows characters in the players' guide, or takes them out of it. */

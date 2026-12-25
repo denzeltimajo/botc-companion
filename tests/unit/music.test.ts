@@ -2,25 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { TRACKS } from '../../src/audio/tracks';
 import type { ShowCard } from '../../src/game/cards';
 import { endGame, startDay, startNight } from '../../src/game/game';
-import { defaultMusic, playable, savedMusic, scoreFor, type MusicChoices } from '../../src/game/music';
+import { defaultMusic, defaultVolumes, playable, savedMusic, savedVolumes, scoreFor, type MusicChoices } from '../../src/game/music';
 import { defaultControls, toPublicState, type ScreenControls } from '../../src/game/publicState';
 import { seededRng } from '../../src/game/random';
+import type { Lesson } from '../../src/game/lessons';
 import type { Game } from '../../src/game/types';
 import { ALL, table } from './helpers';
 
 const OWN = TRACKS.map((t) => t.id);
-const playing = (game: Game, music: MusicChoices, more: { scene?: ScreenControls['scene']; card?: ShowCard; tracks?: string[] | null } = {}) =>
+type More = { scene?: ScreenControls['scene']; card?: ShowCard; tracks?: string[] | null; controls?: Partial<ScreenControls>; lesson?: Lesson };
+const sound = (game: Game, music: MusicChoices, more: More = {}) =>
   toPublicState(
     game,
-    { ...defaultControls(), scene: more.scene ?? 'auto', music },
-    { card: more.card ?? null, guide: '', tips: true, joinUrl: null, lesson: null, tracks: more.tracks === undefined ? OWN : more.tracks, now: 0, tokenLabel: (k) => k },
-  ).music.track;
+    { ...defaultControls(), ...more.controls, scene: more.scene ?? 'auto', music },
+    { card: more.card ?? null, guide: '', tips: true, joinUrl: null, lesson: more.lesson ?? null, tracks: more.tracks === undefined ? OWN : more.tracks, now: 0, tokenLabel: (k) => k },
+  ).music;
+const playing = (game: Game, music: MusicChoices, more: More = {}) => sound(game, music, more).track;
 
 /** Every moment of a game in order, and what plays there. */
-function evening(music: MusicChoices, more: Parameters<typeof playing>[2] = {}): Record<string, string | null> {
+const evening = (music: MusicChoices, more: More = {}) => through((game, extra) => playing(game, music, { ...more, ...extra }));
+
+function through<T>(at: (game: Game, extra: More) => T): Record<string, T> {
   const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');
-  const heard: Record<string, string | null> = {};
-  const listen = (moment: string, extra = {}) => (heard[moment] = playing(game, music, { ...more, ...extra }));
+  const heard: Record<string, T> = {};
+  const listen = (moment: string, extra: More = {}) => (heard[moment] = at(game, extra));
   listen('before');
   startNight(game, ALL, seededRng(1));
   listen('night');
@@ -96,6 +101,38 @@ describe('music for night and day', () => {
     expect(savedMusic({ track: null })).toEqual({ night: null, day: null });
     expect(savedMusic({ track: 'vote' })).toEqual({ night: 'vote', day: 'vote' });
     expect(savedMusic({ track: 'vote', music: { night: 'night', day: null } })).toEqual({ night: 'night', day: null });
+  });
+
+  it('has a volume for the night and one for everything else', () => {
+    const loud = through((game, extra) => sound(game, defaultMusic(), { ...extra, controls: { volumes: { night: 0.9, day: 0.2 } } }).volume);
+    for (const [moment, volume] of Object.entries(loud)) expect([moment, volume]).toEqual([moment, ['night', 'card', 'second night'].includes(moment) ? 0.9 : 0.2]);
+  });
+
+  it('is muted from the morning until nightfall if the storyteller likes, and never at any other time', () => {
+    const controls = { volumes: { night: 0.7, day: 0.5 }, muteDay: true };
+    const heard = through((game, extra) => sound(game, defaultMusic(), { ...extra, controls }));
+    for (const moment of ['wake', 'news', 'day', 'vote', 'execution', 'ongoing']) expect([moment, heard[moment]!.volume]).toEqual([moment, 0]);
+    for (const [moment, volume] of [['before', 0.5], ['night', 0.7], ['card', 0.7], ['second night', 0.7], ['over', 0.5]] as const) expect([moment, heard[moment]!.volume]).toEqual([moment, volume]);
+    // The piece stays the same, so it can go on where it was.
+    expect(Object.values(heard).map((s) => s.track)).toEqual(Object.values(evening(defaultMusic())));
+  });
+
+  it('carries over the one volume an older version saved', () => {
+    expect(savedVolumes(undefined)).toEqual(defaultVolumes());
+    expect(savedVolumes({ volume: 0.35 })).toEqual({ night: 0.35, day: 0.35 });
+    expect(savedVolumes({ volume: 0 })).toEqual({ night: 0, day: 0 });
+    expect(savedVolumes({ volume: 0.35, volumes: { day: 0.1 } })).toEqual({ night: defaultVolumes().night, day: 0.1 });
+  });
+
+  it('plays a link like any other piece, and keeps it away from tutorials', () => {
+    const [night, day] = ['youtube:dQw4w9WgXcQ', 'youtube:list:PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf'];
+    const heard = evening({ night, day }, { tracks: [...OWN, night, day] });
+    for (const [moment, track] of Object.entries(heard)) expect([moment, track]).toEqual([moment, ['night', 'card', 'second night'].includes(moment) ? night : day]);
+    // One that cannot be played gives way to the app's own music.
+    expect(evening({ night, day }, { tracks: [...OWN, day] })).toMatchObject({ night: 'night', day });
+    const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');
+    const lesson: Lesson = { deck: 'intro', at: 0, picks: [] };
+    expect(playing(game, { night, day }, { tracks: [...OWN, night, day], lesson })).toBeNull();
   });
 
   it('knows what belongs to a picture sent by an older phone', () => {

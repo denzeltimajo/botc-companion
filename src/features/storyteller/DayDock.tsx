@@ -197,9 +197,11 @@ export function DayDock() {
   return (
     <Panel>
       <header className="dock__head">
-        <span className="micro">
-          Day {game.cycle} <span className="dim">· {alivePlayers(game).length} alive</span>
-        </span>
+        <MuteDay>
+          <span className="micro">
+            Day {game.cycle} <span className="dim">· {alivePlayers(game).length} alive</span>
+          </span>
+        </MuteDay>
         <Timer />
       </header>
       <h2 className="caps dock__line">
@@ -256,6 +258,24 @@ export function DayDock() {
         </ul>
       )}
     </Panel>
+  );
+}
+
+/** Silence for the discussion, within reach while it goes on. The day's number gives way to it, because the table shows that too. */
+function MuteDay({ children }: { children: React.ReactNode }) {
+  const practicing = usePracticing();
+  const linked = linkStore.use((l) => l.status === 'linked') && !practicing;
+  const { muteDay, music } = useSettings((s) => s.controls);
+  if (!linked || music.day === null) return children;
+  return (
+    <Pill
+      icon={muteDay ? 'mute' : 'volume'}
+      active={muteDay}
+      label={muteDay ? 'The music is muted during the day. Turn it on again' : 'Mute the music during the day'}
+      onClick={() => setControls({ muteDay: !muteDay })}
+    >
+      {muteDay ? 'Muted' : 'Mute'}
+    </Pill>
   );
 }
 

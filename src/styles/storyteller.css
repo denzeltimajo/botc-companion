@@ -1860,9 +1860,12 @@ button.corner--tr {
   font-size: clamp(14.5px, 4.7vw, 24px);
 }
 .tracks li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   border-bottom: 1px solid var(--hair);
 }
-.tracks button {
+.tracks li > button:first-child {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1870,6 +1873,22 @@ button.corner--tr {
   min-height: 46px;
   font-size: 23px;
   color: var(--dim);
+}
+.tracks li > .icon-button {
+  margin-right: -10px;
+  color: var(--dim);
+}
+/* Some videos have a name as long as a story. */
+.tracks .caps {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.trouble {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
 }
 .tracks button small {
   display: block;
@@ -1884,7 +1903,7 @@ button.corner--tr {
   overflow-wrap: anywhere;
   text-align: left;
 }
-.tracks button[aria-pressed='true'] {
+.tracks li > button[aria-pressed='true'] {
   color: var(--accent);
 }
 .tracks button[aria-pressed='true'] .caps {

@@ -44,10 +44,33 @@ export type ToStoryteller =
   | { t: 'busy' }
   | { t: 'bye' };
 
+export type VideoProblem =
+  /** The browser wants somebody to tap the video first. */
+  | 'tap'
+  /** Deleted, private, or never there. */
+  | 'missing'
+  /** Its owner only lets it play on YouTube itself. */
+  | 'forbidden'
+  /** The screen cannot reach YouTube. */
+  | 'offline'
+  /** The player gave up for another reason. */
+  | 'broken';
+
+/** How the screen is getting on with a link to YouTube. */
+export interface VideoInfo {
+  /** As in the list of music, see `game/youtube`. */
+  id: string;
+  /** Null until YouTube has said so. */
+  title: string | null;
+  problem: VideoProblem | null;
+}
+
 export interface ScreenInfo {
   /** Browsers only play sound after someone has touched the page. */
   sound: boolean;
   tracks: TrackInfo[];
+  /** The links it has tried so far. Missing on a screen that runs an older version and cannot play any. */
+  videos?: VideoInfo[];
   /** Width divided by height, so the phone can preview the real layout. */
   aspect: number;
 }

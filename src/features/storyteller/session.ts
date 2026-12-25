@@ -1,4 +1,4 @@
-import { act, asideStore, createStore, enabledRoles, gameStore, realGame, setSettings, settingsStore, showingStore, type Showing } from '../../app/store';
+import { act, asideStore, createStore, enabledRoles, gameStore, realGame, setSettings, settingsStore, showingStore, type MusicLink, type Showing } from '../../app/store';
 import type { ShowCard } from '../../game/cards';
 import { TOKEN_LABEL } from '../../game/effects';
 import { guideUrl } from '../../game/guideLink';
@@ -8,6 +8,8 @@ import { toPracticeState, toPublicState } from '../../game/publicState';
 import { secureRng } from '../../game/random';
 import { seatName } from '../../game/seating';
 import type { Answer, TokenKind } from '../../game/types';
+import { tidyTitle } from '../../game/youtube';
+import type { ScreenInfo } from '../../net/protocol';
 import { ScreenLink, type LinkSnapshot } from '../../net/screenLink';
 import { lessonStore, placeStore, tutorialOnScreen } from './lesson';
 import { openTableUrl, tableStore } from './table';
@@ -38,9 +40,25 @@ let link: ScreenLink | null = null;
 export const screenLink = (): ScreenLink =>
   (link ??= new ScreenLink((snapshot) => {
     linkStore.set(snapshot);
+    if (snapshot.info) learnNames(snapshot.info);
     // The next screen shows another code, so there is nothing left to look for.
     if (snapshot.status === 'closed') setSettings({ screenCode: '' });
   }));
+
+/** YouTube tells the screen what a video is called, and the screen tells this phone. */
+function learnNames(info: ScreenInfo): void {
+  const { links } = settingsStore.get();
+  const nameOf = (link: MusicLink) => tidyTitle(info.videos?.find((v) => v.id === link.id)?.title ?? '') || link.name;
+  if (links.some((l) => nameOf(l) !== l.name)) setSettings({ links: links.map((l) => ({ ...l, name: nameOf(l) })) });
+}
+
+/** Everything the screen can play, or null while that is not known. A video that only waits for a tap counts, because it will. */
+export function playableOn(info: ScreenInfo | null): string[] | null {
+  if (!info) return null;
+  const { videos } = info;
+  const links = videos ? settingsStore.get().links.filter((l) => !videos.some((v) => v.id === l.id && v.problem !== null && v.problem !== 'tap')) : [];
+  return [...info.tracks, ...links].map(({ id }) => id);
+}
 
 /** Sends the public picture whenever anything in it could have changed. Returns a function that stops. */
 export function startBroadcast(): () => void {
@@ -55,7 +73,7 @@ export function startBroadcast(): () => void {
     const extras = {
       guide: currentGuideUrl(),
       tips,
-      tracks: linkStore.get().info?.tracks.map((t) => t.id) ?? null,
+      tracks: playableOn(linkStore.get().info),
       now: Date.now(),
       tokenLabel: (kind: string) => TOKEN_LABEL[kind as TokenKind],
     };

@@ -39,6 +39,8 @@
           'error',
           ({ target }) => {
             if (!(target instanceof HTMLScriptElement || (target instanceof HTMLLinkElement && target.rel === 'stylesheet'))) return;
+            // Music from YouTube is asked for from YouTube. The game does without it if it has to.
+            if (new URL(target.src || target.href, location.href).origin !== location.origin) return;
             incomplete = true;
             if (window.belfry.again()) return;
             const box = document.createElement('div');

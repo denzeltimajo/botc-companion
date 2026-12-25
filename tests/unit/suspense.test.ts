@@ -6,7 +6,7 @@ import { seededRng } from '../../src/game/random';
 import { ALL, seat, table } from './helpers';
 
 const picture = (game: Parameters<typeof toPublicState>[0], volume = 0.7, suspense = true): PublicState =>
-  toPublicState(game, { ...defaultControls(), volume, suspense }, { card: null, guide: '', tips: true, joinUrl: null, lesson: null, tracks: null, now: 0, tokenLabel: (k) => k });
+  toPublicState(game, { ...defaultControls(), volumes: { night: volume, day: volume }, suspense }, { card: null, guide: '', tips: true, joinUrl: null, lesson: null, tracks: null, now: 0, tokenLabel: (k) => k });
 
 /** The end of a day on which `seatId` is executed. */
 function dusk(seatId: string | null) {

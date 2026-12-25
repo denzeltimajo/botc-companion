@@ -2,7 +2,7 @@ import type { ShowCard } from './cards';
 import { mayLook } from './claims';
 import { hasNominated, onTheBlock, votesNeeded, wasNominated } from './day';
 import type { Lesson } from './lessons';
-import { defaultMusic, trackFor, type Moment, type MusicChoices } from './music';
+import { defaultMusic, defaultVolumes, halfOf, trackFor, type Moment, type MusicChoices, type Volumes } from './music';
 import { nightSteps } from './night';
 import { knowsCharacter, players } from './seating';
 import type { Win, Game, RoleId } from './types';
@@ -46,7 +46,7 @@ export interface PublicState {
   practice: boolean;
   timer: { left: number; running: boolean } | null;
   /** What to play right now. Null is silence. */
-  music: { track: string | null; volume: number };
+  music: { track: string | null; volume: number; retry?: number };
   voice: boolean;
   /** Goes up each time the storyteller rings the bell. */
   bell: number;
@@ -119,7 +119,11 @@ export interface ScreenControls {
   message: string;
   timer: { endsAt: number | null; left: number } | null;
   music: MusicChoices;
-  volume: number;
+  volumes: Volumes;
+  /** No music from the morning until nightfall, so that everybody can hear each other. */
+  muteDay: boolean;
+  /** Goes up when the screen should have another try at a video that did not play. */
+  retry: number;
   voice: boolean;
   bell: number;
   stepMs: number;
@@ -136,7 +140,9 @@ export const defaultControls = (): ScreenControls => ({
   message: '',
   timer: null,
   music: defaultMusic(),
-  volume: 0.7,
+  volumes: defaultVolumes(),
+  muteDay: false,
+  retry: 0,
   voice: false,
   bell: 0,
   stepMs: 1500,
@@ -181,7 +187,7 @@ interface Extras {
 export const toPracticeState = (game: Game, card: ShowCard | null, controls: ScreenControls, extras: Omit<Extras, 'card' | 'joinUrl' | 'lesson'>): PublicState => ({
   ...toPublicState(game, { ...controls, scene: 'auto', timer: null }, { ...extras, card, joinUrl: null, lesson: null }),
   practice: true,
-  music: { track: null, volume: controls.volume },
+  music: { track: null, volume: controls.volumes.night, retry: controls.retry },
 });
 
 export function toPublicState(game: Game, controls: ScreenControls, extras: Extras): PublicState {
@@ -253,7 +259,12 @@ export function toPublicState(game: Game, controls: ScreenControls, extras: Extr
         }
       : null,
     // Goes by the game, not by the picture, so the QR code or a message can stay up from night to day.
-    music: { track: trackFor(scene === 'lesson' ? scene : auto, controls.music, extras.tracks), volume: controls.volume },
+    music: {
+      track: trackFor(scene === 'lesson' ? scene : auto, controls.music, extras.tracks),
+      // Muted, a piece goes on without being heard, and is back at once when it is wanted again.
+      volume: controls.muteDay && game.stage === 'day' ? 0 : controls.volumes[halfOf(auto)],
+      retry: controls.retry,
+    },
     voice: controls.voice,
     bell: controls.bell,
   };

@@ -5,8 +5,7 @@ import { TRACKS, trackById, type Track } from './tracks';
 export type Cue = 'bell' | 'nightfall' | 'wake' | 'tick' | 'tock' | 'hand' | 'nominate' | 'toll' | 'quiet' | 'suspense' | 'onward' | 'good' | 'evil';
 
 interface Voice {
-  id: string;
-  gain: GainNode;
+  turn(volume: number): void;
   stop(): void;
 }
 
@@ -58,6 +57,8 @@ const CUES: Record<Cue, (kit: Kit, at: number) => void> = {
 
 /** Music and sounds for the public screen. Silent until `unlock` runs inside a tap or click. */
 export class Jukebox {
+  /** The music makes room for a voice, or is back. For whatever else is playing. */
+  onDuck: (level: number) => void = () => undefined;
   private ctx: AudioContext | null = null;
   private musicBus: GainNode | null = null;
   private cues: Kit | null = null;
@@ -81,7 +82,6 @@ export class Jukebox {
       limiter.release.value = 0.25;
       limiter.connect(ctx.destination);
       const music = ctx.createGain();
-      music.gain.value = this.volume;
       music.connect(limiter);
       const cues = ctx.createGain();
       cues.gain.value = 0.9;
@@ -115,14 +115,13 @@ export class Jukebox {
     }
   }
 
-  setVolume(volume: number): void {
+  /** Crossfades to another piece, or to silence. Each keeps its own volume, so a loud night never lifts the day's music as it fades. */
+  play(id: string | null, volume = this.volume): void {
     this.volume = Math.max(0, Math.min(1, volume));
-    if (this.ctx && this.musicBus) this.musicBus.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.12);
-  }
-
-  /** Crossfades to another piece, or to silence. */
-  play(id: string | null): void {
-    if (id === this.wanted) return;
+    if (id === this.wanted) {
+      this.voice?.turn(this.volume);
+      return;
+    }
     this.wanted = id;
     if (!this.ctx) return;
     this.voice?.stop();
@@ -144,7 +143,8 @@ export class Jukebox {
     const voice = voices.find((v) => v.lang === 'en-GB') ?? voices[0];
     if (voice) line.voice = voice;
     const duck = (level: number) => {
-      if (this.ctx && this.musicBus) this.musicBus.gain.setTargetAtTime(this.volume * level, this.ctx.currentTime, 0.2);
+      if (this.ctx && this.musicBus) this.musicBus.gain.setTargetAtTime(level, this.ctx.currentTime, 0.2);
+      this.onDuck(level);
     };
     line.onstart = () => duck(0.3);
     line.onend = () => duck(1);
@@ -166,15 +166,16 @@ export class Jukebox {
     const { ctx, musicBus } = this;
     if (!ctx || !musicBus) return;
     const gain = ctx.createGain();
+    const level = ctx.createGain();
     gain.gain.setValueAtTime(0, ctx.currentTime);
     gain.gain.linearRampToValueAtTime(1, ctx.currentTime + FADE);
-    gain.connect(musicBus);
+    level.gain.value = this.volume;
+    gain.connect(level).connect(musicBus);
     const track = trackById(id);
     const file = this.files.get(id);
     const halt = track ? playTrack(ctx, gain, track) : file ? playFile(ctx, gain, file.url) : () => undefined;
     this.voice = {
-      id,
-      gain,
+      turn: (volume) => level.gain.setTargetAtTime(volume, ctx.currentTime, 0.12),
       stop: () => {
         const now = ctx.currentTime;
         gain.gain.cancelScheduledValues(now);
@@ -183,6 +184,7 @@ export class Jukebox {
         setTimeout(() => {
           halt();
           gain.disconnect();
+          level.disconnect();
         }, FADE * 1000 + 100);
       },
     };
