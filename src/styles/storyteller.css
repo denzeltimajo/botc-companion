@@ -126,15 +126,17 @@
 .title .micro {
   color: var(--accent);
 }
-.title > .icon-button {
+.title__corner {
   position: absolute;
   top: 0;
-  right: -10px;
-}
-.title > .pill {
-  position: absolute;
-  top: 4px;
   right: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.title__corner .icon-button:last-child {
+  margin-right: -10px;
 }
 .page__next {
   position: sticky;
@@ -1127,6 +1129,30 @@ button.corner--tr {
 .dock__line {
   font-size: 32px;
   line-height: 0.98;
+}
+/* The buttons at its end are taller than the line, and must not push the panel apart. */
+.headline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.headline > h2 {
+  flex: 1;
+  min-width: 0;
+}
+.headline > .icon-button {
+  margin-block: -7px;
+}
+.headline > .icon-button:last-child {
+  margin-right: -8px;
+}
+@media (max-width: 380px) {
+  .headline > .dock__title {
+    font-size: 40px;
+  }
+  .headline > .dock__line {
+    font-size: 27px;
+  }
 }
 .dock__foot {
   position: sticky;

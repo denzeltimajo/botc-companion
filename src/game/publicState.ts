@@ -120,7 +120,7 @@ export interface ScreenControls {
   timer: { endsAt: number | null; left: number } | null;
   music: MusicChoices;
   volumes: Volumes;
-  /** No music from the morning until nightfall, so that everybody can hear each other. */
+  /** The day's music is muted, wherever it would play, so that everybody can hear each other. The night has its own. */
   muteDay: boolean;
   /** Goes up when the screen should have another try at a video that did not play. */
   retry: number;
@@ -262,7 +262,7 @@ export function toPublicState(game: Game, controls: ScreenControls, extras: Extr
     music: {
       track: trackFor(scene === 'lesson' ? scene : auto, controls.music, extras.tracks),
       // Muted, a piece goes on without being heard, and is back at once when it is wanted again.
-      volume: controls.muteDay && game.stage === 'day' ? 0 : controls.volumes[halfOf(auto)],
+      volume: controls.muteDay && halfOf(auto) === 'day' ? 0 : controls.volumes[halfOf(auto)],
       retry: controls.retry,
     },
     voice: controls.voice,

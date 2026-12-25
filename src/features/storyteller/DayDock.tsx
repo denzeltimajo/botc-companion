@@ -27,6 +27,7 @@ import type { Game } from '../../game/types';
 import { Cta, IconButton, Pill, Segments, Whisper } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { formatTime } from '../../ui/time';
+import { Headline, MuteDay } from './MuteDay';
 import { linkStore } from './session';
 
 /** What the storyteller is in the middle of doing by day. */
@@ -81,7 +82,7 @@ export function DayDock() {
   if (day.morning === 'wake')
     return (
       <Panel>
-        <h2 className="display dock__title">Good morning</h2>
+        <Headline big>Good morning</Headline>
         <p className="dim">Ask everyone to open their eyes.{game.cycle === 1 && ' From now on, characters only show while you hold the eye in the corner.'}</p>
         <Whisper idle="Hold to see who died">
           {game.night.deaths.length === 0 ? 'Nobody died in the night.' : `Died in the night: ${list(game, game.night.deaths)}.`}
@@ -95,9 +96,9 @@ export function DayDock() {
   if (win && (day.morning === 'news' || day.execution || !day.vote))
     return (
       <Panel>
-        <h2 className="caps dock__line">
+        <Headline>
           {day.execution?.seat ? <>{seatName(game, day.execution.seat)} was <em>executed</em></> : day.morning === 'news' ? <DeathNews game={game} /> : 'Something has happened'}
-        </h2>
+        </Headline>
         <Whisper idle="Hold to see who has won">{`${win.team === 'good' ? 'Good' : 'Evil'} wins. ${win.reason}`}</Whisper>
         <Cta icon="bell" onClick={() => act('End the game', (g) => endGame(g, win))}>
           End <em>the game</em>
@@ -119,9 +120,9 @@ export function DayDock() {
   if (day.morning === 'news')
     return (
       <Panel>
-        <h2 className="caps dock__line">
+        <Headline>
           <DeathNews game={game} />
-        </h2>
+        </Headline>
         <Cta onClick={() => act('Open the day', openDay)}>
           Open <em>the day</em>
         </Cta>
@@ -133,7 +134,7 @@ export function DayDock() {
   if (day.execution)
     return (
       <Panel>
-        <h2 className="caps dock__line">
+        <Headline>
           {day.goesOn ? (
             <>
               The game <em>goes on</em>
@@ -147,7 +148,7 @@ export function DayDock() {
               Nobody <em>was executed</em>
             </>
           )}
-        </h2>
+        </Headline>
         {day.goesOn ? (
           <p className="dim">{suspense ? 'The screen asks whether it is over, lets them wait, and then says not yet.' : 'The screen says that nobody has won yet.'}</p>
         ) : day.execution.seat ? (
@@ -162,7 +163,7 @@ export function DayDock() {
   if (task.kind === 'nominate')
     return (
       <Panel>
-        <h2 className="caps dock__line">
+        <Headline>
           {task.by ? (
             <>
               {seatName(game, task.by)} <em>nominates…</em>
@@ -172,7 +173,7 @@ export function DayDock() {
               Who is <em>nominating?</em>
             </>
           )}
-        </h2>
+        </Headline>
         <p className="dim">
           {task.by
             ? hasNominated(game, task.by)
@@ -197,14 +198,12 @@ export function DayDock() {
   return (
     <Panel>
       <header className="dock__head">
-        <MuteDay>
-          <span className="micro">
-            Day {game.cycle} <span className="dim">· {alivePlayers(game).length} alive</span>
-          </span>
-        </MuteDay>
+        <span className="micro">
+          Day {game.cycle} <span className="dim">· {alivePlayers(game).length} alive</span>
+        </span>
         <Timer />
       </header>
-      <h2 className="caps dock__line">
+      <Headline>
         {quietSoFar ? (
           <>
             Let them <em>talk first</em>
@@ -222,7 +221,7 @@ export function DayDock() {
             Nobody is <em>about to die</em>
           </>
         )}
-      </h2>
+      </Headline>
       <p className="dim">
         {quietSoFar
           ? 'They may walk around and whisper. When it is time, call them back and ask who wants to nominate.'
@@ -258,24 +257,6 @@ export function DayDock() {
         </ul>
       )}
     </Panel>
-  );
-}
-
-/** Silence for the discussion, within reach while it goes on. The day's number gives way to it, because the table shows that too. */
-function MuteDay({ children }: { children: React.ReactNode }) {
-  const practicing = usePracticing();
-  const linked = linkStore.use((l) => l.status === 'linked') && !practicing;
-  const { muteDay, music } = useSettings((s) => s.controls);
-  if (!linked || music.day === null) return children;
-  return (
-    <Pill
-      icon={muteDay ? 'mute' : 'volume'}
-      active={muteDay}
-      label={muteDay ? 'The music is muted during the day. Turn it on again' : 'Mute the music during the day'}
-      onClick={() => setControls({ muteDay: !muteDay })}
-    >
-      {muteDay ? 'Muted' : 'Mute'}
-    </Pill>
   );
 }
 
@@ -367,9 +348,9 @@ function VotePanel({ game }: { game: Game }) {
   if (vote.stage === 'ready' || vote.stage === 'who')
     return (
       <Panel>
-        <h2 className="caps dock__line">
+        <Headline>
           {by} <em>nominates</em> {seatName(game, target)}
-        </h2>
+        </Headline>
         {(vote.by && hasNominated(game, vote.by)) || wasNominated(game, target) ? (
           <p className="dim">{wasNominated(game, target) ? `${seatName(game, target)} was already nominated today.` : `${by} already nominated today.`}</p>
         ) : null}
@@ -408,12 +389,9 @@ function VotePanel({ game }: { game: Game }) {
     const spent = vote.votes.filter(dead).map((id) => seatName(game, id));
     return (
       <Panel>
-        <div className="line">
-          <h2 className="caps dock__line">
-            Count <em>the hands</em>
-          </h2>
-          <IconButton icon="close" caption="Discard" label="Discard this nomination" onClick={cancel} />
-        </div>
+        <Headline aside={<IconButton icon="close" caption="Discard" label="Discard this nomination" onClick={cancel} />}>
+          Count <em>the hands</em>
+        </Headline>
         <p>
           Point at everyone in turn, {seatName(game, vote.order[0])} first and {seatName(game, vote.order[last])} last. Tap the seats of those who vote.
         </p>
@@ -436,8 +414,11 @@ function VotePanel({ game }: { game: Game }) {
           <span className="micro">
             {seatName(game, target)} <span className="dim">· {vote.votes.length} of {needed} votes</span>
           </span>
-          <span className="micro dim">
-            {Math.max(0, vote.cursor + 1)} / {last + 1}
+          <span className="headline">
+            <span className="micro dim">
+              {Math.max(0, vote.cursor + 1)} / {last + 1}
+            </span>
+            <MuteDay />
           </span>
         </header>
         <button
@@ -485,9 +466,9 @@ function VotePanel({ game }: { game: Game }) {
 
   return (
     <Panel>
-      <h2 className="caps dock__line">
+      <Headline>
         {seatName(game, target)}: <em>{count(tally)}</em>
-      </h2>
+      </Headline>
       <p className="dim">
         {verdictSoFar === 'enough' ? 'Enough. They are about to die.' : verdictSoFar === 'tie' ? 'A tie. Nobody is about to die.' : `Not enough. ${needed} needed.`} Tap seats to correct the count.
       </p>
@@ -542,7 +523,7 @@ function ShotPanel({ game, task }: { game: Game; task: Extract<DayTask, { kind: 
   };
   return (
     <Panel>
-      <h2 className="caps dock__line">
+      <Headline>
         {!by ? (
           <>
             Who <em>takes the shot?</em>
@@ -556,7 +537,7 @@ function ShotPanel({ game, task }: { game: Game; task: Extract<DayTask, { kind: 
             {seatName(game, by)} <em>shoots</em> {seatName(game, target)}
           </>
         )}
-      </h2>
+      </Headline>
       {by && target ? (
         <>
           <Whisper idle="Hold to see what happens">{slayerShot(game, by, target).note}</Whisper>
@@ -585,7 +566,7 @@ function EndingPanel({ game, pick }: { game: Game; pick: string | null }) {
   const seat = seatById(game, pick);
   return (
     <Panel>
-      <h2 className="caps dock__line">
+      <Headline>
         {seat ? (
           <>
             {seatName(game, seat.id)} <em>is executed</em>
@@ -595,7 +576,7 @@ function EndingPanel({ game, pick }: { game: Game; pick: string | null }) {
             Nobody <em>is executed</em>
           </>
         )}
-      </h2>
+      </Headline>
       <p className="dim">{seat ? 'Tap another seat to change this, or the same seat for nobody.' : 'Tap a seat to execute someone after all.'}</p>
       <Cta
         icon={seat ? 'blade' : 'moon'}

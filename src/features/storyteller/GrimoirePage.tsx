@@ -17,6 +17,7 @@ import { ChoicesSheet } from './ChoicesSheet';
 import { DayDock, dayTask, tapByDay } from './DayDock';
 import { GrimoireToken, type TokenFlags } from './GrimoireToken';
 import { JoinSheet } from './JoinSheet';
+import { Headline } from './MuteDay';
 import { NightDock } from './NightDock';
 import { PassAround } from './PassAround';
 import { leavePractice } from './practice';
@@ -257,7 +258,7 @@ function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJo
   if (everyone.length === 0)
     return (
       <div className="dock__panel">
-        <h2 className="display dock__title">An empty table</h2>
+        <Headline big>An empty table</Headline>
         <p>Add the people playing tonight, in the order they sit.</p>
         <Cta onClick={() => tabStore.set('players')}>
           Add <em>players</em>
@@ -277,17 +278,17 @@ function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJo
   if (!dealt)
     return (
       <div className="dock__panel">
-        <h2 className="caps dock__line">
+        <Headline>
           {full ? (
             <>
               Step 2: <em>hand them out</em>
             </>
           ) : (
             <>
-              Step 1: <em>pick the characters</em>
+              Step 1: <em>pick characters</em>
             </>
           )}
-        </h2>
+        </Headline>
         <p className="dim">
           {full
             ? 'The characters are picked. Now give everyone one, at random or as you like.'
@@ -310,9 +311,9 @@ function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJo
     const stuck = lacking > 0 || game.bag.length > everyone.length || drawRunsDry(everyone.length, game.bag, drawPool());
     return (
       <div className="dock__panel">
-        <h2 className="caps dock__line">
+        <Headline>
           {missing} <em>without a character</em>
-        </h2>
+        </Headline>
         <p className="dim">The others keep what they have.</p>
         {onlyWho}
         {stuck ? (
@@ -331,7 +332,7 @@ function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJo
   if (lacking > 0 || !everyone.some((s) => s.role === 'imp'))
     return (
       <div className="dock__panel">
-        <h2 className="caps dock__line">
+        <Headline>
           {lacking > 0 ? (
             <>
               {lacking} more <em>to play</em>
@@ -341,7 +342,7 @@ function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJo
               Nobody is <em>the Imp</em>
             </>
           )}
-        </h2>
+        </Headline>
         <p className="dim">{lacking > 0 ? `The game needs at least ${MIN_PLAYERS} players.` : 'There is no game without a Demon. Give somebody the Imp.'}</p>
         {lacking > 0 ? (
           <Cta onClick={() => tabStore.set('players')}>
@@ -365,9 +366,9 @@ function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJo
   if (!game.mayLook)
     return (
       <div className="dock__panel">
-        <h2 className="caps dock__line">
+        <Headline>
           Step 3: <em>your choices</em>
-        </h2>
+        </Headline>
         <p>Nobody can look at their character yet.</p>
         <p className="dim">Up to you: who a Drunk thinks they are, what the Demon may claim, and the red herring. The app has picked, and you can change it.</p>
         <div className="actions">
@@ -384,7 +385,7 @@ function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJo
   const waitingFor = everyone.filter((s) => !knowsCharacter(s)).map((s) => seatName(game, s.id));
   return (
     <div className="dock__panel">
-      <h2 className="caps dock__line">
+      <Headline>
         {unaware === 0 ? (
           <>
             Everyone <em>has looked</em>
@@ -394,7 +395,7 @@ function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJo
             Step 4: <em>let everyone look</em>
           </>
         )}
-      </h2>
+      </Headline>
       {unaware === 0 ? (
         <p className="dim">They all know who they are. Give them a moment to read about it, then begin.</p>
       ) : (
@@ -459,7 +460,7 @@ function OverDock({ game }: { game: Game }) {
   const practicing = usePracticing();
   const result = (
     <>
-      <h2 className="display dock__title">{game.win?.team === 'evil' ? 'Evil wins' : 'Good wins'}</h2>
+      <Headline big>{game.win?.team === 'evil' ? 'Evil wins' : 'Good wins'}</Headline>
       <p>
         {game.win?.reason} {alivePlayers(game).length} of {players(game).length} survived.
       </p>

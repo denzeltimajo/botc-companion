@@ -73,8 +73,8 @@ export function Music() {
         />
       </label>
       {half === 'day' && (
-        <Switch checked={muteDay} onChange={(on) => setControls({ muteDay: on })} note="So that everybody can hear each other. Bells still ring, and the music is back at nightfall.">
-          Mute during the day
+        <Switch checked={muteDay} onChange={(on) => setControls({ muteDay: on })} note="Before the first night, all day long, and after the game. Bells still ring, and the night keeps its music.">
+          Mute the day’s music
         </Switch>
       )}
 

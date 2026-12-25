@@ -77,7 +77,7 @@ function Choose() {
   return (
     <div className="overlay tutorials" data-theme="night" role="dialog" aria-modal="true" aria-label="Tutorials">
       <div className="page grain">
-        <PageTitle lines={['Learn', 'and teach']} note="Tutorials">
+        <PageTitle lines={['Learn', 'and teach']} note="Tutorials" quiet>
           <IconButton icon="close" label="Close" onClick={closeTutorials} />
         </PageTitle>
         <h2 className="micro dim">For you, on this phone only</h2>

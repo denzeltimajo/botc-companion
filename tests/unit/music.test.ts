@@ -108,11 +108,10 @@ describe('music for night and day', () => {
     for (const [moment, volume] of Object.entries(loud)) expect([moment, volume]).toEqual([moment, ['night', 'card', 'second night'].includes(moment) ? 0.9 : 0.2]);
   });
 
-  it('is muted from the morning until nightfall if the storyteller likes, and never at any other time', () => {
+  it('is muted wherever the day’s music would play if the storyteller likes, and never at night', () => {
     const controls = { volumes: { night: 0.7, day: 0.5 }, muteDay: true };
     const heard = through((game, extra) => sound(game, defaultMusic(), { ...extra, controls }));
-    for (const moment of ['wake', 'news', 'day', 'vote', 'execution', 'ongoing']) expect([moment, heard[moment]!.volume]).toEqual([moment, 0]);
-    for (const [moment, volume] of [['before', 0.5], ['night', 0.7], ['card', 0.7], ['second night', 0.7], ['over', 0.5]] as const) expect([moment, heard[moment]!.volume]).toEqual([moment, volume]);
+    for (const [moment, { volume }] of Object.entries(heard)) expect([moment, volume]).toEqual([moment, ['night', 'card', 'second night'].includes(moment) ? 0.7 : 0]);
     // The piece stays the same, so it can go on where it was.
     expect(Object.values(heard).map((s) => s.track)).toEqual(Object.values(evening(defaultMusic())));
   });
