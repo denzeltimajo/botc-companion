@@ -53,10 +53,10 @@ Open **Tutorials** on the page with the players, or next to their QR code. For t
 
 ### Players join with their own phone
 
-![A player's phone: picking a name, the character in white on black, and the guide with two characters pinned](docs/players.jpg)
+![A player's phone: picking a name, the character written small on black, and the guide with two characters pinned](docs/players.jpg)
 
 - **One name, one phone.** A name is taken the moment someone taps it, and closed for good once its character has been seen. A phone that has seen one character can never open another.
-- **No colors.** The character fills the screen in plain white on black, the same for everyone: name, icon, type and side. No team color for a neighbor to spot. The button that closes it waits a second the first time, so nobody taps it away unread.
+- **Small, and without colors.** The character is written small and thin in the middle of a black screen. That is easy to read in your own hand, and a neighbor who happens to look over cannot make it out. It is plain white for everyone: icon, name, type and side. No team color for a neighbor to spot. The button that closes it waits a second the first time, so nobody taps it away unread.
 - **Looking again** from the guide is up to you. The switch takes effect on every phone at once.
 - **Live list.** You see who has looked, and so does the public screen. If someone took the wrong name, free it.
 - **New characters, same phones.** Hand out again or play another game, and every phone gets its new character without scanning again. Until you let everyone look, it says that the character is on its way.

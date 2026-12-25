@@ -186,7 +186,7 @@ function Confirm(props: { you: NonNullable<PlayerView['you']>; asking: boolean; 
         {you.name}
       </h1>
       <p>
-        Make sure nobody else can see your phone. Your character fills the whole screen. <b>Close it once you have seen it</b> to go on to the guide.
+        Hold your phone close, so that nobody else can see it. Your character is written small on purpose. <b>Close it once you have seen it</b> to go on to the guide.
       </p>
       {props.unreachable && (
         <p className="issues" role="alert">

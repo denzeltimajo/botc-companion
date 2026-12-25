@@ -111,24 +111,30 @@
 .whoami:focus {
   outline: none;
 }
+/*
+ * As small as the text of the guide, on every device, and thin. Large or heavy letters can be read at a glance from the next
+ * chair, and so can the outline of a drawing.
+ */
 .whoami__who {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 6px;
+  gap: 4px;
   min-height: 0;
 }
 .whoami__who .icon {
-  margin-bottom: 14px;
-  font-size: min(48vw, 32dvh);
-}
-.whoami__name {
-  padding-bottom: 0.1em;
-  font-size: calc(min(17.5vw, 16dvh, 150px) * var(--fit, 1));
+  margin-bottom: 3px;
+  font-size: 22px;
 }
 .whoami__who .caps {
-  font-size: min(8.6vw, 6dvh, 52px);
-  line-height: 1.05;
+  font-size: 13px;
+  line-height: 1.1;
+}
+.whoami__who .whoami__name {
+  font-size: 17px;
+  font-weight: 400;
+  font-stretch: 75%;
+  letter-spacing: 0.02em;
 }
 .whoami em {
   color: inherit;
