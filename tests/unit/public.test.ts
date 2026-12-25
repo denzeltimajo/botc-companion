@@ -126,8 +126,11 @@ describe('players joining', () => {
   const picture = (game: Game, joinUrl: string | null = url) =>
     toPublicState(game, defaultControls(), { card: null, guide, tips: true, joinUrl, lesson: null, tracks: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
 
-  it('puts the code up once everyone has a character, and only before the first night', () => {
+  it('puts the code up once players may look, and only before the first night', () => {
     const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');
+    game.mayLook = false;
+    expect(picture(game)).toMatchObject({ scene: 'lobby', join: null });
+    game.mayLook = true;
     expect(picture(game, null)).toMatchObject({ scene: 'lobby', join: null });
     expect(picture(game)).toMatchObject({ scene: 'join', join: { url, ready: [] } });
     seat(game, 5).role = null;

@@ -12,6 +12,8 @@ export function table(...roles: Array<RoleId | null>): Game {
     }),
   );
   game.bag = roles.filter((r): r is RoleId => r !== null);
+  // The storyteller has decided everything there is to decide.
+  game.mayLook = true;
   return game;
 }
 

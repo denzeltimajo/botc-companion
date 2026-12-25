@@ -6,13 +6,14 @@ import { createGame, currentStep, dealBag, dealRest, rematch, startNight } from 
 import { choiceOf, nightSteps, pairTeamOf, progress } from '../../game/night';
 import { secureRng } from '../../game/random';
 import { alivePlayers, knowsCharacter, players, seatById, seatName } from '../../game/seating';
-import { MIN_PLAYERS, checkBag, drawRunsDry } from '../../game/setup';
+import { MIN_PLAYERS, drawRunsDry } from '../../game/setup';
 import type { Game } from '../../game/types';
 import { Cta, IconButton, Pill, Switch } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { SeatRing } from '../../ui/SeatRing';
 import { AssignSheet } from './AssignSheet';
 import { CardsSheet } from './CardsSheet';
+import { ChoicesSheet } from './ChoicesSheet';
 import { DayDock, dayTask, tapByDay } from './DayDock';
 import { GrimoireToken, type TokenFlags } from './GrimoireToken';
 import { JoinSheet } from './JoinSheet';
@@ -20,8 +21,7 @@ import { NightDock } from './NightDock';
 import { PassAround } from './PassAround';
 import { leavePractice } from './practice';
 import { SeatSheet } from './SeatSheet';
-import { Secrets } from './Secrets';
-import { editAnswer, openStore, pickTargets, tabStore, tonightStore } from './session';
+import { editAnswer, linkStore, openStore, pickTargets, tabStore, tonightStore } from './session';
 
 export function GrimoirePage() {
   const game = useGame((g) => g);
@@ -35,6 +35,7 @@ export function GrimoirePage() {
   const [passing, setPassing] = useState(false);
   const [joining, setJoining] = useState(false);
   const [assigning, setAssigning] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const { held, props: hold } = useHeld();
 
   const { stage } = game;
@@ -153,7 +154,14 @@ export function GrimoirePage() {
         ) : stage === 'over' ? (
           <OverDock game={game} />
         ) : (
-          <SetupDock game={game} dealt={dealt} open={open} onPass={() => setPassing(true)} onJoin={() => setJoining(true)} onAssign={() => setAssigning(true)} />
+          <SetupDock
+            game={game}
+            dealt={dealt}
+            onPass={() => setPassing(true)}
+            onJoin={() => setJoining(true)}
+            onAssign={() => setAssigning(true)}
+            onChoose={() => setChoosing(true)}
+          />
         )}
       </section>
 
@@ -162,6 +170,7 @@ export function GrimoirePage() {
       {passing && <PassAround onClose={() => setPassing(false)} />}
       {joining && <JoinSheet onClose={() => setJoining(false)} />}
       {assigning && <AssignSheet onClose={() => setAssigning(false)} />}
+      {choosing && <ChoicesSheet onClose={() => setChoosing(false)} />}
     </div>
   );
 }
@@ -237,8 +246,10 @@ const Covered = () => (
   </div>
 );
 
-function SetupDock(props: { game: Game; dealt: boolean; open: boolean; onPass: () => void; onJoin: () => void; onAssign: () => void }) {
-  const { game, dealt, open, onPass, onJoin, onAssign } = props;
+function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJoin: () => void; onAssign: () => void; onChoose: () => void }) {
+  const { game, dealt, onPass, onJoin, onAssign, onChoose } = props;
+  const linked = linkStore.use((l) => l.status === 'linked');
+  const onScreen = useSettings((s) => s.controls.scene === 'auto') && linked;
   const everyone = players(game);
   const missing = everyone.filter((s) => s.role === null).length;
   const unaware = everyone.filter((s) => !knowsCharacter(s)).length;
@@ -345,6 +356,30 @@ function SetupDock(props: { game: Game; dealt: boolean; open: boolean; onPass: (
     );
 
   const byHand = everyone.filter((s) => s.given).length;
+  const again = byHand < everyone.length && (
+    <Pill icon="dice" onClick={() => act('Deal again', (g) => dealBag(g, drawPool(), enabledRoles(), secureRng))}>
+      {byHand > 0 ? 'Hand out the others again' : 'Hand out again'}
+    </Pill>
+  );
+  // What it says is the same whoever is in the game, because the phone may be lying on the table.
+  if (!game.mayLook)
+    return (
+      <div className="dock__panel">
+        <h2 className="caps dock__line">
+          Step 3: <em>your choices</em>
+        </h2>
+        <p>Nobody can look at their character yet.</p>
+        <p className="dim">Up to you: who a Drunk thinks they are, what the Demon may claim, and the red herring. The app has picked, and you can change it.</p>
+        <div className="actions">
+          {who}
+          {again}
+        </div>
+        <Cta className="cta--stay" icon="eye" onClick={onChoose}>
+          See <em>your choices</em>
+        </Cta>
+      </div>
+    );
+
   const begin = () => act('Begin the first night', (g) => startNight(g, enabledRoles(), secureRng));
   const waitingFor = everyone.filter((s) => !knowsCharacter(s)).map((s) => seatName(game, s.id));
   return (
@@ -356,7 +391,7 @@ function SetupDock(props: { game: Game; dealt: boolean; open: boolean; onPass: (
           </>
         ) : (
           <>
-            Let everyone <em>look</em>
+            Step 4: <em>let everyone look</em>
           </>
         )}
       </h2>
@@ -365,7 +400,9 @@ function SetupDock(props: { game: Game; dealt: boolean; open: boolean; onPass: (
       ) : (
         <p className="dim">
           {unaware === everyone.length
-            ? 'Quickest: they scan a code, and everyone sees their own character on their own phone.'
+            ? onScreen
+              ? 'The code is on the public screen. Whoever scans it sees their own character on their own phone.'
+              : 'Quickest: they scan a code, and everyone sees their own character on their own phone.'
             : `${everyone.length - unaware} of ${everyone.length} have seen theirs. Still to go: ${waitingFor.length > 4 ? `${waitingFor.slice(0, 3).join(', ')} and ${waitingFor.length - 3} more` : waitingFor.join(', ')}.`}
         </p>
       )}
@@ -394,32 +431,16 @@ function SetupDock(props: { game: Game; dealt: boolean; open: boolean; onPass: (
         </ul>
       )}
       <div className="actions">
-        {who}
-        {byHand < everyone.length && (
-          <Pill icon="dice" onClick={() => act('Deal again', (g) => dealBag(g, drawPool(), enabledRoles(), secureRng))}>
-            {byHand > 0 ? 'Hand out the others again' : 'Hand out again'}
-          </Pill>
-        )}
+        <Pill icon="pencil" onClick={onChoose}>
+          Your choices
+        </Pill>
+        {again}
         {unaware === 0 && (
           <Pill icon="qr" onClick={onJoin}>
             Players scan
           </Pill>
         )}
       </div>
-      {open ? (
-        <>
-          <Secrets />
-          {checkBag(everyone.length, game.bag, enabledRoles()).issues.map((issue) => (
-            <p key={issue} className="fine dim">
-              {issue}
-            </p>
-          ))}
-        </>
-      ) : (
-        <button type="button" className="covered-line micro" onClick={() => openStore.set(true)}>
-          <Icon name="eye-closed" /> Who has what is covered. Tap to check it.
-        </button>
-      )}
       {unaware > 0 ? (
         <Cta className="cta--stay" icon="qr" onClick={onJoin}>
           Players <em>scan</em>

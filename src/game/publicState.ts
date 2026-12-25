@@ -1,4 +1,5 @@
 import type { ShowCard } from './cards';
+import { mayLook } from './claims';
 import { hasNominated, onTheBlock, votesNeeded, wasNominated } from './day';
 import type { Lesson } from './lessons';
 import { defaultMusic, trackFor, type Moment, type MusicChoices } from './music';
@@ -185,7 +186,7 @@ export const toPracticeState = (game: Game, card: ShowCard | null, controls: Scr
 
 export function toPublicState(game: Game, controls: ScreenControls, extras: Extras): PublicState {
   const everyone = players(game);
-  const joining = extras.joinUrl !== null && everyone.length > 0 && everyone.every((s) => s.role !== null);
+  const joining = extras.joinUrl !== null && everyone.length > 0 && mayLook(game);
   const auto = followGame(game, extras.card, joining);
   // A card for a woken player always wins, and never survives into the day.
   const scene: PublicScene = auto === 'card' ? auto : extras.lesson ? 'lesson' : controls.scene === 'auto' ? auto : controls.scene;

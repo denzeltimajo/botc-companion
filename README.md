@@ -6,7 +6,7 @@ An unofficial companion for running **Trouble Brewing**, the first script of Blo
 
 One phone or tablet runs the game. A spare screen shows the town. Players scan a QR code to look up characters. Everything runs in the browser: no accounts, no server to host, and it works offline after the first visit.
 
-![Storyteller screens: the grimoire at night, a card for a woken player, and the vote by day](docs/storyteller.jpg)
+![Storyteller screens: your choices before anyone looks, the grimoire at night, a card for a woken player, and the vote by day](docs/storyteller.jpg)
 
 ![The public screen during a vote](docs/public-screen.jpg)
 
@@ -29,7 +29,8 @@ If you have played a few games and now want to run one, the app takes you throug
 - **Seats.** Type or paste names, drag people around the table, and add empty chairs. Empty chairs are ignored by every ability.
 - **Characters.** Step one is picking them. Tap the ones you want in the game, let the app pick the rest, or mix the two: what you picked stays, and the app adds what is missing for a standard game of 5 to 15 players, including the Baron's extra Outsiders. The dice on each character only decides whether the app may pick it. Players never see any of this. Characters without dice stay in their guide until you hide them there, which takes one tap for all of them.
 - **Who gets what.** Step two is handing them out, at random or as you like. Anyone you gave a character yourself keeps it when you hand out the others again, and two players trade with one tap. What everyone drew from a real bag is entered the same way. Once there is something to hide, the page only opens with a hold.
-- **Showing characters.** Once everyone has a character, players scan a code, tap their name and see who they are on their own phone, all at the same time. Anyone who does not is shown by you as night one opens, eyes closed, one by one, on your phone or on the public screen. The Drunk sees the character they will believe in. You can also pass one phone round, or skip all of it with a real bag.
+- **Your choices.** Step three is what the rules leave to you, all on one page: which Townsfolk the Drunk thinks they are, the three characters the Demon can safely claim, and the red herring for the Fortune Teller. The app has picked something for each. Tap to choose yourself, or roll the dice again. Nobody can look at their character before you say so on this page. Handing out again or trading characters closes it again, and what you chose for the Drunk and the Demon stays.
+- **Showing characters.** Step four is letting everyone look. Players scan a code, tap their name and see who they are on their own phone, all at the same time. Anyone who does not is shown by you as night one opens, eyes closed, one by one, on your phone or on the public screen. The Drunk sees the character they will believe in. You can also pass one phone round, or skip all of it with a real bag.
 - **Night assistant.** Walks through the night in order and fills in everything you would otherwise make up: Washerwoman, Librarian and Investigator pairs, Demon bluffs, the Drunk's character, the red herring, where a Mayor's death lands, and who inherits the Imp. Every pick can be drawn again or changed, and a Mayor's death can still be moved later in the night. If it lands on the Ravenkeeper, they are woken for it, however late that is. The first night shows the Minions and the Demon each other, and then the Demon three good characters nobody has. With five or six players the rules leave that out, and a switch at the start of the night brings it back.
 - **Team colors.** Townsfolk are blue, Outsiders light blue, Minions light red and the Demon deep red. Whoever is awake or chosen lights up in the color of their own character, and in plain white while characters are covered. Nothing that shows a player who they are uses these colors, on any phone or screen, so a stray glance never tells which side someone is on.
 - **Drunk and poisoned players** get believable wrong information automatically, with the reason and the truth underneath. The Recluse and the Spy misregister at random, with a switch when it matters.
@@ -58,7 +59,7 @@ Open **Tutorials** on the page with the players, or next to their QR code. For t
 - **No colors.** The character fills the screen in plain white on black, the same for everyone: name, icon, type and side. No team color for a neighbor to spot. The button that closes it waits a second the first time, so nobody taps it away unread.
 - **Looking again** from the guide is up to you. The switch takes effect on every phone at once.
 - **Live list.** You see who has looked, and so does the public screen. If someone took the wrong name, free it.
-- **New characters, same phones.** Hand out again or play another game, and every phone gets its new character without scanning again.
+- **New characters, same phones.** Hand out again or play another game, and every phone gets its new character without scanning again. Until you let everyone look, it says that the character is on its way.
 
 Your phone makes every decision. Characters go straight from it to the one phone they belong to, are never part of the link, and are not saved on players' phones. Keep the app open while people join.
 
@@ -71,7 +72,7 @@ The grimoire covers itself at dawn, when you switch tabs, and when the phone is 
 Open the site on a TV, laptop or tablet, choose **This is the public screen**, and type its four-character code into the storyteller's phone. The two devices then talk directly to each other (WebRTC). The first time, your phone asks whether cards for woken players should appear there or stay on the phone.
 
 - Seating plan, turned to match the room: drag the screen to where it really stands.
-- The right code to scan: the players' guide while people arrive, and the one for their own character as soon as everyone has one.
+- The right code to scan: the players' guide while people arrive, and the one for their own character as soon as you let everyone look.
 - Who is dead, who still has a dead vote, who has nominated and who was nominated.
 - Nightfall, wake-up, deaths, every vote as it is counted, executions, a discussion timer and messages.
 - After every execution the screen says who has won, or that the game goes on. If you like, it asks “Is it over?” first and lets three heartbeats pass. The question is the same whatever the answer, so it gives nothing away.

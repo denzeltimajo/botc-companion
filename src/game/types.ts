@@ -173,6 +173,11 @@ export interface Game {
   bag: RoleId[];
   /** Characters the storyteller put in the bag by hand. A new draw leaves them alone. */
   picked: RoleId[];
+  /**
+   * Before the first night: the storyteller is done, and players may look at their characters. Whenever characters change
+   * hands it is off again, so there is always time to decide things in peace.
+   */
+  mayLook: boolean;
   /** Three good characters nobody has, for the Demon to hide behind. */
   bluffs: RoleId[];
   /** With five or six players the evil team normally learns nothing on the first night. The storyteller may tell them anyway. */

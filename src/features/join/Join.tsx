@@ -88,7 +88,7 @@ function Page({ snapshot, link }: { snapshot: JoinSnapshot; link: PlayerLink | n
   if (!view.dealt)
     return (
       <Notice lines={['Not', 'yet']} online={online}>
-        {you ? `${you.name}, your next character is on its way.` : 'The storyteller is still dealing.'} This page changes by itself.
+        {you ? `${you.name}, your ${you.kept ? 'next ' : ''}character is on its way.` : 'The storyteller is still getting ready.'} This page changes by itself.
       </Notice>
     );
   if (you) return <Confirm you={you} asking={asking} unreachable={problem === 'unreachable'} online={online} onShow={() => link?.look()} onNot={() => link?.drop()} />;

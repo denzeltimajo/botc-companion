@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { assignRole, dealBag, dealRest, fillBag, handPicked, markTold, removeSeat, settleSecrets, startNight, takeAllBack, toggleInBag } from '../../src/game/game';
+import { assignRole, dealBag, dealRest, fillBag, handPicked, keepTold, markTold, removeSeat, setBelief, setBluff, settleSecrets, startNight, takeAllBack, toggleInBag } from '../../src/game/game';
 import { seededRng, type Rng } from '../../src/game/random';
 import { ROLES, alignmentOf, teamOf } from '../../src/game/roles';
 import { baseCounts, bluffPool, checkBag, countTeams, drawRunsDry, expectedCounts, generateBag, rolesInPlay } from '../../src/game/setup';
 import { ROLE_IDS, type Game, type RoleId } from '../../src/game/types';
 import { createGame, newSeat } from '../../src/game/game';
-import { ALL, table } from './helpers';
+import { ALL, seat, table } from './helpers';
 
 describe('roles', () => {
   it('covers the 22 Trouble Brewing characters', () => {
@@ -330,6 +330,78 @@ describe('dealing', () => {
         expect(game.seats.map((s) => s.believes)).not.toContain(id);
       }
     }
+  });
+
+  it('lets the Drunk’s belief go along with the character', () => {
+    for (let seed = 0; seed < 60; seed++) {
+      const rng = seededRng(seed);
+      const game = table('drunk', 'chef', 'monk', 'fortuneteller', 'recluse', 'spy', 'imp');
+      const drunk = () => game.seats.find((s) => s.role === 'drunk')!;
+      settleSecrets(game, ALL, rng);
+      setBelief(game, 's0', 'slayer', ALL, rng);
+      // Somebody else becomes the Drunk, by hand or by dealing again.
+      assignRole(game, 's4', 'drunk', ALL, rng);
+      expect(drunk()).toMatchObject({ id: 's4', believes: 'slayer' });
+      dealBag(game, ALL, ALL, rng);
+      expect(drunk().believes).toBe('slayer');
+      expect(game.seats.filter((s) => s.believes)).toHaveLength(1);
+      // Unless somebody really is the Slayer now.
+      const other = game.seats.find((s) => s.role === 'chef')!;
+      assignRole(game, other.id, 'slayer', ALL, rng);
+      expect(drunk().believes).not.toBe('slayer');
+      expect(teamOf(drunk().believes!)).toBe('townsfolk');
+      expect(rolesInPlay(game)).not.toContain(drunk().believes);
+    }
+  });
+
+  it('replaces one of the Demon’s three when the Drunk believes in it, and leaves the other two alone', () => {
+    for (let seed = 0; seed < 60; seed++) {
+      const rng = seededRng(seed);
+      const game = table('drunk', 'chef', 'monk', 'empath', 'recluse', 'spy', 'imp');
+      settleSecrets(game, ALL, rng);
+      game.bluffs = ['slayer', 'soldier', 'mayor'];
+      setBelief(game, 's0', 'soldier', ALL, rng);
+      expect(game.bluffs).toHaveLength(3);
+      expect([game.bluffs[0], game.bluffs[2]]).toEqual(['slayer', 'mayor']);
+      expect(game.bluffs[1]).not.toBe('soldier');
+      expect(new Set(game.bluffs).size).toBe(3);
+      for (const id of game.bluffs) expect(bluffPool(game, ALL)).toContain(id);
+      // It stays like that until the Demon sees them.
+      const chosen = [...game.bluffs];
+      startNight(game, ALL, rng);
+      expect(game.bluffs).toEqual(chosen);
+      expect(game.seats[0]!.believes).toBe('soldier');
+      // Too late for the Demon, so the note of what they saw stays true.
+      setBelief(game, 's0', chosen[0]!, ALL, rng);
+      expect(game.bluffs).toEqual(chosen);
+    }
+  });
+
+  it('trades places when one of the Demon’s three is picked a second time', () => {
+    const game = table('chef', 'monk', 'empath', 'recluse', 'virgin', 'spy', 'imp');
+    game.bluffs = ['slayer', 'soldier', 'mayor'];
+    setBluff(game, 0, 'mayor');
+    expect(game.bluffs).toEqual(['mayor', 'soldier', 'slayer']);
+    setBluff(game, 1, 'saint');
+    expect(game.bluffs).toEqual(['mayor', 'saint', 'slayer']);
+  });
+
+  it('remembers who has looked when the storyteller goes back a step', () => {
+    const before = table('chef', 'monk', 'empath', 'recluse', 'virgin', 'spy', 'imp');
+    before.mayLook = false;
+    seat(before, 1).told = 'monk';
+    const later = structuredClone(before);
+    later.mayLook = true;
+    seat(later, 0).told = 'chef';
+    seat(later, 2).told = 'slayer';
+    seat(later, 1).told = null;
+    keepTold(before, later);
+    expect(before.seats.map((s) => s.told)).toEqual(['chef', 'monk', 'slayer', null, null, null, null]);
+    // At night, going back is for showing somebody again.
+    before.stage = 'night';
+    seat(before, 0).told = null;
+    keepTold(before, later);
+    expect(seat(before, 0).told).toBeNull();
   });
 
   it('keeps valid secrets when nothing forced a change', () => {

@@ -20,7 +20,7 @@ import {
   stepName,
   type Step,
 } from '../../game/night';
-import { pickBluffs, bluffChoices, evilLearns, BLUFF_COUNT, EVIL_INFO_FROM } from '../../game/setup';
+import { pickBluffs, evilLearns, EVIL_INFO_FROM } from '../../game/setup';
 import { secureRng } from '../../game/random';
 import { rollRegisters } from '../../game/readings';
 import { roleName, teamOf } from '../../game/roles';
@@ -29,6 +29,7 @@ import { Cta, IconButton, Pill, Segments, Sheet, Switch } from '../../ui/Control
 import { Icon, RoleIcon, type IconName } from '../../ui/Icon';
 import { AboutSheet, TonightSheet, topicOf, type Topic } from './About';
 import { RolePicker } from './RolePicker';
+import { BluffPicker } from './pickers';
 import { NamePills, RoleChip } from './marks';
 import { editAnswer, openStore, setTargets, showStep, stopShowing, tonightStore, useScreenLinked } from './session';
 
@@ -374,23 +375,7 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
             Others
           </Pill>
         </div>
-        {typeof picking === 'number' && (
-          <RolePicker
-            title="Safe to claim"
-            value={game.bluffs[picking] ?? null}
-            options={(id) => bluffChoices(game, enabledRoles()).includes(id)}
-            onClose={() => setPicking(null)}
-            onPick={(id) => {
-              act('Change bluff', (g) => {
-                const swap = g.bluffs.indexOf(id);
-                if (swap >= 0) g.bluffs[swap] = g.bluffs[picking]!;
-                g.bluffs[picking] = id;
-                g.bluffs = g.bluffs.slice(0, BLUFF_COUNT);
-              });
-              setPicking(null);
-            }}
-          />
-        )}
+        {typeof picking === 'number' && <BluffPicker index={picking} onClose={() => setPicking(null)} />}
       </>
     );
   if (step.type !== 'role' || !step.role || !answer) return null;

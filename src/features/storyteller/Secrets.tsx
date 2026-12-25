@@ -1,107 +1,144 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { act, enabledRoles, useGame } from '../../app/store';
-import { setHerring } from '../../game/game';
+import { setBelief, setHerring } from '../../game/game';
 import { secureRng } from '../../game/random';
-import { alignmentOf, teamOf } from '../../game/roles';
+import { roleName, teamOf } from '../../game/roles';
 import { players, seatById, seatName } from '../../game/seating';
-import { bluffChoices, pickBelief, pickBluffs, pickHerring } from '../../game/setup';
+import { EVIL_INFO_FROM, evilLearns, pickBelief, pickBluffs, pickHerring } from '../../game/setup';
 import type { RoleId } from '../../game/types';
-import { IconButton } from '../../ui/Controls';
-import { RolePicker } from './RolePicker';
-import { NamePills, RoleChip } from './marks';
+import { IconButton, Switch } from '../../ui/Controls';
+import { Icon, RoleIcon } from '../../ui/Icon';
+import { BeliefPicker, BluffPicker, HerringPicker } from './pickers';
 
 /** Decisions the rules leave to the storyteller. All made at random, all replaceable. */
 export function Secrets() {
   const game = useGame((g) => g);
-  const [picking, setPicking] = useState<{ kind: 'bluff'; index: number } | { kind: 'belief'; seat: string } | { kind: 'herring' } | null>(null);
+  const [picking, setPicking] = useState<'belief' | 'herring' | number | null>(null);
   const everyone = players(game);
+  const name = (id: string) => seatName(game, id);
   const drunk = everyone.find((s) => s.role === 'drunk');
   const teller = everyone.find((s) => s.role === 'fortuneteller');
   const herring = everyone.find((s) => s.tokens.some((t) => t.kind === 'herring'));
-  const pool = bluffChoices(game, enabledRoles());
+  // Whoever is the Imp later on may have been a Minion when these were shown.
+  const demon = game.stage === 'setup' ? everyone.find((s) => s.role === 'imp') : undefined;
+  const small = game.stage === 'setup' && everyone.length < EVIL_INFO_FROM;
+  const done = () => setPicking(null);
 
   return (
     <div className="secrets">
-      <p className="fine dim">Picked for you, and shown to you when the time comes. Tap to change.</p>
-      <section>
-        <h3 className="micro dim">Safe for the Demon to claim</h3>
-        <div className="chips">
-          {game.bluffs.map((id, index) => (
-            <RoleChip key={id} role={id} onClick={() => setPicking({ kind: 'bluff', index })} />
-          ))}
-          <IconButton icon="dice" label="Pick three others" onClick={() => act('Change bluffs', (g) => void (g.bluffs = pickBluffs(g, enabledRoles(), secureRng)))} />
-        </div>
-      </section>
       {drunk && (
-        <section>
-          <h3 className="micro dim">{seatName(game, drunk.id)} is the Drunk and thinks they are the</h3>
-          <div className="chips">
-            <RoleChip role={drunk.believes} onClick={() => setPicking({ kind: 'belief', seat: drunk.id })} />
-            <IconButton
-              icon="dice"
-              label="Pick another"
-              onClick={() =>
-                act('Change belief', (g) => {
-                  const seat = seatById(g, drunk.id)!;
-                  seat.believes = pickBelief(g, enabledRoles(), secureRng, seat.believes);
-                })
-              }
-            />
-          </div>
-        </section>
-      )}
-      {teller && (
-        <section>
-          <h3 className="micro dim">Always looks like the Demon to the Fortune Teller</h3>
-          <div className="chips">
-            <button type="button" className="chip" onClick={() => setPicking(picking?.kind === 'herring' ? null : { kind: 'herring' })}>
-              <span className="caps">{herring ? seatName(game, herring.id) : 'Nobody'}</span>
+        <Secret
+          role="drunk"
+          title={
+            <>
+              {name(drunk.id)} <em>is the Drunk</em>
+            </>
+          }
+          text="Thinks they are the"
+        >
+          <Pick
+            dice="Pick another Townsfolk at random"
+            onDice={() =>
+              act('Change what the Drunk thinks', (g) => setBelief(g, drunk.id, pickBelief(g, enabledRoles(), secureRng, seatById(g, drunk.id)!.believes), enabledRoles(), secureRng))
+            }
+          >
+            <button type="button" className="slot" data-team="townsfolk" onClick={() => setPicking('belief')}>
+              <RoleIcon role={drunk.believes ?? 'drunk'} line={4.4} />
+              <span className="caps">{drunk.believes ? roleName(drunk.believes) : 'Choose'}</span>
+              <Icon name="pencil" />
             </button>
-            <IconButton icon="dice" label="Pick someone else" onClick={() => act('Change red herring', (g) => setHerring(g, pickHerring(g, secureRng, herring?.id)))} />
-          </div>
-          {picking?.kind === 'herring' && (
-            <NamePills
-              label="Red herring"
-              ids={everyone.filter((s) => s.role && alignmentOf(s.role) === 'good').map((s) => s.id)}
-              value={herring?.id ?? null}
-              name={(id) => seatName(game, id)}
-              onPick={(id) => {
-                act('Change red herring', (g) => setHerring(g, id));
-                setPicking(null);
-              }}
-            />
+          </Pick>
+          {game.stage === 'setup' && drunk.told !== null && drunk.told === drunk.believes && (
+            <p className="fine">{name(drunk.id)} has seen this already. If you change it now, they notice.</p>
           )}
-        </section>
+        </Secret>
       )}
 
-      {picking?.kind === 'bluff' && (
-        <RolePicker
-          title="Safe to claim"
-          value={game.bluffs[picking.index] ?? null}
-          options={(id) => pool.includes(id)}
-          onClose={() => setPicking(null)}
-          onPick={(id: RoleId) => {
-            act('Change bluff', (g) => {
-              const swap = g.bluffs.indexOf(id);
-              if (swap >= 0) g.bluffs[swap] = g.bluffs[picking.index]!;
-              g.bluffs[picking.index] = id;
-            });
-            setPicking(null);
-          }}
-        />
+      {(small || evilLearns(game)) && (
+        <Secret
+          role="imp"
+          title={
+            demon ? (
+              <>
+                {name(demon.id)} <em>is the Imp</em>
+              </>
+            ) : (
+              <>
+                The Demon’s <em>three</em>
+              </>
+            )
+          }
+          text={!evilLearns(game) ? 'With five or six players, evil normally learns nothing' : demon ? 'Learns that nobody has these three' : 'Shown on night one as not in the game'}
+        >
+          {evilLearns(game) && (
+            <Pick dice="Pick three others at random" onDice={() => act('Change what the Demon may claim', (g) => void (g.bluffs = pickBluffs(g, enabledRoles(), secureRng)))}>
+              <div className="slots">
+                {game.bluffs.map((id, index) => (
+                  <button key={id} type="button" className="slot slot--tall" data-team={teamOf(id)} onClick={() => setPicking(index)}>
+                    <RoleIcon role={id} line={4.4} />
+                    <span className="caps">{roleName(id)}</span>
+                  </button>
+                ))}
+              </div>
+            </Pick>
+          )}
+          {small && (
+            <Switch checked={game.tellEvil} onChange={(on) => act(on ? 'Tell the evil team' : 'Tell the evil team nothing', (g) => void (g.tellEvil = on))}>
+              Tell the evil team anyway
+            </Switch>
+          )}
+        </Secret>
       )}
-      {picking?.kind === 'belief' && (
-        <RolePicker
-          title="Thinks they are the…"
-          value={drunk?.believes ?? null}
-          options={(id) => teamOf(id) === 'townsfolk' && !everyone.some((s) => s.role === id)}
-          onClose={() => setPicking(null)}
-          onPick={(id) => {
-            act('Change belief', (g) => void (seatById(g, picking.seat)!.believes = id));
-            setPicking(null);
-          }}
-        />
+
+      {teller && (
+        <Secret
+          role="fortuneteller"
+          title={
+            <>
+              {name(teller.id)} <em>is the Fortune Teller</em>
+            </>
+          }
+          text="Red herring: always looks like the Demon to them"
+        >
+          <Pick dice="Pick another player at random" onDice={() => act('Change the red herring', (g) => setHerring(g, pickHerring(g, secureRng, herring?.id)))}>
+            <button type="button" className="slot" data-team={herring?.role ? teamOf(herring.role) : undefined} onClick={() => setPicking('herring')}>
+              {herring?.role ? <RoleIcon role={herring.role} line={4.4} /> : <Icon name="fish" />}
+              <span className="caps">
+                {herring ? name(herring.id) : 'Choose'}
+                {herring?.role && <small>{roleName(herring.role)}</small>}
+              </span>
+              <Icon name="pencil" />
+            </button>
+          </Pick>
+        </Secret>
       )}
+
+      {picking === 'belief' && drunk && <BeliefPicker id={drunk.id} onClose={done} />}
+      {picking === 'herring' && <HerringPicker onClose={done} />}
+      {typeof picking === 'number' && <BluffPicker index={picking} onClose={done} />}
     </div>
   );
 }
+
+function Secret(props: { role: RoleId; title: ReactNode; text: string; children: ReactNode }) {
+  return (
+    <section className="secret">
+      <header>
+        <RoleIcon role={props.role} line={4} tint />
+        <div>
+          <h3 className="caps">{props.title}</h3>
+          <p>{props.text}</p>
+        </div>
+      </header>
+      {props.children}
+    </section>
+  );
+}
+
+/** What has been picked, and next to it the dice for something else. */
+const Pick = ({ dice, onDice, children }: { dice: string; onDice: () => void; children: ReactNode }) => (
+  <div className="secret__pick">
+    {children}
+    <IconButton icon="dice" label={dice} onClick={onDice} />
+  </div>
+);

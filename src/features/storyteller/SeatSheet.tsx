@@ -10,8 +10,8 @@ import type { RoleId, TokenKind } from '../../game/types';
 import { HoldButton, IconButton, Pill, Segments, Sheet, Switch } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { AboutSheet, topicOf } from './About';
-import { BeliefPicker } from './BeliefPicker';
 import { RolePicker } from './RolePicker';
+import { BeliefPicker } from './pickers';
 import { MarkIcon, RoleChip, markTitle } from './marks';
 import { showCards } from './session';
 

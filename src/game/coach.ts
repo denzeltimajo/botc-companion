@@ -357,7 +357,7 @@ export const RUN: Record<RoleId, string[]> = {
 /** What to say about the two turns on the first night that belong to no single character. */
 export const MEETING: Record<'minions' | 'demon', string[]> = {
   minions: ['On the first night, the Minions learn who the Demon is, and who the other Minions are.'],
-  demon: ['On the first night, the Demon learns who the Minions are.', 'They also see three good characters that nobody has, so that they can safely claim to be one of them. The app picks them.'],
+  demon: ['On the first night, the Demon learns who the Minions are.', 'They also see three good characters that nobody has, so they can safely claim one of them. The app picks them, unless you have.'],
 };
 
 /** Whether the player makes a choice before anything else happens. */

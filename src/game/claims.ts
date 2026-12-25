@@ -28,7 +28,7 @@ export interface PlayerView {
     /** They have seen one under this name, so it can no longer be given back. */
     kept: boolean;
   } | null;
-  /** Nothing to wait for: everyone has a character, or this player knows theirs already. */
+  /** Nothing to wait for: players may look, or this one knows their character already. */
   dealt: boolean;
   /** They may look at their character again from the guide. */
   again: boolean;
@@ -45,8 +45,8 @@ export const seatOf = (claims: Claims, device: string): string | null => Object.
 export const awaitsCharacter = (game: Game, seat: Seat): boolean =>
   seat.role !== null && (game.stage === 'setup' ? !knowsCharacter(seat) : seat.told === null);
 
-/** Until everyone has a character, the storyteller may still move them around, so no phone may see one. */
-const handedOut = (game: Game): boolean => game.stage !== 'setup' || players(game).every((s) => s.role !== null);
+/** Until the storyteller says so, anything may still change, so no phone may see a character. */
+export const mayLook = (game: Game): boolean => game.stage !== 'setup' || (game.mayLook && players(game).every((s) => s.role !== null));
 
 /** A name nobody has taken, whose character nobody has looked at. */
 export function isFree(game: Game, claims: Claims, seatId: string): boolean {
@@ -89,7 +89,7 @@ export function lookUp(game: Game, claims: Claims, device: string, again: boolea
   const seat = seatById(game, held);
   if (!held || !seat) return null;
   const first = awaitsCharacter(game, seat);
-  if (first && !handedOut(game)) return null;
+  if (first && !mayLook(game)) return null;
   const role = first ? actingRole(seat) : again ? seat.told : null;
   return role ? { role, claims: { ...claims, [held]: { device, kept: true } } } : null;
 }
@@ -98,7 +98,7 @@ export function viewFor(game: Game, claims: Claims, device: string, settings: { 
   const held = seatOf(claims, device);
   const seat = seatById(game, held);
   const everyone = players(game);
-  const dealt = everyone.length > 0 && (handedOut(game) || (seat != null && knowsCharacter(seat)));
+  const dealt = everyone.length > 0 && (mayLook(game) || (seat != null && knowsCharacter(seat)));
   return {
     names: seat || !dealt ? [] : everyone.map((s) => ({ id: s.id, name: seatName(game, s.id), free: isFree(game, claims, s.id) })),
     you: seat ? { name: seatName(game, seat.id), waiting: awaitsCharacter(game, seat), kept: claims[seat.id]!.kept } : null,

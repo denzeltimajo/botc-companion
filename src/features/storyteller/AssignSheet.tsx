@@ -9,21 +9,22 @@ import { drawRunsDry } from '../../game/setup';
 import { ROLE_IDS, type RoleId } from '../../game/types';
 import { Cta, HoldButton, IconButton, Pill } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
-import { BeliefPicker } from './BeliefPicker';
 import { RolePicker } from './RolePicker';
+import { BeliefPicker } from './pickers';
 import { RoleChip } from './marks';
 import { openStore } from './session';
 
 /**
  * Decides who gets what. The next player without a character is always up, so going round the table takes one tap each.
- * Opens straight away only while there is nothing to hide. `onClose` says whether everyone has a character now.
+ * Opens straight away only while there is nothing to hide, or from a page that is private itself (`unlocked`).
+ * `onClose` says whether everyone has a character now.
  */
-export function AssignSheet({ onClose }: { onClose: (finished: boolean) => void }) {
+export function AssignSheet({ onClose, unlocked = false }: { onClose: (finished: boolean) => void; unlocked?: boolean }) {
   const game = useGame((g) => g);
   const everyone = players(game);
   const [at, setAt] = useState(() => (everyone.find((s) => s.role === null) ?? everyone[0])?.id);
   const [picking, setPicking] = useState<'role' | 'belief' | null>(null);
-  const [open, setOpen] = useState(() => openStore.get() || everyone.every((s) => s.role === null));
+  const [open, setOpen] = useState(() => unlocked || openStore.get() || everyone.every((s) => s.role === null));
   const row = useRef<HTMLLIElement>(null);
   const seat = everyone.find((s) => s.id === at) ?? everyone[0];
 

@@ -33,6 +33,7 @@ export const createGame = (seats: Seat[] = []): Game => ({
   seats,
   bag: [],
   picked: [],
+  mayLook: false,
   bluffs: [],
   tellEvil: false,
   night: emptyNight(),
@@ -107,6 +108,7 @@ export const handPicked = (game: Game): RoleId[] => [...new Set([...game.picked,
 
 /** Everyone hands their character back. What is in the bag stays the same. */
 export function takeAllBack(game: Game): void {
+  game.mayLook = false;
   for (const seat of players(game)) takeBack(seat);
 }
 
@@ -142,48 +144,74 @@ export function fillBag(game: Game, pool: ReadonlySet<RoleId>, enabled: Readonly
   for (const seat of players(game)) if (seat.role && !game.bag.includes(seat.role)) takeBack(seat);
 }
 
+/** What the Drunk believes goes with the character. Whoever becomes the Drunk instead believes the same. */
+const drunkBelief = (game: Game): RoleId | null => players(game).find((s) => s.role === 'drunk')?.believes ?? null;
+
 /** Gives everyone who has nothing yet a character at random, after filling the bag up if there are too few in it. */
-export function dealRest(game: Game, pool: ReadonlySet<RoleId>, enabled: ReadonlySet<RoleId>, rng: Rng): void {
+export function dealRest(game: Game, pool: ReadonlySet<RoleId>, enabled: ReadonlySet<RoleId>, rng: Rng, belief: RoleId | null = null): void {
   const everyone = players(game);
+  game.mayLook = false;
   if (game.bag.length < everyone.length) fillBag(game, pool, enabled, rng, game.bag);
   const left = dealOrder(
     game.bag.filter((id) => !everyone.some((s) => s.role === id)),
     rng,
   );
   for (const seat of everyone) if (seat.role === null) seat.role = left.shift() ?? null;
-  settleSecrets(game, enabled, rng);
+  settleSecrets(game, enabled, rng, belief);
 }
 
 /** Deals everyone a character at random, except the players who were given theirs by hand. */
 export function dealBag(game: Game, pool: ReadonlySet<RoleId>, enabled: ReadonlySet<RoleId>, rng: Rng): void {
+  const belief = drunkBelief(game);
   for (const seat of players(game)) if (!seat.given) takeBack(seat);
-  dealRest(game, pool, enabled, rng);
+  dealRest(game, pool, enabled, rng, belief);
 }
 
-/** Drunk's belief, red herring and Demon bluffs. Keeps choices that are still valid. */
-export function settleSecrets(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng, force = false): void {
+/** Drunk's belief, red herring and Demon bluffs. Keeps choices that are still valid. `belief` is for a Drunk who has none yet. */
+export function settleSecrets(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng, belief: RoleId | null = null): void {
   const everyone = players(game);
   for (const seat of everyone) {
     if (seat.role !== 'drunk') seat.believes = null;
-    else if (force || !seat.believes || everyone.some((s) => s.role === seat.believes))
-      seat.believes = pickBelief(game, enabled, rng);
+    else {
+      seat.believes ??= belief;
+      if (!seat.believes || everyone.some((s) => s.role === seat.believes)) seat.believes = pickBelief(game, enabled, rng);
+    }
   }
 
   const hasTeller = everyone.some((s) => s.role === 'fortuneteller');
   const herring = everyone.find((s) => s.tokens.some((t) => t.kind === 'herring'));
   const herringValid = herring?.role != null && !['poisoner', 'spy', 'scarletwoman', 'baron', 'imp'].includes(herring.role);
-  if (!hasTeller || force || !herringValid) {
+  if (!hasTeller || !herringValid) {
     clearTokens(game, (t) => t.kind === 'herring');
     if (hasTeller) setHerring(game, pickHerring(game, rng));
   }
 
-  settleBluffs(game, enabled, rng, force);
+  settleBluffs(game, enabled, rng);
 }
 
-/** Three characters that really are not in play. Keeps the storyteller's choice as long as that is true. */
-function settleBluffs(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng, force = false): void {
+/** Three characters that really are not in play. Only what is no longer true is replaced, in its place, so the storyteller's own choices stay. */
+function settleBluffs(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): void {
   const taken = new Set(players(game).flatMap((s) => [s.role, s.believes]));
-  if (force || game.bluffs.length < BLUFF_COUNT || game.bluffs.some((id) => taken.has(id))) game.bluffs = pickBluffs(game, enabled, rng);
+  const good = game.bluffs.slice(0, BLUFF_COUNT).map((id, i, all) => (taken.has(id) || all.indexOf(id) !== i ? null : id));
+  if (good.length === BLUFF_COUNT && !good.includes(null)) return;
+  const others = pickBluffs(game, enabled, rng).filter((id) => !good.includes(id));
+  game.bluffs = Array.from({ length: BLUFF_COUNT }, (_, i) => good[i] ?? others.shift()!);
+}
+
+/** The storyteller decides what the Drunk believes. If that was one of the Demon's three, another one takes its place there. */
+export function setBelief(game: Game, seatId: string, role: RoleId, enabled: ReadonlySet<RoleId>, rng: Rng): void {
+  const seat = seatById(game, seatId);
+  if (!seat) return;
+  seat.believes = role;
+  // Later on the Demon has seen them, and that cannot be changed.
+  if (game.stage === 'setup') settleBluffs(game, enabled, rng);
+}
+
+/** One of the three characters the Demon may claim. If it is among them already, the two trade places. */
+export function setBluff(game: Game, index: number, role: RoleId): void {
+  const at = game.bluffs.indexOf(role);
+  if (at >= 0) game.bluffs[at] = game.bluffs[index]!;
+  game.bluffs[index] = role;
 }
 
 export function setHerring(game: Game, seatId: string | null): void {
@@ -200,6 +228,8 @@ export function assignRole(game: Game, seatId: string, role: RoleId | null, enab
     if (game.stage === 'setup' && role) seat.given = true;
     return;
   }
+  const belief = drunkBelief(game);
+  if (game.stage === 'setup') game.mayLook = false;
   if (game.stage === 'setup' && role) {
     const holder = players(game).find((s) => s.role === role);
     if (holder && !seat.role) takeBack(holder);
@@ -215,7 +245,7 @@ export function assignRole(game: Game, seatId: string, role: RoleId | null, enab
     else takeBack(seat);
     if (role && !game.bag.includes(role)) game.bag.push(role);
     tidyBag(game);
-    settleSecrets(game, enabled, rng);
+    settleSecrets(game, enabled, rng, belief);
   } else if (role === 'drunk' && !seat.believes) {
     seat.believes = pickBelief(game, enabled, rng);
   }
@@ -331,6 +361,15 @@ export function skipCharacters(game: Game, enabled: ReadonlySet<RoleId>, rng: Rn
 export function markTold(game: Game, seatId: string): void {
   const seat = seatById(game, seatId);
   if (seat) seat.told = actingRole(seat);
+}
+
+/**
+ * The storyteller goes back a step while getting ready. That does not make anybody forget the character they have seen in the
+ * meantime. `later` is how things stood before going back.
+ */
+export function keepTold(game: Game, later: Game): void {
+  if (game.stage !== 'setup') return;
+  for (const seat of players(game)) seat.told = seatById(later, seat.id)?.told ?? seat.told;
 }
 
 /** A phone reports which character it put on screen. Ignored if the player has been given another one since. */

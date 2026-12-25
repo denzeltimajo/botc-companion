@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { go } from '../../app/router';
 import { useBackInPlace, useThemeColor, useWakeLock } from '../../app/hooks';
 import { asideStore, endPractice, gameStore, setControls, settingsStore, useGame } from '../../app/store';
+import { mayLook } from '../../game/claims';
 import { currentStep } from '../../game/game';
 import { practiceHint } from '../../game/practice';
 import { players } from '../../game/seating';
@@ -53,8 +54,8 @@ export function Storyteller() {
 
   useEffect(startTable, []);
 
-  // With characters handed out, the public screen shows the code for seeing them. The general guide would be the wrong one now.
-  const waiting = useGame((g) => g.stage === 'setup' && players(g).length >= MIN_PLAYERS && players(g).every((s) => s.role !== null));
+  // Once players may look, the public screen shows the code for that. The general guide would be the wrong one now.
+  const waiting = useGame((g) => g.stage === 'setup' && players(g).length >= MIN_PLAYERS && mayLook(g));
   useEffect(() => {
     if (waiting && linked === 'linked') openTable();
   }, [waiting, linked]);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dropName, freeName, isFree, lookUp, pickName, pruneClaims, seatOf, viewFor, type Claims } from '../../src/game/claims';
-import { assignRole, commitTold, createGame, dealBag, dealRest, fillBag, markTold, newSeat, rematch, removeSeat, startNight, takeAllBack, toggleInBag } from '../../src/game/game';
+import { assignRole, commitTold, createGame, dealBag, dealRest, fillBag, markTold, newSeat, rematch, removeSeat, setBelief, startNight, takeAllBack, toggleInBag } from '../../src/game/game';
 import { seededRng } from '../../src/game/random';
 import { ROLES } from '../../src/game/roles';
 import { actingRole, knowsCharacter, players, seatById } from '../../src/game/seating';
@@ -118,9 +118,11 @@ describe('seeing a character', () => {
     assignRole(game, 's0', 'monk', ALL, seededRng(1));
     expect(view(game, claims, 'a').you?.waiting).toBe(true);
     expect(view(game, claims, 'b').you?.waiting).toBe(false);
+    game.mayLook = true;
     expect(lookUp(game, claims, 'a', false)?.role).toBe('monk');
 
     dealBag(game, ALL, ALL, seededRng(5));
+    game.mayLook = true;
     for (const device of ['a', 'b']) {
       const held = seatById(game, seatOf(claims, device))!;
       expect(view(game, claims, device).you?.waiting).toBe(true);
@@ -139,8 +141,53 @@ describe('seeing a character', () => {
     expect(view(game, claims, 'a')).toMatchObject({ dealt: false });
     expect(lookUp(game, claims, 'a', true)).toBeNull();
     dealRest(game, ALL, ALL, seededRng(1));
+    expect(view(game, claims, 'a')).toMatchObject({ dealt: false });
+    expect(lookUp(game, claims, 'a', true)).toBeNull();
+    game.mayLook = true;
     expect(view(game, claims, 'a')).toMatchObject({ dealt: true, you: { waiting: true } });
     expect(lookUp(game, claims, 'a', true)?.role).toBe('chef');
+  });
+
+  it('waits for the storyteller, who may still have something to decide', () => {
+    const game = setup();
+    game.mayLook = false;
+    expect(view(game, {}, 'a')).toMatchObject({ dealt: false, you: null, names: [] });
+    game.mayLook = true;
+    const claims = pickName(game, {}, 'a', 's1')!;
+    // Stopped once more, with a phone that is just about to look.
+    game.mayLook = false;
+    expect(view(game, claims, 'a')).toMatchObject({ dealt: false, you: { name: 'P1' } });
+    expect(lookUp(game, claims, 'a', true)).toBeNull();
+    setBelief(game, 's1', 'slayer', ALL, seededRng(1));
+    expect(lookUp(game, claims, 'a', true)).toBeNull();
+    game.mayLook = true;
+    expect(lookUp(game, claims, 'a', false)?.role).toBe('slayer');
+  });
+
+  it('closes again whenever characters change hands, and never for a choice that changes nobody else’s', () => {
+    const closes = (change: (game: Game) => void) => {
+      const game = setup();
+      change(game);
+      return !game.mayLook;
+    };
+    const rng = seededRng(3);
+    expect(closes((g) => dealBag(g, ALL, ALL, rng))).toBe(true);
+    expect(closes((g) => takeAllBack(g))).toBe(true);
+    expect(closes((g) => assignRole(g, 's0', 'imp', ALL, rng))).toBe(true);
+    expect(closes((g) => assignRole(g, 's0', null, ALL, rng))).toBe(true);
+    // Theirs already: only marked as chosen on purpose.
+    expect(closes((g) => assignRole(g, 's0', 'chef', ALL, rng))).toBe(false);
+    expect(closes((g) => setBelief(g, 's1', 'mayor', ALL, rng))).toBe(false);
+    expect(closes((g) => removeSeat(g, 's0'))).toBe(false);
+    expect(rematch(setup()).mayLook).toBe(false);
+  });
+
+  it('is open to everybody from the first night on', () => {
+    const game = setup();
+    game.mayLook = false;
+    startNight(game, ALL, seededRng(1));
+    const claims = pickName(game, {}, 'late', 's4')!;
+    expect(lookUp(game, claims, 'late', false)?.role).toBe('imp');
   });
 
   it('leaves everyone who knows their character in the guide while someone else’s is changed', () => {
@@ -194,6 +241,7 @@ describe('what reaches players’ phones', () => {
       const game = createGame(Array.from({ length: count }, (_, i) => ({ ...newSeat('player', `Player ${i}`), id: `s${i}` })));
       game.bag = generateBag(count, ALL, rng);
       dealBag(game, ALL, ALL, rng);
+      game.mayLook = true;
       const devices = Array.from({ length: count + 3 }, (_, i) => `d${i}`);
       const saw = new Map<string, Set<string>>();
       let claims: Claims = {};
@@ -239,11 +287,12 @@ describe('what reaches players’ phones', () => {
       for (let turn = 0; turn < 200; turn++) {
         const target = `s${Math.floor(rng() * count)}`;
         const roll = rng();
-        if (roll < 0.12) assignRole(game, target, rng() < 0.3 ? null : some(ROLE_IDS), ALL, rng);
-        else if (roll < 0.16) toggleInBag(game, some(ROLE_IDS));
-        else if (roll < 0.18) fillBag(game, ALL, ALL, rng, game.picked);
-        else if (roll < 0.19) takeAllBack(game);
-        else if (roll < 0.3) dealRest(game, ALL, ALL, rng);
+        if (roll < 0.05) assignRole(game, target, rng() < 0.3 ? null : some(ROLE_IDS), ALL, rng);
+        else if (roll < 0.065) toggleInBag(game, some(ROLE_IDS));
+        else if (roll < 0.075) fillBag(game, ALL, ALL, rng, game.picked);
+        else if (roll < 0.08) takeAllBack(game);
+        else if (roll < 0.16) dealRest(game, ALL, ALL, rng);
+        else if (roll < 0.32) game.mayLook = rng() < 0.85;
         else if (roll < 0.6) claims = pickName(game, claims, some(devices), target) ?? claims;
         else {
           const device = some(devices);
@@ -253,7 +302,7 @@ describe('what reaches players’ phones', () => {
             claims = answer.claims;
             const held = seatById(game, seatOf(claims, device))!;
             expect(answer.role).toBe(actingRole(held));
-            if (!knowsCharacter(held)) expect(players(game).every((s) => s.role !== null)).toBe(true);
+            if (!knowsCharacter(held)) expect(game.mayLook && players(game).every((s) => s.role !== null)).toBe(true);
             commitTold(game, held.id, answer.role);
           }
         }

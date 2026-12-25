@@ -53,7 +53,7 @@ export function CharactersPage() {
 
   return (
     <div className="page grain">
-      <PageTitle lines={['Pick the', 'characters']} note={`Step 1 of 2 · ${cast.length} of ${count} picked`}>
+      <PageTitle lines={['Pick the', 'characters']} note={`Step 1 of 4 · ${cast.length} of ${count} picked`}>
         <IconButton icon="undo" caption="Undo" label={lastChange ? `Undo: ${lastChange}` : 'Nothing to undo'} disabled={!lastChange} onClick={undo} />
       </PageTitle>
       <p>

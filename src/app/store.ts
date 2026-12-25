@@ -1,7 +1,7 @@
 import { produce, setAutoFreeze } from 'immer';
 import { useSyncExternalStore } from 'react';
 import type { ShowCard } from '../game/cards';
-import { createGame } from '../game/game';
+import { createGame, keepTold } from '../game/game';
 import { savedMusic } from '../game/music';
 import { defaultControls, type ScreenControls } from '../game/publicState';
 import { ROLE_IDS, type Game, type RoleId } from '../game/types';
@@ -103,10 +103,10 @@ export function act(label: string | null, recipe: (game: Game) => void): void {
 }
 
 export function undo(): void {
-  const { past } = gameStore.get();
+  const { game, past } = gameStore.get();
   const last = past[past.length - 1];
   if (!last) return;
-  gameStore.set({ game: last.game, past: past.slice(0, -1) });
+  gameStore.set({ game: produce(last.game, (draft) => keepTold(draft as Game, game)), past: past.slice(0, -1) });
   saveSoon();
 }
 
