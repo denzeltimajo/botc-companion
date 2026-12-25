@@ -1,4 +1,4 @@
-import { act, createStore, enabledRoles, gameStore, setSettings, settingsStore, showingStore, type Showing } from '../../app/store';
+import { act, asideStore, createStore, enabledRoles, gameStore, realGame, setSettings, settingsStore, showingStore, type Showing } from '../../app/store';
 import type { ShowCard } from '../../game/cards';
 import { TOKEN_LABEL } from '../../game/effects';
 import { guideUrl } from '../../game/guideLink';
@@ -19,6 +19,9 @@ export const tabStore = createStore<Tab>(gameStore.get().game.stage === 'setup' 
 
 /** Whether characters are visible on this phone. */
 export const openStore = createStore(false);
+
+/** The list of who wakes tonight is open. */
+export const tonightStore = createStore(false);
 
 // The players' guide ----------------------------------------------------------------------------
 
@@ -44,7 +47,9 @@ export function startBroadcast(): () => void {
   let queued = false;
   const push = () => {
     queued = false;
-    const { controls, tips } = settingsStore.get();
+    const { tips } = settingsStore.get();
+    // While the storyteller practices, the screen stays with the real table.
+    const controls = asideStore.get()?.controls ?? settingsStore.get().controls;
     const card = cardOnScreen();
     const { lesson, night } = tutorialOnScreen();
     const extras = {
@@ -58,7 +63,7 @@ export function startBroadcast(): () => void {
     screenLink().push(
       night && !card
         ? toPracticeState(night.game, night.card, controls, extras)
-        : toPublicState(gameStore.get().game, controls, { ...extras, card, joinUrl: openTableUrl(), lesson }),
+        : toPublicState(realGame(), controls, { ...extras, card, joinUrl: openTableUrl(), lesson }),
     );
   };
   const queue = () => {
@@ -67,11 +72,17 @@ export function startBroadcast(): () => void {
     queueMicrotask(push);
   };
   queue();
-  const stops = [gameStore, settingsStore, showingStore, tableStore, linkStore, lessonStore, placeStore].map((store) => store.subscribe(queue));
+  const stops = [gameStore, asideStore, settingsStore, showingStore, tableStore, linkStore, lessonStore, placeStore].map((store) => store.subscribe(queue));
   return () => stops.forEach((stop) => stop());
 }
 
-const screenLinked = (): boolean => linkStore.get().status === 'linked';
+const screenLinked = (): boolean => linkStore.get().status === 'linked' && asideStore.get() === null;
+
+/** There is a public screen that shows this game. A practice game never goes there. */
+export const useScreenLinked = (): boolean => {
+  const practicing = asideStore.use((aside) => aside !== null);
+  return linkStore.use((l) => l.status === 'linked') && !practicing;
+};
 
 // Cards for players -----------------------------------------------------------------------------
 

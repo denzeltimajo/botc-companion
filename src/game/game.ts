@@ -1,6 +1,7 @@
 import { checkWin, emptyDay, execute } from './day';
 import { clearTokens, killSeat, log, placeToken } from './effects';
-import { autoAnswer, commitStep, nightSteps, type Step } from './night';
+import { skipNote } from './coach';
+import { autoAnswer, commitStep, nightSteps, stepName, type Step } from './night';
 import { BLUFF_COUNT, dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
 import { actingRole, seatById, seatName, players } from './seating';
 import { shuffle, uid, type Rng } from './random';
@@ -278,6 +279,34 @@ export function finishStep(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): 
   const step = currentStep(game);
   commitStep(game, step);
   goToStep(game, upcomingStep(game, step).key, enabled, rng);
+}
+
+/**
+ * Goes past the step on screen without waking anybody. Nothing happens that would have happened, and the history says that
+ * it was skipped, so nobody has to wonder later whether it was done.
+ */
+export function skipStep(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): void {
+  const step = currentStep(game);
+  if (step.type !== 'dusk' && step.type !== 'dawn' && !game.night.done.includes(step.key)) {
+    game.night.done.push(step.key);
+    const who = step.seats.map((id) => seatName(game, id)).join(', ');
+    log(game, `Skipped ${step.type === 'character' ? who : `the ${stepName(step)}, ${who}`}. ${skipNote(game, step)}`);
+    game.night.skipped = { ...game.night.skipped, [step.key]: game.log[game.log.length - 1]!.id };
+    // Whoever has become the Demon is one all the same. This is only about telling them.
+    if (step.type === 'become' && game.pendingDemon === step.seats[0]) game.pendingDemon = null;
+  }
+  goToStep(game, upcomingStep(game, step).key, enabled, rng);
+}
+
+/** The storyteller wants to do it after all. */
+export function unskipStep(game: Game, key: string): void {
+  const line = game.night.skipped?.[key];
+  if (!line) return;
+  const { [key]: _, ...rest } = game.night.skipped!;
+  game.night.skipped = rest;
+  game.night.done = game.night.done.filter((k) => k !== key);
+  game.log = game.log.filter((entry) => entry.id !== line);
+  if (key.startsWith('become:')) game.pendingDemon = key.slice('become:'.length);
 }
 
 /** Someone dies by the storyteller's hand. A Ravenkeeper is woken right away if their turn has already gone by. */

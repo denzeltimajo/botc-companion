@@ -146,6 +146,19 @@
   background: var(--key);
   border-radius: 50%;
 }
+/* A word under the drawing. The button stays as large as the others. */
+.icon-button--named {
+  align-content: center;
+  gap: 3px;
+  font-size: 21px;
+}
+.icon-button--named > span {
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 500;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
 
 .link {
   display: inline-flex;

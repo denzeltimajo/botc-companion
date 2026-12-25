@@ -1,7 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { go } from '../../app/router';
 import { useThemeColor, useWakeLock } from '../../app/hooks';
-import { gameStore, setControls, settingsStore, useGame } from '../../app/store';
+import { asideStore, endPractice, gameStore, setControls, settingsStore, useGame } from '../../app/store';
+import { currentStep } from '../../game/game';
+import { practiceHint } from '../../game/practice';
+import { players } from '../../game/seating';
+import { MIN_PLAYERS } from '../../game/setup';
+import { Pill } from '../../ui/Controls';
 import { Icon, type IconName } from '../../ui/Icon';
 import { CharactersPage } from './CharactersPage';
 import { GrimoirePage, useAutoCover } from './GrimoirePage';
@@ -12,7 +17,8 @@ import { SecretsPage } from './SecretsPage';
 import { ScreenRemote, ShowOverlay } from './ShowOverlay';
 import { linkStore, openStore, screenLink, startBroadcast, stopShowing, tabStore, type Tab } from './session';
 import { tutorialsStore } from './lesson';
-import { startTable } from './table';
+import { leavePractice } from './practice';
+import { openTable, startTable } from './table';
 import { Tutorials } from './Tutorials';
 
 const TABS: Array<{ id: Tab; label: string; icon: IconName }> = [
@@ -28,12 +34,14 @@ export function Storyteller() {
   const stage = useGame((g) => g.stage);
   const linked = linkStore.use((l) => l.status);
   const teaching = tutorialsStore.use((open) => open);
+  const aside = asideStore.use((a) => a);
   // Daylight on the grimoire once the town is awake. Everything else, and everything at night, is black.
   const theme = stage === 'day' && (tab === 'grimoire' || tab === 'characters') ? 'day' : 'night';
 
   useWakeLock(true);
   useAutoCover();
-  useThemeColor(theme === 'day' ? '#e9e9e4' : '#000000');
+  // While practicing, the bar at the top is ink by day and paper at night.
+  useThemeColor(aside ? (stage === 'day' ? '#000000' : '#ffffff') : theme === 'day' ? '#e9e9e4' : '#000000');
 
   useEffect(() => {
     const stop = startBroadcast();
@@ -44,14 +52,24 @@ export function Storyteller() {
 
   useEffect(startTable, []);
 
+  // With characters handed out, the public screen shows the code for seeing them. The general guide would be the wrong one now.
+  const waiting = useGame((g) => g.stage === 'setup' && players(g).length >= MIN_PLAYERS && players(g).every((s) => s.role !== null));
+  useEffect(() => {
+    if (waiting && linked === 'linked') openTable();
+  }, [waiting, linked]);
+
   // A card never outlives the moment it was shown for, and neither does a QR code or a message on the public screen:
   // left up at nightfall it would light the room.
-  const phase = useRef(stage);
+  const realStage = aside?.game.stage ?? stage;
+  const phase = useRef(realStage);
   useEffect(() => {
-    if (phase.current !== stage) setControls({ scene: 'auto' });
-    phase.current = stage;
-    return stopShowing;
-  }, [stage]);
+    if (phase.current !== realStage) setControls({ scene: 'auto' });
+    phase.current = realStage;
+  }, [realStage]);
+  useEffect(() => stopShowing, [stage]);
+
+  // A practice game ends with the page it is on.
+  useEffect(() => endPractice, []);
 
   // Outside the night, moving to another tab covers the characters again.
   useEffect(() => {
@@ -67,6 +85,17 @@ export function Storyteller() {
     [],
   );
 
+  if (aside)
+    return (
+      <div className="st" data-theme={stage === 'day' ? 'day' : 'night'}>
+        <PracticeBar />
+        <div className="st__view">
+          <GrimoirePage />
+        </div>
+        <ShowOverlay />
+      </div>
+    );
+
   return (
     <div className="st" data-theme={theme} inert={teaching}>
       <div className="st__view" key={tab}>
@@ -78,8 +107,9 @@ export function Storyteller() {
       </div>
       <ScreenRemote />
       <nav className="tabs" aria-label="Storyteller">
-        <button type="button" className="tabs__home" aria-label="Main menu" onClick={() => go('home')}>
-          <Icon name="bell" />
+        <button type="button" className="tabs__home" aria-label="Front page" onClick={() => go('home')}>
+          <Icon name="home" />
+          <span>Home</span>
         </button>
         {TABS.map(({ id, label, icon }) => (
           <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => tabStore.set(id)}>
@@ -92,5 +122,21 @@ export function Storyteller() {
       <ShowOverlay />
       <Tutorials />
     </div>
+  );
+}
+
+/** In place of the tabs: there is nothing to set up, and nobody to show it to. */
+function PracticeBar() {
+  const game = useGame((g) => g);
+  return (
+    <header className="practice">
+      <p role="status">
+        <b className="micro">Practice</b>
+        {practiceHint(game, game.stage === 'night' ? currentStep(game) : null)}
+      </p>
+      <Pill icon="close" onClick={leavePractice}>
+        Leave
+      </Pill>
+    </header>
   );
 }

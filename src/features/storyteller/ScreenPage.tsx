@@ -3,7 +3,7 @@ import { setControls, setSettings, useGame, useSettings } from '../../app/store'
 import { nearestFraction, ringPoint, screenFraction, wrap } from '../../game/ring';
 import { CODE_LENGTH, cleanCode } from '../../net/protocol';
 import type { LinkStatus } from '../../net/screenLink';
-import { Cta, IconButton, Pill, Segments, Switch } from '../../ui/Controls';
+import { Cta, IconButton, Pill, Segments, Sheet, Switch } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { useSize } from '../../app/hooks';
 import { Music } from './Music';
@@ -26,6 +26,7 @@ export function ScreenPage() {
   const { status, code, info } = linkStore.use((l) => l);
   const controls = useSettings((s) => s.controls);
   const showOn = useSettings((s) => s.showOn);
+  const asked = useSettings((s) => s.asked);
   const connected = status === 'linked' || status === 'retrying' || (status === 'offline' && info !== null);
 
   return (
@@ -71,7 +72,7 @@ export function ScreenPage() {
                 onChange={(e) => setControls({ message: e.target.value })}
               />
             )}
-            <div className="line">
+            <div className="line line--wrap">
               <Pill icon="bell" onClick={() => setControls({ bell: controls.bell + 1 })}>
                 Ring the bell
               </Pill>
@@ -101,9 +102,9 @@ export function ScreenPage() {
                 { value: 'phone', label: <><Icon name="phone" /> This phone</> },
                 { value: 'screen', label: <><Icon name="screen" /> Public screen</> },
               ]}
-              onChange={(value) => setSettings({ showOn: value })}
+              onChange={(value) => setSettings({ showOn: value, asked: true })}
             />
-            <p className="fine dim">On the public screen, cards only appear at night while you hold them open, and the picture stays dark.</p>
+            <p className="fine dim">On the public screen, cards only appear at night, until you hide them again, and the picture stays dark.</p>
           </section>
 
           <Placement />
@@ -126,9 +127,46 @@ export function ScreenPage() {
           <Placement />
         </>
       )}
+      {status === 'linked' && !asked && <WhereCards />}
     </div>
   );
 }
+
+/** Asked once, when there is a screen for the first time. Nobody would look for a switch they do not know about. */
+function WhereCards() {
+  const answer = (showOn: 'phone' | 'screen') => setSettings({ showOn, asked: true });
+  return (
+    <Sheet title={<>At night, show cards <em>where?</em></>} onClose={() => setSettings({ asked: true })}>
+      <p>A woken player looks at a card, to choose somebody or to learn something.</p>
+      <ul className="ways ways--two">
+        <li>
+          <button type="button" onClick={() => answer('phone')}>
+            <Icon name="phone" />
+            <span>
+              <b>On this phone</b>
+              <small>You hold it out to them.</small>
+            </span>
+            <Icon name="arrow" />
+          </button>
+        </li>
+        <li>
+          <button type="button" onClick={() => answer('screen')}>
+            <Icon name="screen" />
+            <span>
+              <b>On the public screen</b>
+              <small>They look up while everyone else has their eyes closed.</small>
+            </span>
+            <Icon name="arrow" />
+          </button>
+        </li>
+      </ul>
+      <p className="fine dim">You can switch at any time during the night.</p>
+    </Sheet>
+  );
+}
+
+/** What to type into the browser of a TV: no more than necessary, and broken where it can be read. */
+const ADDRESS = `${location.host}${location.pathname}`.replace(/\/(index\.html)?$/, '');
 
 function JoinForm({ status, initial }: { status: LinkStatus; initial: string }) {
   const [code, setCode] = useState(initial);
@@ -146,7 +184,21 @@ function JoinForm({ status, initial }: { status: LinkStatus; initial: string }) 
       }}
     >
       <ol className="howto">
-        <li>Open this site on the TV, laptop or tablet that everyone can see.</li>
+        <li>
+          On the TV, laptop or tablet that everyone can see, open
+          <span className="address">
+            {ADDRESS.split('/').map((part, i) => (
+              <span key={part + i}>
+                {i > 0 && (
+                  <>
+                    /<wbr />
+                  </>
+                )}
+                {part}
+              </span>
+            ))}
+          </span>
+        </li>
         <li>
           Choose <b>This is the public screen</b>.
         </li>

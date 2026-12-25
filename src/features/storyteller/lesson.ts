@@ -84,7 +84,8 @@ export const slideNow = (lesson: Teaching): Slide => {
 /** What a tutorial puts on the public screen: a slide, or a night that is being practiced. */
 export function tutorialOnScreen(): { lesson: Lesson | null; night: { game: Game; card: ShowCard | null } | null } {
   const lesson = placeStore.get() === 'screen' ? lessonStore.get() : null;
-  if (!lesson) return { lesson: null, night: null };
+  // The one for the storyteller is nobody else's business.
+  if (!lesson || lesson.deck === 'host') return { lesson: null, night: null };
   const { scene } = slideNow(lesson);
   if (scene.kind === 'wake') return { lesson: null, night: { game: scene.game, card: scene.card } };
   return { lesson: { deck: lesson.deck, at: lesson.at, picks: [...lesson.picks] }, night: null };

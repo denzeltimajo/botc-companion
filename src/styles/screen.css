@@ -318,7 +318,7 @@
 }
 /* The whole table scans this one from their seats. */
 .hub--join .hub__qr {
-  width: min(calc(var(--u) * 36), calc(var(--ch) * 0.86), calc(var(--cw) * 0.43));
+  width: min(calc(var(--u) * 32), calc(var(--ch) * 0.78), calc(var(--cw) * 0.39));
 }
 .hub--join .display {
   font-size: min(calc(var(--u) * 7), calc(var(--cw) * 0.105), calc(var(--ch) * 0.2));

@@ -103,6 +103,8 @@ export interface NightState {
   step: string;
   done: string[];
   answers: Record<string, Answer>;
+  /** Turns the storyteller went past without waking anybody, each with the line it left in the history. Missing in older saved games. */
+  skipped?: Record<string, string>;
   /** Seats that died tonight, in order. */
   deaths: string[];
 }

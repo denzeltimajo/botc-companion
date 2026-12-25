@@ -27,6 +27,12 @@ export function Picture({ id, beat }: { id: PictureId; beat: number }) {
       return <Secret />;
     case 'cycle':
       return <Cycle day={beat % 2 === 1} />;
+    case 'button':
+      return <BigButton />;
+    case 'box':
+      return <HeldBox />;
+    case 'undo':
+      return <Undo />;
   }
 }
 
@@ -168,5 +174,90 @@ const Cycle = ({ day }: { day: boolean }) => (
         <Icon key={`${i}${day}`} name={day ? 'eye' : 'eye-closed'} line={5.4} />
       ))}
     </div>
+  </div>
+);
+
+// For the storyteller alone: pieces of the app itself, doing what they do in a game -------------
+
+const BUTTON: Array<{ cue: string; icon: IconName; verb: string; who: string; end: IconName; awake?: number }> = [
+  { cue: 'Wake Ana and show them this.', icon: 'eye', verb: 'Show', who: 'Ana', end: 'phone', awake: 0 },
+  { cue: 'Wait until Ana has closed their eyes.', icon: 'eye-closed', verb: 'Next:', who: 'Empath', end: 'arrow' },
+  { cue: 'Wake Eli and show them this.', icon: 'eye', verb: 'Show', who: 'Eli', end: 'phone', awake: 4 },
+  { cue: 'Wait until Eli has closed their eyes.', icon: 'eye-closed', verb: 'Next:', who: 'Dawn', end: 'arrow' },
+];
+
+/** The main button of the night. It is pressed, and says something new. */
+function BigButton() {
+  const { cue, icon, verb, who, end, awake } = BUTTON[useBeat(2400) % BUTTON.length]!;
+  return (
+    <div className="pic pic--button">
+      <div className="piece">
+        {/* The page as it looks at night: the table, what to do, and the button. */}
+        <div className="piece__table">
+          {Array.from({ length: 8 }, (_, i) => (
+            <i key={i} data-awake={i === awake ? '' : undefined} style={{ '--at': i / 8 } as React.CSSProperties} />
+          ))}
+        </div>
+        <p className="piece__cue" key={cue}>
+          <Icon name={icon} line={5} /> {cue}
+        </p>
+        <p className="piece__cta caps" key={who + verb}>
+          <span>
+            {verb} <em>{who}</em>
+          </span>
+          <Icon name={end} line={4} />
+        </p>
+        <Icon name="point" line={4} className="piece__finger" key={`f${cue}`} />
+      </div>
+    </div>
+  );
+}
+
+const BOX = ['No special rule applies. Go on to count the votes.', 'Gus is the Virgin and Ana is a Townsfolk. Go on, and Ana is executed at once.'];
+
+/** The box is held open and falls shut again. The button below never changes, whatever it says. */
+function HeldBox() {
+  const beat = useBeat(1900);
+  const open = beat % 2 === 1;
+  return (
+    <div className="pic pic--box">
+      <div className="piece">
+        <p className="piece__box" data-open={open ? '' : undefined}>
+          {open ? (
+            BOX[Math.floor(beat / 2) % BOX.length]
+          ) : (
+            <span>
+              <Icon name="eye-closed" line={5} /> Hold to check for special rules
+            </span>
+          )}
+        </p>
+        <p className="piece__cta caps">
+          <span>
+            Go <em>on</em>
+          </span>
+          <Icon name="hand" line={4} />
+        </p>
+        <Icon name="point" line={4} className="piece__finger" data-down={open ? '' : undefined} />
+      </div>
+    </div>
+  );
+}
+
+const Undo = () => (
+  <div className="pic pic--everyone pic--undo">
+    <figure>
+      <Icon name="undo" line={3.6} />
+      <figcaption className="caps">
+        Undo <em>the last step</em>
+      </figcaption>
+    </figure>
+    <figure>
+      <span className="heldseat">
+        <span>Dana</span>
+      </span>
+      <figcaption className="caps">
+        Hold a seat <em>to change it</em>
+      </figcaption>
+    </figure>
   </div>
 );

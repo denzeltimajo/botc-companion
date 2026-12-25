@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { act, drawPool, enabledRoles, gameStore, replaceGame, setControls, undo, useGame, useSettings } from '../../app/store';
+import { useEffect, useState } from 'react';
+import { act, drawPool, enabledRoles, gameStore, replaceGame, setControls, undo, useGame, usePracticing, useSettings } from '../../app/store';
 import { useHeld } from '../../app/hooks';
 import { hasNominated, onTheBlock, votesNeeded, votesToBlock, wasNominated } from '../../game/day';
 import { createGame, currentStep, dealBag, dealRest, rematch, startNight } from '../../game/game';
@@ -18,9 +18,10 @@ import { GrimoireToken, type TokenFlags } from './GrimoireToken';
 import { JoinSheet } from './JoinSheet';
 import { NightDock } from './NightDock';
 import { PassAround } from './PassAround';
+import { leavePractice } from './practice';
 import { SeatSheet } from './SeatSheet';
 import { Secrets } from './Secrets';
-import { editAnswer, openStore, pickTargets, tabStore } from './session';
+import { editAnswer, openStore, pickTargets, tabStore, tonightStore } from './session';
 
 export function GrimoirePage() {
   const game = useGame((g) => g);
@@ -122,23 +123,25 @@ export function GrimoirePage() {
           <Centre game={game} revealed={revealed} />
         </SeatRing>
 
-        <IconButton className="corner corner--tl" icon="undo" label={lastChange ? `Undo: ${lastChange}` : 'Nothing to undo'} disabled={!lastChange} onClick={undo} />
+        <IconButton className="corner corner--tl" icon="undo" caption="Undo" label={lastChange ? `Undo: ${lastChange}` : 'Nothing to undo'} disabled={!lastChange} onClick={undo} />
         {stage !== 'over' &&
           dealt &&
           (byDay ? (
-            <button type="button" className="icon-button corner corner--tr" aria-label="Hold to see characters" data-held={held ? '' : undefined} {...hold}>
+            <button type="button" className="icon-button icon-button--named corner corner--tr" aria-label="Hold to see characters" data-held={held ? '' : undefined} {...hold}>
               <Icon name={held ? 'eye' : 'eye-closed'} />
+              <span>Hold</span>
             </button>
           ) : (
-            <IconButton className="corner corner--tr" icon={open ? 'eye' : 'eye-closed'} label={open ? 'Cover characters' : 'Show characters'} onClick={() => openStore.set(!open)} />
+            <IconButton className="corner corner--tr" icon={open ? 'eye' : 'eye-closed'} caption={open ? 'Cover' : 'Show'} label={open ? 'Cover characters' : 'Show characters'} onClick={() => openStore.set(!open)} />
           ))}
-        <IconButton className="corner corner--bl" icon="pencil" label="Open seats when tapped" active={editing} onClick={() => setEditing(!editing)} />
-        <IconButton className="corner corner--br" icon="phone" label="Show a card to a player" onClick={() => setCards(true)} />
+        <IconButton className="corner corner--bl" icon="pencil" caption="Edit" label="Open seats when tapped" active={editing} onClick={() => setEditing(!editing)} />
+        <IconButton className="corner corner--br" icon="phone" caption="Card" label="Show a card to a player" onClick={() => setCards(true)} />
       </section>
 
       <section className="dock" aria-label="Storyteller">
         {stage === 'night' ? (
-          open ? (
+          // Nightfall gives nothing away, so there is no need to uncover anything for it.
+          open || step?.type === 'dusk' ? (
             <NightDock />
           ) : (
             <Covered />
@@ -174,11 +177,21 @@ function Centre({ game, revealed }: { game: Game; revealed: boolean }) {
   if (stage === 'night') {
     const step = currentStep(game);
     const { at, of } = progress(nightSteps(game), step);
+    if (!revealed)
+      return (
+        <div className="centre">
+          <span className="display">Night {cycle}</span>
+          <span className="micro dim">Covered</span>
+        </div>
+      );
     return (
-      <div className="centre">
+      <button type="button" className="centre" aria-label={`Night ${cycle}, ${at} of ${of}. Who wakes tonight`} onClick={() => tonightStore.set(true)}>
         <span className="display">Night {cycle}</span>
-        <span className="micro dim">{revealed ? `${step.type === 'character' ? 'Characters, ' : ''}${at} of ${of}` : 'Covered'}</span>
-      </div>
+        <span className="micro dim centre__list">
+          {step.type === 'character' && 'Characters, '}
+          {at} of {of} <Icon name="list" />
+        </span>
+      </button>
     );
   }
   if (stage === 'day') {
@@ -254,23 +267,23 @@ function SetupDock(props: { game: Game; dealt: boolean; open: boolean; onPass: (
         <h2 className="caps dock__line">
           {full ? (
             <>
-              The characters <em>are picked</em>
+              Step 2: <em>hand them out</em>
             </>
           ) : (
             <>
-              Nobody has <em>a character yet</em>
+              Step 1: <em>pick the characters</em>
             </>
           )}
         </h2>
         <p className="dim">
           {full
-            ? 'Deal them at random, or choose who gets what.'
-            : 'Pick the characters, then deal them. Or choose who gets what, for example to enter what everyone drew from a real bag.'}
+            ? 'The characters are picked. Now give everyone one, at random or as you like.'
+            : 'After that you hand them out. With a real bag, start with who gets what, and enter what everyone has drawn.'}
         </p>
         {onlyWho}
         {full ? (
           <Cta icon="dice" onClick={deal}>
-            Deal <em>at random</em>
+            Hand them <em>out</em>
           </Cta>
         ) : (
           <Cta onClick={() => tabStore.set('characters')}>
@@ -295,51 +308,102 @@ function SetupDock(props: { game: Game; dealt: boolean; open: boolean; onPass: (
           </Cta>
         ) : (
           <Cta icon="dice" onClick={deal}>
-            Deal <em>the rest</em>
+            Hand out <em>the rest</em>
           </Cta>
         )}
       </div>
     );
   }
 
+  if (lacking > 0 || !everyone.some((s) => s.role === 'imp'))
+    return (
+      <div className="dock__panel">
+        <h2 className="caps dock__line">
+          {lacking > 0 ? (
+            <>
+              {lacking} more <em>to play</em>
+            </>
+          ) : (
+            <>
+              Nobody is <em>the Imp</em>
+            </>
+          )}
+        </h2>
+        <p className="dim">{lacking > 0 ? `The game needs at least ${MIN_PLAYERS} players.` : 'There is no game without a Demon. Give somebody the Imp.'}</p>
+        {lacking > 0 ? (
+          <Cta onClick={() => tabStore.set('players')}>
+            Add <em>players</em>
+          </Cta>
+        ) : (
+          <Cta icon="players" onClick={onAssign}>
+            Who <em>gets what</em>
+          </Cta>
+        )}
+      </div>
+    );
+
   const byHand = everyone.filter((s) => s.given).length;
-  const noDemon = !everyone.some((s) => s.role === 'imp');
+  const begin = () => act('Begin the first night', (g) => startNight(g, enabledRoles(), secureRng));
+  const waitingFor = everyone.filter((s) => !knowsCharacter(s)).map((s) => seatName(game, s.id));
   return (
     <div className="dock__panel">
-      <button type="button" className="scan-card" data-theme="day" onClick={onJoin}>
-        <Icon name="qr" line={4.4} />
-        <span>
-          <span className="caps">
-            Players scan <em>to see who they are</em>
-          </span>
-          <small>
-            {unaware === 0
-              ? 'Everyone has seen their character'
-              : unaware === everyone.length
-                ? 'All at once, each on their own phone'
-                : `${everyone.length - unaware} of ${everyone.length} have seen theirs`}
-          </small>
-        </span>
-      </button>
+      <h2 className="caps dock__line">
+        {unaware === 0 ? (
+          <>
+            Everyone <em>has looked</em>
+          </>
+        ) : (
+          <>
+            Let everyone <em>look</em>
+          </>
+        )}
+      </h2>
+      {unaware === 0 ? (
+        <p className="dim">They all know who they are. Give them a moment to read about it, then begin.</p>
+      ) : (
+        <p className="dim">
+          {unaware === everyone.length
+            ? 'Quickest: they scan a code, and everyone sees their own character on their own phone.'
+            : `${everyone.length - unaware} of ${everyone.length} have seen theirs. Still to go: ${waitingFor.length > 4 ? `${waitingFor.slice(0, 3).join(', ')} and ${waitingFor.length - 3} more` : waitingFor.join(', ')}.`}
+        </p>
+      )}
+      {unaware > 0 && (
+        <ul className="ways">
+          <li>
+            <button type="button" onClick={onPass}>
+              <Icon name="phone" />
+              <span>
+                <b>Pass the phone</b>
+                <small>One after the other, on this phone</small>
+              </span>
+              <Icon name="arrow" />
+            </button>
+          </li>
+          <li>
+            <button type="button" onClick={begin}>
+              <Icon name="moon" />
+              <span>
+                <b>Begin night one</b>
+                <small>{unaware === everyone.length ? 'You wake them one by one and show them' : `You wake ${unaware === 1 ? waitingFor[0] : `the other ${unaware}`} and show them`}</small>
+              </span>
+              <Icon name="arrow" />
+            </button>
+          </li>
+        </ul>
+      )}
       <div className="actions">
         {who}
-        <Pill icon="phone" onClick={onPass}>
-          Pass the phone
-        </Pill>
         {byHand < everyone.length && (
           <Pill icon="dice" onClick={() => act('Deal again', (g) => dealBag(g, drawPool(), enabledRoles(), secureRng))}>
-            {byHand > 0 ? 'Deal the others again' : 'Deal again'}
+            {byHand > 0 ? 'Hand out the others again' : 'Hand out again'}
+          </Pill>
+        )}
+        {unaware === 0 && (
+          <Pill icon="qr" onClick={onJoin}>
+            Players scan
           </Pill>
         )}
       </div>
-      {unaware > 0 && (
-        <p>
-          {unaware === everyone.length
-            ? 'Anyone who does not scan is shown their character by you when night one opens, while all eyes are closed.'
-            : `${unaware} ${unaware === 1 ? 'player has' : 'players have'} not looked yet. You show them when night one opens, while all eyes are closed.`}
-        </p>
-      )}
-      <p className="fine dim">Hold a seat to open it at any time. The eye covers and shows everyone.</p>
       {open ? (
         <>
           <Secrets />
@@ -351,44 +415,45 @@ function SetupDock(props: { game: Game; dealt: boolean; open: boolean; onPass: (
         </>
       ) : (
         <button type="button" className="covered-line micro" onClick={() => openStore.set(true)}>
-          <Icon name="eye-closed" /> Characters are covered. Tap to check them.
+          <Icon name="eye-closed" /> Who has what is covered. Tap to check it.
         </button>
       )}
-      <Cta
-        className="cta--stay"
-        icon="moon"
-        disabled={noDemon || lacking > 0}
-        onClick={() => {
-          openStore.set(true);
-          act('Begin the first night', (g) => startNight(g, enabledRoles(), secureRng));
-        }}
-      >
-        {lacking > 0 ? (
-          <>
-            {lacking} more <em>to play</em>
-          </>
-        ) : noDemon ? (
-          <>
-            Nobody is <em>the Imp</em>
-          </>
-        ) : (
-          <>
-            Begin <em>night one</em>
-          </>
-        )}
-      </Cta>
+      {unaware > 0 ? (
+        <Cta className="cta--stay" icon="qr" onClick={onJoin}>
+          Players <em>scan</em>
+        </Cta>
+      ) : (
+        <Cta className="cta--stay" icon="moon" onClick={begin}>
+          Begin <em>night one</em>
+        </Cta>
+      )}
     </div>
   );
 }
 
 function OverDock({ game }: { game: Game }) {
   const reveal = useSettings((s) => s.controls.reveal);
-  return (
-    <div className="dock__panel">
+  const practicing = usePracticing();
+  const result = (
+    <>
       <h2 className="display dock__title">{game.win?.team === 'evil' ? 'Evil wins' : 'Good wins'}</h2>
       <p>
         {game.win?.reason} {alivePlayers(game).length} of {players(game).length} survived.
       </p>
+    </>
+  );
+  if (practicing)
+    return (
+      <div className="dock__panel">
+        {result}
+        <Cta icon="check" onClick={leavePractice}>
+          Back to <em>the real table</em>
+        </Cta>
+      </div>
+    );
+  return (
+    <div className="dock__panel">
+      {result}
       <Switch checked={reveal} onChange={(on) => setControls({ reveal: on })}>
         Show every character on the public screen
       </Switch>
@@ -416,15 +481,17 @@ function OverDock({ game }: { game: Game }) {
   );
 }
 
-/** Covers the grimoire whenever the phone is put away or the app is opened, and at the edges of each night. */
+/**
+ * Covers the grimoire whenever the phone is put away or the app is opened, at the edges of each night, and for as long as
+ * people are still closing their eyes. It opens once the storyteller says that everybody is asleep.
+ */
 export function useAutoCover(): void {
   const stage = useGame((g) => g.stage);
-  const last = useRef(stage);
+  const nightfall = useGame((g) => g.stage === 'night' && currentStep(g).type === 'dusk');
+  useEffect(() => openStore.set(false), [stage]);
   useEffect(() => {
-    // Only a real change of phase opens it. Loading the app in the middle of a night starts covered.
-    if (last.current !== stage) openStore.set(stage === 'night');
-    last.current = stage;
-  }, [stage]);
+    if (nightfall) openStore.set(false);
+  }, [nightfall]);
   useEffect(() => {
     const cover = () => {
       if (document.visibilityState === 'hidden') openStore.set(false);

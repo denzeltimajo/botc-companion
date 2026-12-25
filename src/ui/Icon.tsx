@@ -16,9 +16,10 @@ interface Props {
   /** Line weight on a 96 unit grid. Thin for large drawings, heavier for small ones. */
   line?: number;
   label?: string;
+  'data-down'?: '' | undefined;
 }
 
-function Drawing({ id, className, line, label, team }: Props & { id: string; team?: string }) {
+function Drawing({ id, className, line, label, team, 'data-down': down }: Props & { id: string; team?: string }) {
   return (
     <svg
       viewBox="0 0 96 96"
@@ -28,6 +29,7 @@ function Drawing({ id, className, line, label, team }: Props & { id: string; tea
       aria-label={label}
       aria-hidden={label ? undefined : true}
       data-team={team}
+      data-down={down}
       dangerouslySetInnerHTML={{ __html: shapes.get(id) ?? '' }}
     />
   );
@@ -36,7 +38,7 @@ function Drawing({ id, className, line, label, team }: Props & { id: string; tea
 export type IconName =
   | 'arrow' | 'arrow-corner' | 'arrow-down' | 'arrow-left' | 'arrow-up' | 'bell' | 'blade' | 'bow' | 'chair'
   | 'check' | 'chevron' | 'close' | 'copy' | 'dawn' | 'dead' | 'dice' | 'door' | 'drop' | 'expand' | 'eye'
-  | 'eye-closed' | 'fish' | 'flip' | 'ghost' | 'grip' | 'hand' | 'help' | 'lock' | 'mafia' | 'minus' | 'moon'
+  | 'eye-closed' | 'fish' | 'flip' | 'ghost' | 'grip' | 'hand' | 'help' | 'home' | 'list' | 'lock' | 'mafia' | 'minus' | 'moon'
   | 'music' | 'mute' | 'note' | 'pause' | 'pencil' | 'phone' | 'pin' | 'play' | 'players' | 'plus' | 'point' | 'qr'
   | 'reveal' | 'ring' | 'screen' | 'search' | 'share' | 'shield' | 'slides' | 'speech' | 'spent' | 'stop' | 'sun'
   | 'timer' | 'token' | 'tower' | 'trash' | 'turn' | 'undo' | 'voice' | 'volume' | 'wolf';

@@ -42,11 +42,12 @@ export function Pill(props: {
   );
 }
 
-export function IconButton(props: { icon: IconName; label: string; onClick?: () => void; disabled?: boolean; active?: boolean; className?: string }) {
+/** `label` is what it does in full. `caption` is a word below the drawing, for everybody who does not know it by heart yet. */
+export function IconButton(props: { icon: IconName; label: string; caption?: string; onClick?: () => void; disabled?: boolean; active?: boolean; className?: string }) {
   return (
     <button
       type="button"
-      className={`icon-button ${props.className ?? ''}`}
+      className={`icon-button ${props.caption ? 'icon-button--named' : ''} ${props.className ?? ''}`}
       onClick={props.onClick}
       disabled={props.disabled}
       aria-label={props.label}
@@ -54,6 +55,7 @@ export function IconButton(props: { icon: IconName; label: string; onClick?: () 
       title={props.label}
     >
       <Icon name={props.icon} />
+      {props.caption && <span>{props.caption}</span>}
     </button>
   );
 }
@@ -100,9 +102,9 @@ export function Segments<T extends string | number>(props: {
 
 /**
  * Text nobody else should read. Blank until held, blank again the moment the finger lifts.
- * It is always there, even with nothing to say, so its presence never gives anything away.
+ * It is always there, even with nothing to say, so its presence never gives anything away. `idle` says what is in it.
  */
-export function Whisper({ children, idle = 'Hold to read', onRead }: { children: ReactNode; idle?: string; onRead?: () => void }) {
+export function Whisper({ children, idle, onRead }: { children: ReactNode; idle: string; onRead?: () => void }) {
   const { held, props } = useHeld();
   const read = useRef(onRead);
   read.current = onRead;

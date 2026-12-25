@@ -82,7 +82,7 @@ export function JoinSheet({ onClose }: { onClose: () => void }) {
           <div className="joining__one">
             <p>
               <b>{picked.name}</b> {PROGRESS[picked.state]}.
-              {picked.state === 'missing' ? ' You can also show them yourself when night one opens.' : ' If the wrong person took this name, free it. If they saw the character, deal again.'}
+              {picked.state === 'missing' ? ' You can also show them yourself when night one opens.' : ' If the wrong person took this name, free it. If they saw the character, hand the characters out again.'}
             </p>
             {picked.state !== 'missing' && (
               <Pill

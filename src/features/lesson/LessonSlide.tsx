@@ -40,7 +40,7 @@ function PictureSlide({ slide }: { slide: Slide }) {
   if (scene.kind === 'role') return <Meet {...scene} name={slide.title} />;
   if (scene.kind !== 'picture') return null;
   return (
-    <Stage title={slide.title} line={slide.line ? { text: slide.line } : undefined} day={scene.picture === 'cycle' && beat % 2 === 1}>
+    <Stage title={slide.title} line={slide.line ? { text: slide.line } : undefined} day={scene.picture === 'box' || (scene.picture === 'cycle' && beat % 2 === 1)}>
       <Picture id={scene.picture} beat={beat} />
     </Stage>
   );

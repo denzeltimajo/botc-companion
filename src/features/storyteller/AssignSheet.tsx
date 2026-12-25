@@ -151,7 +151,7 @@ export function AssignSheet({ onClose }: { onClose: (finished: boolean) => void 
           <div className="actions">
             {canDeal && (
               <Pill icon="dice" onClick={() => act('Deal the rest', (g) => dealRest(g, drawPool(), enabledRoles(), secureRng))}>
-                {missing === everyone.length ? 'Deal all' : 'Deal the rest'}
+                {missing === everyone.length ? 'At random' : 'The rest at random'}
               </Pill>
             )}
             {missing < everyone.length && (

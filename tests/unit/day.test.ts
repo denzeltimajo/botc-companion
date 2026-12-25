@@ -4,11 +4,14 @@ import {
   checkWin,
   closeVote,
   execute,
+  executionNote,
+  goOn,
   nominationVerdict,
   onTheBlock,
   resolveShot,
   setNominee,
   slayerShot,
+  startCount,
   toggleVote,
   voteOrder,
   votesNeeded,
@@ -110,6 +113,75 @@ describe('Virgin', () => {
     const game = dayOf('drunk', 'chef', 'monk', 'saint', 'imp');
     seat(game, 0).believes = 'virgin';
     expect(nominationVerdict(game, 's1', 's0').act).toBeNull();
+  });
+});
+
+describe('going on with a nomination', () => {
+  const nominate = (game: Game, by: string, target: string) => {
+    setNominee(game, by, target);
+    return nominationVerdict(game, by, target).note;
+  };
+
+  it('executes the Townsfolk who nominated the Virgin, without a vote', () => {
+    const game = dayOf('virgin', 'chef', 'monk', 'saint', 'imp');
+    expect(nominate(game, 's1', 's0')).toContain('Go on, and P1 is executed at once');
+    goOn(game);
+    expect(seat(game, 1).alive).toBe(false);
+    expect(game.day.vote).toBeNull();
+    expect(game.day.execution).toEqual({ seat: 's1', cause: 'virgin', died: true });
+  });
+
+  it('counts the votes for everybody else, and says so', () => {
+    const cases: Array<[string, string, string]> = [
+      ['s1', 's2', 'No special rule'],
+      ['s4', 's0', 'is not a Townsfolk'],
+      ['s1', 's3', 'evil wins'],
+    ];
+    for (const [by, target, reason] of cases) {
+      const game = dayOf('virgin', 'chef', 'monk', 'saint', 'imp');
+      const note = nominate(game, by, target);
+      expect(note).toContain(reason);
+      expect(note).toContain('Go on to count the votes.');
+      goOn(game);
+      expect(game.day.vote).toMatchObject({ by, target, stage: 'sweep', running: true, cursor: -1, votes: [] });
+      expect(game.seats.every((s) => s.alive)).toBe(true);
+    }
+  });
+
+  it('uses up the Virgin’s ability exactly once, whichever way it goes on', () => {
+    for (const go of [goOn, startCount])
+      for (const by of ['s1', 's4']) {
+        const game = dayOf('virgin', 'chef', 'monk', 'saint', 'imp');
+        nominate(game, by, 's0');
+        go(game);
+        expect(seat(game, 0).tokens.filter((t) => t.kind === 'spent')).toHaveLength(1);
+      }
+  });
+
+  it('leaves the Spy to the storyteller', () => {
+    const game = dayOf('virgin', 'chef', 'spy', 'saint', 'imp');
+    expect(nominate(game, 's2', 's0')).toContain('tap Count anyway');
+    const executed = structuredClone(game);
+    goOn(executed);
+    expect(executed.day.execution?.seat).toBe('s2');
+    startCount(game);
+    expect(game.day.vote?.stage).toBe('sweep');
+    expect(seat(game, 2).alive).toBe(true);
+  });
+
+  it('only ever names buttons that exist', () => {
+    const game = dayOf('virgin', 'chef', 'spy', 'saint', 'imp');
+    for (const by of game.seats) for (const target of game.seats) expect(nominationVerdict(game, by.id, target.id).note).not.toMatch(/resolve|apply|start the/i);
+  });
+});
+
+describe('after an execution', () => {
+  it('tells the storyteller who it was, even if they play on after the end', () => {
+    const game = dayOf('chef', 'empath', 'monk', 'saint', 'imp');
+    closeDay(game, 's4');
+    expect(game.win?.team).toBe('good');
+    expect(executionNote(game)).toContain('P4 was the Imp');
+    expect(executionNote(game)).toContain('The game goes on.');
   });
 });
 

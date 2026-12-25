@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { attackAsMade, cardsFor, fillAnswer, moveDeath, nightSteps, progress, relevantRegisters, truthLine, type Step } from '../../src/game/night';
+import { explain } from '../../src/game/coach';
+import { attackAsMade, cardsFor, fillAnswer, moveDeath, nightSteps, progress, relevantRegisters, type Step } from '../../src/game/night';
 import {
   assignRole,
   createGame,
@@ -279,8 +280,8 @@ describe('changing things by hand in the middle of a night', () => {
     startNight(game, ALL, seededRng(1));
     const step = nightSteps(game).find((s) => s.role === 'washerwoman')!;
     const answer = { ...blank(), role: 'empath' as const, targets: ['s1', 's2'] };
-    expect(truthLine(game, step, answer)).toContain('The Spy is passing as the Empath');
-    expect(truthLine(game, step, { ...answer, role: 'monk' })).not.toContain('passing');
+    expect(explain(game, step, answer)?.text).toBe('True. P1 is the Spy, and passes for the Empath here. P2, the Monk, is only there to confuse.');
+    expect(explain(game, step, { ...answer, role: 'monk' })?.text).toBe('True. P2 is the Monk. P1, the Spy, is only there to confuse.');
   });
 });
 

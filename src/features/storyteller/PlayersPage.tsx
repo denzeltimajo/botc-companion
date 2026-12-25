@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { act, gameStore, replaceGame, useGame, useSettings } from '../../app/store';
+import { act, gameStore, replaceGame, setSettings, useGame, useSettings } from '../../app/store';
 import { MAX_SEATS, addNames, addSeat, createGame, moveSeat, rematch, removeSeat, setSeatKind, shuffleSeats } from '../../game/game';
 import { secureRng } from '../../game/random';
 import { seatById } from '../../game/seating';
@@ -10,7 +10,7 @@ import { Icon } from '../../ui/Icon';
 import { SeatRing } from '../../ui/SeatRing';
 import { PageTitle } from './PageTitle';
 import { tabStore } from './session';
-import { openTutorials } from './Tutorials';
+import { openHosting, openTutorials } from './Tutorials';
 
 const ROW = 56;
 
@@ -18,6 +18,7 @@ export function PlayersPage() {
   const seats = useGame((g) => g.seats);
   const stage = useGame((g) => g.stage);
   const turn = useSettings((s) => s.turn);
+  const toured = useSettings((s) => s.toured);
   const [draft, setDraft] = useState('');
   const count = seats.filter((s) => s.kind === 'player').length;
   const chairs = seats.length - count;
@@ -39,6 +40,22 @@ export function PlayersPage() {
           Tutorials
         </Pill>
       </PageTitle>
+
+      {seats.length === 0 && !toured && (
+        <section className="offer" aria-label="First time?">
+          <button type="button" className="deck" onClick={openHosting}>
+            <Icon name="bell" line={3.6} />
+            <span>
+              <span className="caps">First time as storyteller?</span>
+              <small>Eight short slides, and a practice game if you like</small>
+            </span>
+            <Icon name="arrow" />
+          </button>
+          <button type="button" className="aside" onClick={() => setSettings({ toured: true })}>
+            <span>I know how it works</span>
+          </button>
+        </section>
+      )}
 
       {seats.length > 0 && (
         <section className="arrange" aria-label="Seating plan">

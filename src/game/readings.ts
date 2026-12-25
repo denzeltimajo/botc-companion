@@ -17,10 +17,15 @@ export function readsEvil(seat: Seat, registers: Registers): boolean {
   return isEvil(seat);
 }
 
-export function chefCount(game: Game, registers: Registers): number {
+/** Everybody evil who sits next to somebody evil, two by two. */
+export function chefPairs(game: Game, registers: Registers): Array<[Seat, Seat]> {
   const ring = players(game);
-  return ring.filter((seat, i) => readsEvil(seat, registers) && readsEvil(ring[(i + 1) % ring.length]!, registers)).length;
+  return ring
+    .map((seat, i): [Seat, Seat] => [seat, ring[(i + 1) % ring.length]!])
+    .filter((pair) => pair.every((seat) => readsEvil(seat, registers)));
 }
+
+export const chefCount = (game: Game, registers: Registers): number => chefPairs(game, registers).length;
 
 export const empathCount = (game: Game, self: string, registers: Registers): number =>
   livingNeighbors(game, self).filter((seat) => readsEvil(seat, registers)).length;

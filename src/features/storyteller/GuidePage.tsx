@@ -51,7 +51,10 @@ export function GuidePage() {
           </span>
         </span>
       </button>
-      <p className="fine dim">The code changes with the settings below. Ask players to scan it again after a change.</p>
+      <p className="fine dim">
+        This code lists every character and never says who has which. To see their own, players scan the code in the Grimoire. After a change below, have them scan this one
+        again.
+      </p>
       <div className="actions">
         <Pill icon={copied ? 'check' : 'copy'} onClick={copy}>
           {copied ? 'Copied' : 'Copy link'}
@@ -71,8 +74,8 @@ export function GuidePage() {
       <button type="button" className="deck deck--open" onClick={openTutorials}>
         <Icon name="slides" line={3.6} />
         <span>
-          <span className="caps">Teach the game</span>
-          <small>Slides for new players, and a practice night for every character you wake{linked ? ', on the public screen' : ''}</small>
+          <span className="caps">Tutorials</span>
+          <small>Slides for new players, a practice night for every character you wake{linked ? ', on the public screen' : ''}, and one for you as the storyteller</small>
         </span>
         <Icon name="arrow" />
       </button>

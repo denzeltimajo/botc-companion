@@ -24,7 +24,7 @@ function Round({ onClose }: { onClose: () => void }) {
   if (!seat)
     return (
       <div className="overlay pass">
-        <p className="display pass__name">All dealt</p>
+        <p className="display pass__name">That is all</p>
         <p className="caps">
           Give the phone back to <em>the storyteller</em>
         </p>

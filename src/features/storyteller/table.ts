@@ -1,4 +1,4 @@
-import { act, createStore, gameStore, isObject, read, settingsStore, write } from '../../app/store';
+import { act, actReal, asideStore, createStore, gameStore, isObject, read, realGame, settingsStore, write } from '../../app/store';
 import { awaitsCharacter, dropName, freeName, lookUp, pickName, pruneClaims, seatOf, viewFor, type Claims } from '../../game/claims';
 import { commitTold } from '../../game/game';
 import { joinUrl } from '../../game/guideLink';
@@ -38,7 +38,7 @@ function change(patch: Partial<Table>): void {
 
 /** Lets players join. Opened once per table, and then left open for anyone who is late. */
 export function openTable(): void {
-  if (!tableStore.get().open) change({ open: true, game: gameStore.get().game.id });
+  if (!tableStore.get().open) change({ open: true, game: realGame().id });
 }
 
 export const tableUrl = (): string => joinUrl(tableStore.get().code, location);
@@ -93,7 +93,7 @@ const host: TableHost = new TableHost({
 
 function update(device: string, always = false): void {
   const { lookAgain, enabled, tips } = settingsStore.get();
-  const view = viewFor(gameStore.get().game, tableStore.get().claims, device, { again: lookAgain, guide: { roles: enabled, tips } });
+  const view = viewFor(realGame(), tableStore.get().claims, device, { again: lookAgain, guide: { roles: enabled, tips } });
   const text = JSON.stringify(view);
   if (!always && sent.get(device) === text) return;
   sent.set(device, text);
@@ -101,7 +101,7 @@ function update(device: string, always = false): void {
 }
 
 function hear(device: string, message: FromPlayer): void {
-  const { game } = gameStore.get();
+  const game = realGame();
   const { claims } = tableStore.get();
   switch (message.t) {
     case 'pick': {
@@ -129,7 +129,7 @@ function hear(device: string, message: FromPlayer): void {
     }
     case 'seen': {
       const seat = seatOf(claims, device);
-      if (seat && claims[seat]!.kept) act(null, (g) => commitTold(g, seat, message.role));
+      if (seat && claims[seat]!.kept) actReal((g) => commitTold(g, seat, message.role));
       break;
     }
   }
@@ -139,7 +139,7 @@ function hear(device: string, message: FromPlayer): void {
 function follow(): void {
   const table = tableStore.get();
   if (!table.open) return;
-  const { game } = gameStore.get();
+  const game = realGame();
   const claims = pruneClaims(game, table.claims);
   if (game.id !== table.game && Object.keys(claims).length === 0) {
     tableStore.set(fresh());
@@ -164,7 +164,7 @@ export function startTable(): () => void {
     queueMicrotask(push);
   };
   queue();
-  const stops = [gameStore.subscribe(queue), settingsStore.subscribe(queue), tableStore.subscribe(queue)];
+  const stops = [gameStore.subscribe(queue), asideStore.subscribe(queue), settingsStore.subscribe(queue), tableStore.subscribe(queue)];
   return () => {
     stops.forEach((stop) => stop());
     host.close();

@@ -57,9 +57,9 @@ export interface WakeScene {
 }
 
 /** Small signs next to a player or in the middle of the table. */
-export type Sign = 'shield' | 'drop' | 'blade' | 'sun' | 'help';
+export type Sign = 'shield' | 'drop' | 'blade' | 'sun' | 'moon' | 'help';
 
-export type PictureId = 'similar' | 'everyone' | 'kinds' | 'secret' | 'cycle';
+export type PictureId = 'similar' | 'everyone' | 'kinds' | 'secret' | 'cycle' | 'button' | 'box' | 'undo';
 
 /** One moment at a made-up table. */
 export interface TableView {

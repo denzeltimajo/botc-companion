@@ -269,28 +269,43 @@
   justify-items: start;
 }
 
-/* The way there, in the storyteller's setup panel. */
-.scan-card {
-  display: flex;
+/* Several ways to do the same thing, each with a word about how it goes. */
+.ways {
+  border-top: 1px solid var(--hair);
+}
+.ways button {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   width: 100%;
-  padding: 11px 16px 12px 12px;
-  background: #f4f4f0;
-  color: #000;
-  text-align: left;
+  min-height: 54px;
+  padding: 7px 0 8px;
+  border-bottom: 1px solid var(--hair);
 }
-.scan-card .icon {
-  flex: none;
-  font-size: 46px;
-}
-.scan-card .caps {
-  display: block;
+.ways .icon {
   font-size: 24px;
-  line-height: 1;
 }
-.scan-card small {
-  display: block;
-  margin-top: 5px;
+.ways .icon:last-child {
+  font-size: 19px;
   color: var(--dim);
+}
+.ways b {
+  display: block;
+  font-weight: 600;
+}
+.ways small {
+  display: block;
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: var(--dim);
+}
+.ways--two {
+  margin: 16px 0 14px;
+}
+.ways--two button {
+  min-height: 76px;
+}
+.ways--two b {
+  font-size: 18px;
 }

@@ -152,6 +152,22 @@ export function nightSteps(game: Game): Step[] {
   return steps;
 }
 
+/** What a step is called, for a button or the history. */
+export function stepName(step: Step): string {
+  switch (step.type) {
+    case 'minions':
+      return 'Minions';
+    case 'demon':
+      return 'Demon';
+    case 'become':
+      return 'New Demon';
+    case 'role':
+      return step.role ? roleName(step.role) : '';
+    default:
+      return step.type;
+  }
+}
+
 /** Where a step stands. Showing characters is counted by itself, apart from the rest of the night. */
 export function progress(steps: readonly Step[], step: Step): { at: number; of: number } {
   const part = steps.filter((s) => (s.type === 'character') === (step.type === 'character'));
@@ -295,43 +311,6 @@ export function relevantRegisters(game: Game, step: Step, answer: Answer): Array
       }
     })
     .map((seat) => seat.role as 'recluse' | 'spy');
-}
-
-/** What is actually true, for the storyteller's eyes when they are about to give something else. */
-export function truthLine(game: Game, step: Step, answer: Answer): string | null {
-  const name = (id: string) => seatName(game, id);
-  switch (step.role) {
-    case 'washerwoman':
-    case 'librarian':
-    case 'investigator': {
-      if (answer.none) {
-        const real = players(game).filter((s) => s.role !== null && teamOf(s.role) === PAIRS[step.role!]);
-        return real.length === 0
-          ? 'There really are none in play.'
-          : `In play: ${real.map((s) => `${name(s.id)} is the ${roleName(s.role!)}`).join(', ')}.`;
-      }
-      const shown = answer.targets.map((id) => seatById(game, id)).filter((s): s is Seat => s !== undefined);
-      const line = `${shown.map((s) => `${name(s.id)} is the ${s.role ? roleName(s.role) : 'unknown'}`).join(', ')}.`;
-      // Without this, a true reading that names a character nobody holds looks like a mistake.
-      const stand = step.role === 'investigator' ? 'recluse' : 'spy';
-      const passing = answer.truthful && answer.role && !shown.some((s) => s.role === answer.role) && shown.some((s) => s.role === stand);
-      return passing ? `${line} The ${roleName(stand)} is passing as the ${roleName(answer.role!)}.` : line;
-    }
-    case 'chef':
-      return `True count: ${chefCount(game, answer.registers)}.`;
-    case 'empath':
-      return `True count: ${empathCount(game, step.seats[0]!, answer.registers)}.`;
-    case 'fortuneteller':
-      if (answer.targets.length < 2) return null;
-      return `True answer: ${demonAmong(game, answer.targets, answer.registers) ? 'yes' : 'no'}.`;
-    case 'undertaker':
-    case 'ravenkeeper': {
-      const seat = seatById(game, answer.targets[0]);
-      return seat?.role ? `${name(seat.id)} is the ${roleName(seat.role)}.` : null;
-    }
-    default:
-      return null;
-  }
 }
 
 /** Shown in seat order, so the real match is never always on the same side. */

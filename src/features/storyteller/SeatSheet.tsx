@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { act, enabledRoles, listRole, useGame } from '../../app/store';
+import { meaningOf } from '../../game/coach';
 import { TOKEN_LABEL, placeToken, reviveSeat } from '../../game/effects';
 import { assignRole, dieByHand, markTold, setHerring } from '../../game/game';
 import { secureRng } from '../../game/random';
@@ -8,6 +9,7 @@ import { players, seatById, seatName } from '../../game/seating';
 import type { RoleId, TokenKind } from '../../game/types';
 import { HoldButton, IconButton, Pill, Segments, Sheet, Switch } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
+import { AboutSheet, topicOf } from './About';
 import { BeliefPicker } from './BeliefPicker';
 import { RolePicker } from './RolePicker';
 import { MarkIcon, RoleChip, markTitle } from './marks';
@@ -29,6 +31,7 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
   const seat = seatById(game, id);
   const [unlocked, setUnlocked] = useState(false);
   const [picking, setPicking] = useState<'role' | 'belief' | null>(null);
+  const [about, setAbout] = useState(false);
   const [note, setNote] = useState('');
   // Someone without a character has nothing to hide, which keeps recording a hand-drawn bag quick.
   const [blank] = useState(seat?.role == null);
@@ -107,6 +110,11 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
               </Pill>
             )}
           </div>
+          {seat.role && (
+            <button type="button" className="aside" onClick={() => setAbout(true)}>
+              <Icon name="help" /> <span>What the {roleName(seat.role)} does</span>
+            </button>
+          )}
           {seat.role === 'drunk' && (
             <div className="line">
               <span className="micro dim">Thinks they are</span>
@@ -114,14 +122,17 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
             </div>
           )}
 
-          <h3 className="micro dim">Reminders</h3>
+          {seat.tokens.length > 0 && <h3 className="micro dim">Signs</h3>}
           {seat.tokens.length > 0 && (
             <ul className="ledger marks">
               {seat.tokens.map((token) => (
                 <li key={token.id}>
                   <span className="marks__name">
                     <MarkIcon token={token} />
-                    {markTitle(token)}
+                    <span>
+                      {markTitle(token)}
+                      <small>{meaningOf(token)}</small>
+                    </span>
                   </span>
                   <IconButton
                     icon="close"
@@ -137,6 +148,7 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
               ))}
             </ul>
           )}
+          <p className="micro dim">Add a sign</p>
           <div className="names">
             {ADDABLE.map(({ kind, source }) => (
               <Pill
@@ -166,6 +178,7 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
           </form>
         </section>
       )}
+      {about && seat.role && <AboutSheet game={game} topic={topicOf(seat.role, id)} theme={theme} onClose={() => setAbout(false)} />}
     </Sheet>
   );
 }

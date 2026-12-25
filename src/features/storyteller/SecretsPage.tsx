@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { useGame } from '../../app/store';
 import { TEAMS, TEAM_LABEL, teamOf } from '../../game/roles';
 import { players, seatName } from '../../game/seating';
 import { HoldButton } from '../../ui/Controls';
-import { RoleIcon } from '../../ui/Icon';
+import { Icon, RoleIcon } from '../../ui/Icon';
+import { AboutSheet, Signs, topicOf, type Topic } from './About';
 import { PageTitle } from './PageTitle';
 import { Secrets } from './Secrets';
 import { identity } from './marks';
@@ -12,6 +14,7 @@ import { openStore } from './session';
 export function SecretsPage() {
   const game = useGame((g) => g);
   const open = openStore.use((o) => o);
+  const [about, setAbout] = useState<Topic | null>(null);
   if (!open && game.stage !== 'over')
     return (
       <div className="page page--shut grain">
@@ -34,17 +37,21 @@ export function SecretsPage() {
             <ul className="ledger">
               {held.map((seat) => (
                 <li key={seat.id} data-dead={seat.alive ? undefined : ''}>
-                  <span className="inplay__role">
-                    <RoleIcon role={seat.role!} line={4.4} tint />
-                    <span className="caps">{identity(seat)}</span>
-                  </span>
-                  <span>{seatName(game, seat.id)}</span>
+                  <button type="button" aria-label={`${seatName(game, seat.id)}, ${identity(seat)}: what this character does`} onClick={() => setAbout(topicOf(seat.role!, seat.id))}>
+                    <span className="inplay__role">
+                      <RoleIcon role={seat.role!} line={4.4} tint />
+                      <span className="caps">{identity(seat)}</span>
+                    </span>
+                    <span>{seatName(game, seat.id)}</span>
+                    <Icon name="help" />
+                  </button>
                 </li>
               ))}
             </ul>
           </section>
         );
       })}
+      <Signs game={game} />
       <Secrets />
       <section className="history">
         <h2 className="micro dim">History</h2>
@@ -61,6 +68,7 @@ export function SecretsPage() {
           </ol>
         )}
       </section>
+      {about && <AboutSheet game={game} topic={about} theme={game.stage === 'day' ? 'day' : 'night'} onClose={() => setAbout(null)} />}
     </div>
   );
 }

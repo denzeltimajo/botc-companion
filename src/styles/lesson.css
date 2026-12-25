@@ -988,6 +988,210 @@ section + section .kind + .kind {
   }
 }
 
+/* Pieces of the app, large enough to read from a slide. */
+.pic--button,
+.pic--box {
+  gap: 0;
+}
+.piece {
+  position: relative;
+  display: grid;
+  gap: calc(var(--s) * 1.8);
+  width: calc(var(--s) * 74);
+}
+/* Side by side where it is wide, one below the other as in the app where it is not. */
+.pic--button .piece {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  column-gap: calc(var(--s) * 7);
+  width: calc(var(--s) * 90);
+}
+.piece__table {
+  position: relative;
+  grid-row: 1 / span 2;
+  align-self: center;
+  width: calc(var(--s) * 24);
+  height: calc(var(--s) * 25);
+  margin: calc(var(--s) * 3);
+}
+.piece__table i {
+  --turn: calc(var(--at) * 1turn);
+  position: absolute;
+  left: calc(50% + 50% * sin(var(--turn)));
+  top: calc(50% - 50% * cos(var(--turn)));
+  width: calc(var(--s) * 4.4);
+  height: calc(var(--s) * 5.6);
+  translate: -50% -50%;
+  border: max(1.2px, calc(var(--s) * 0.2)) solid currentColor;
+  border-radius: 50%;
+  transition: background-color 0.4s;
+}
+.piece__table i[data-awake] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.piece__cue {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--s) * 1.6);
+  font-size: calc(var(--s) * 3.3);
+  line-height: 1.2;
+  color: var(--accent);
+  animation: words-in 0.45s var(--ease) both;
+}
+.piece__cue .icon {
+  font-size: calc(var(--s) * 5);
+}
+.piece__cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--s) * 3.2) calc(var(--s) * 3.4) calc(var(--s) * 3.6);
+  background: var(--key);
+  color: var(--key-ink);
+  font-size: calc(var(--s) * 6.6);
+  font-weight: 600;
+  line-height: 1;
+}
+.piece__cta em {
+  color: inherit;
+}
+.piece__cta .icon {
+  font-size: calc(var(--s) * 7.4);
+}
+.pic--button .piece__cta > * {
+  animation: words-in 0.45s var(--ease) both;
+}
+.piece__box {
+  display: grid;
+  align-items: center;
+  height: calc(var(--s) * 17);
+  padding: 0 calc(var(--s) * 3);
+  border: max(1.2px, calc(var(--s) * 0.2)) dashed currentColor;
+  font-size: calc(var(--s) * 3.1);
+  line-height: 1.32;
+}
+.piece__box span {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--s) * 1.6);
+  font-size: calc(var(--s) * 2.7);
+  font-weight: 500;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.piece__box .icon {
+  font-size: calc(var(--s) * 4.6);
+}
+/* A finger that presses the button, or holds the box. */
+.piece__finger {
+  position: absolute;
+  font-size: calc(var(--s) * 11);
+  rotate: -62deg;
+  pointer-events: none;
+}
+.pic--button .piece__finger {
+  right: 22%;
+  top: calc(100% - var(--s) * 4);
+  animation: press 2.4s var(--ease) both;
+}
+@keyframes press {
+  0%,
+  30% {
+    transform: translateX(calc(var(--s) * -3));
+  }
+  78% {
+    transform: none;
+  }
+  88% {
+    transform: scale(0.86);
+  }
+}
+.pic--box .piece__finger {
+  right: 5%;
+  top: calc(var(--s) * 9);
+  transition: transform 0.35s var(--ease);
+  transform: translateX(calc(var(--s) * -4));
+}
+.pic--box .piece__finger[data-down] {
+  transform: scale(0.88);
+}
+.pic--undo {
+  row-gap: calc(var(--s) * 6);
+}
+.pic--undo figure > .icon {
+  font-size: calc(var(--s) * 20);
+  animation: undo-turn 3.2s var(--ease) infinite;
+}
+@keyframes undo-turn {
+  0%,
+  55%,
+  100% {
+    transform: none;
+  }
+  70% {
+    transform: translateX(-12%) rotate(-16deg);
+  }
+}
+.heldseat {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(var(--s) * 15.6);
+  height: calc(var(--s) * 20);
+  border: max(1.2px, calc(var(--s) * 0.24)) solid currentColor;
+  border-radius: 50%;
+  font-size: calc(var(--s) * 4);
+  font-weight: 500;
+}
+.heldseat::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--s) * -1.6);
+  border: max(1.6px, calc(var(--s) * 0.4)) solid var(--accent);
+  border-radius: 50%;
+  animation: held 3.2s var(--ease) infinite;
+}
+@keyframes held {
+  0%,
+  20% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  60%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@container lesson (orientation: portrait) {
+  .piece,
+  .pic--button .piece {
+    grid-template-columns: minmax(0, 1fr);
+    width: calc(var(--s) * 52);
+  }
+  .piece__table {
+    grid-row: auto;
+    justify-self: center;
+    width: calc(var(--s) * 38);
+    height: calc(var(--s) * 20);
+    margin: 0 0 calc(var(--s) * 4);
+  }
+  .piece__cue {
+    font-size: calc(var(--s) * 3);
+  }
+  .piece__box {
+    height: calc(var(--s) * 20);
+    font-size: calc(var(--s) * 3);
+  }
+  .piece__box span {
+    font-size: calc(var(--s) * 2.3);
+  }
+}
+
 /* The storyteller's side: choosing a tutorial --------------------------------------------------- */
 
 .overlay.tutorials {
@@ -1028,13 +1232,16 @@ section + section .kind + .kind {
 .deck small {
   color: var(--dim);
 }
-.decks .deck:first-child {
+.decks:first-of-type .deck:first-child {
   background: var(--pale);
   border-color: var(--pale);
   color: #000;
 }
-.decks .deck:first-child small {
+.decks:first-of-type .deck:first-child small {
   color: #3b4030;
+}
+.tutorials__table {
+  padding-top: 14px;
 }
 .cast h2 {
   margin-bottom: 8px;
@@ -1219,8 +1426,14 @@ section + section .kind + .kind {
     justify-content: flex-end;
     overflow-y: auto;
   }
+  .teach__foot {
+    grid-template-columns: 54px minmax(0, 1fr);
+  }
   .teach__foot .teach__next {
-    padding: 0 14px;
+    padding: 0 12px;
+    font-size: 25px;
+  }
+  .teach__foot .icon {
     font-size: 25px;
   }
 }

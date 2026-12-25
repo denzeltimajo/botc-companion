@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { act, createStore, enabledRoles, setControls, useGame, useSettings } from '../../app/store';
+import { act, createStore, enabledRoles, setControls, useGame, usePracticing, useSettings } from '../../app/store';
 import { useNow, useReady } from '../../app/hooks';
 import {
   butlerNote,
   checkWin,
   closeVote,
   executionNote,
+  goOn,
   hasNominated,
   nominationVerdict,
   onTheBlock,
   resolveShot,
   setNominee,
   slayerShot,
-  spendVirgin,
+  startCount,
   toggleVote,
   votesNeeded,
   votesToBlock,
@@ -80,7 +81,7 @@ export function DayDock() {
     return (
       <Panel>
         <h2 className="display dock__title">Good morning</h2>
-        {game.cycle === 1 && <p className="dim">Characters stay covered by day. Hold the eye in the corner to peek.</p>}
+        <p className="dim">Ask everyone to open their eyes.{game.cycle === 1 && ' From now on, characters only show while you hold the eye in the corner.'}</p>
         <Whisper idle="Hold to see who died">
           {game.night.deaths.length === 0 ? 'Nobody died in the night.' : `Died in the night: ${list(game, game.night.deaths)}.`}
         </Whisper>
@@ -96,23 +97,21 @@ export function DayDock() {
         <h2 className="caps dock__line">
           {day.execution?.seat ? <>{seatName(game, day.execution.seat)} was <em>executed</em></> : day.morning === 'news' ? <DeathNews game={game} /> : 'Something has happened'}
         </h2>
-        <Whisper>{`${win.team === 'good' ? 'Good' : 'Evil'} wins. ${win.reason}`}</Whisper>
+        <Whisper idle="Hold to see who has won">{`${win.team === 'good' ? 'Good' : 'Evil'} wins. ${win.reason}`}</Whisper>
         <Cta icon="bell" onClick={() => act('End the game', (g) => endGame(g, win))}>
           End <em>the game</em>
         </Cta>
-        {day.execution ? (
-          <Onward game={game} quiet />
-        ) : (
-          <Cta
-            quiet
+        {/* No second button for the next night: it would look as if either would do. */}
+        <div className="actions">
+          <Pill
             onClick={() => {
               setIgnored(win.reason);
               if (day.morning === 'news') act('Open the day', openDay);
             }}
           >
-            Play on
-          </Cta>
-        )}
+            Play on anyway
+          </Pill>
+        </div>
       </Panel>
     );
 
@@ -148,7 +147,13 @@ export function DayDock() {
             </>
           )}
         </h2>
-        {day.goesOn ? <p className="dim">{suspense ? 'The screen asks whether it is over, lets them wait, and then says not yet.' : 'The screen says that nobody has won yet.'}</p> : <Whisper>{executionNote(game)}</Whisper>}
+        {day.goesOn ? (
+          <p className="dim">{suspense ? 'The screen asks whether it is over, lets them wait, and then says not yet.' : 'The screen says that nobody has won yet.'}</p>
+        ) : day.execution.seat ? (
+          <Whisper idle="Hold to see who they were">{executionNote(game)}</Whisper>
+        ) : (
+          <p className="dim">{executionNote(game)}</p>
+        )}
         <Onward game={game} />
       </Panel>
     );
@@ -172,7 +177,7 @@ export function DayDock() {
             ? hasNominated(game, task.by)
               ? 'They have already nominated today. Tap a seat to allow it anyway.'
               : 'Tap the player they nominate.'
-            : 'Tap a seat. Each living player may nominate once a day.'}
+            : 'Tap whoever speaks up. Each living player may nominate once a day.'}
         </p>
         <div className="actions">
           <Pill icon="arrow-left" onClick={() => (task.by ? dayTask.set({ kind: 'nominate', by: null }) : idle())}>
@@ -186,6 +191,8 @@ export function DayDock() {
   if (task.kind === 'ending') return <EndingPanel game={game} pick={task.pick} />;
 
   const block = onTheBlock(game);
+  const more = votesToBlock(game);
+  const quietSoFar = day.nominations.length === 0;
   return (
     <Panel>
       <header className="dock__head">
@@ -195,24 +202,34 @@ export function DayDock() {
         <Timer />
       </header>
       <h2 className="caps dock__line">
-        {block.seat ? (
+        {quietSoFar ? (
+          <>
+            Let them <em>talk first</em>
+          </>
+        ) : block.seat ? (
           <>
             {seatName(game, block.seat)} <em>is about to die</em>
           </>
         ) : block.tied ? (
           <>
-            Tied at {block.votes}. <em>Nobody dies</em>
+            A tie. <em>Nobody dies</em>
           </>
         ) : (
           <>
-            Nobody is <em>on the block</em>
+            Nobody is <em>about to die</em>
           </>
         )}
       </h2>
       <p className="dim">
-        {block.votes > 0
-          ? `${block.votes} ${block.votes === 1 ? 'vote' : 'votes'} so far. ${votesToBlock(game)} needed to change that.`
-          : `${votesToBlock(game)} ${votesToBlock(game) === 1 ? 'vote puts' : 'votes put'} someone there.`}
+        {quietSoFar
+          ? 'They may walk around and whisper. When it is time, call them back and ask who wants to nominate.'
+          : `${
+              block.seat
+                ? `${count(block.votes)}. A tie saves them. With ${more}, somebody else dies instead.`
+                : block.tied
+                  ? `${count(block.votes)} each. It takes ${more} to change that.`
+                  : `Not enough so far. It takes ${count(more)}.`
+            } Ask for more nominations, or end the day.`}
       </p>
       <Cta icon="point" onClick={() => dayTask.set({ kind: 'nominate', by: null })}>
         New <em>nomination</em>
@@ -243,6 +260,8 @@ export function DayDock() {
 
 const Panel = ({ children }: { children: React.ReactNode }) => <div className="dock__panel">{children}</div>;
 
+const count = (votes: number): string => (votes === 1 ? '1 vote' : `${votes} votes`);
+
 const list = (game: Game, ids: string[]) => ids.map((id) => seatName(game, id)).join(', ');
 
 const DeathNews = ({ game }: { game: Game }) =>
@@ -257,24 +276,24 @@ const DeathNews = ({ game }: { game: Game }) =>
   );
 
 /** The way from the day into the night. With a public screen it goes past the question whether that was the end. */
-function Onward({ game, quiet }: { game: Game; quiet?: boolean }) {
-  const hasScreen = linkStore.use((l) => l.status === 'linked' || l.status === 'retrying');
-  if (!hasScreen || game.day.goesOn) return <NightButton game={game} {...(quiet ? { quiet } : {})} wait={game.day.goesOn ? 1200 : 0} />;
+function Onward({ game }: { game: Game }) {
+  const practicing = usePracticing();
+  const hasScreen = linkStore.use((l) => l.status === 'linked' || l.status === 'retrying') && !practicing;
+  if (!hasScreen || game.day.goesOn) return <NightButton game={game} wait={game.day.goesOn ? 1200 : 0} />;
   return (
-    <Cta icon="screen" {...(quiet ? { quiet } : {})} onClick={() => act('The game goes on', (g) => void (g.day.goesOn = true))}>
+    <Cta icon="screen" onClick={() => act('The game goes on', (g) => void (g.day.goesOn = true))}>
       The game <em>goes on</em>
     </Cta>
   );
 }
 
 /** `wait` keeps a double tap on the button before it from starting the night at once. */
-function NightButton({ game, quiet, wait = 0 }: { game: Game; quiet?: boolean; wait?: number }) {
+function NightButton({ game, wait = 0 }: { game: Game; wait?: number }) {
   const ready = useReady(wait);
   return (
     <Cta
       icon="moon"
       disabled={!ready}
-      {...(quiet ? { quiet } : {})}
       onClick={() => {
         idle();
         act('Begin the night', (g) => startNight(g, enabledRoles(), secureRng));
@@ -294,6 +313,8 @@ function VotePanel({ game }: { game: Game }) {
   const stepMs = useSettings((s) => s.controls.stepMs);
   const verdict = nominationVerdict(game, vote.by, target);
   const here = vote.order[vote.cursor];
+  // As the town knows it. Nobody is dead before it has been announced.
+  const dead = (id: string) => seatById(game, id)?.shownDead ?? false;
   const last = vote.order.length - 1;
 
   // The hand moves by itself, one player at a time, and waits on the last one before counting.
@@ -316,6 +337,7 @@ function VotePanel({ game }: { game: Game }) {
   }, [vote.stage, vote.running, vote.cursor, stepMs]);
 
   // Every nomination asks for the same check, whether or not a rule applies. Otherwise the extra step would point at a Virgin.
+  // And until it has been read, there is nothing to press: the count uses up a Virgin's ability.
   const [checked, setChecked] = useState(false);
 
   const cancel = () => act('Cancel nomination', (g) => void (g.day.vote = null));
@@ -330,43 +352,20 @@ function VotePanel({ game }: { game: Game }) {
         {(vote.by && hasNominated(game, vote.by)) || wasNominated(game, target) ? (
           <p className="dim">{wasNominated(game, target) ? `${seatName(game, target)} was already nominated today.` : `${by} already nominated today.`}</p>
         ) : null}
-        <div className="line line--top">
-          <Whisper idle="Hold to check for special rules" onRead={() => setChecked(true)}>
-            {verdict.note}
-          </Whisper>
-          <Pill
-            icon="check"
-            onClick={() => {
-              if (verdict.act) act('Apply special rule', verdict.act);
-            }}
-          >
-            Apply
-          </Pill>
-        </div>
-        <Segments
-          label="Speed of the count"
-          value={stepMs}
-          options={[
-            { value: 2500, label: 'Slow' },
-            { value: 1500, label: 'Steady' },
-            { value: 900, label: 'Quick' },
-          ]}
-          onChange={(value) => setControls({ stepMs: value })}
-        />
-        <Cta
-          icon="hand"
-          disabled={!checked}
-          onClick={() =>
-            act('Start the count', (g) => {
-              spendVirgin(g, target);
-              const v = g.day.vote;
-              if (v) Object.assign(v, { stage: 'sweep', cursor: -1, running: true, votes: [] });
-            })
-          }
-        >
-          Start <em>the count</em>
+        <Whisper idle="Hold to check for special rules" onRead={() => setChecked(true)}>
+          {verdict.note}
+        </Whisper>
+        <p className="dim" role="status">
+          {checked ? 'The big button does what the box says.' : 'Let both of them speak. Then hold the box, every time, so that nobody can tell when there is a rule.'}
+        </p>
+        {/* The same button for every nomination. It does whatever the box says. */}
+        <Cta icon="hand" disabled={!checked} onClick={() => act('Go on', goOn)}>
+          Go <em>on</em>
         </Cta>
         <div className="actions">
+          <Pill disabled={!checked} onClick={() => act('Start the count', startCount)}>
+            Count anyway
+          </Pill>
           <Pill icon="close" onClick={cancel}>
             Withdraw
           </Pill>
@@ -379,7 +378,7 @@ function VotePanel({ game }: { game: Game }) {
       <Panel>
         <header className="dock__head">
           <span className="micro">
-            {seatName(game, target)} <span className="dim">· {vote.votes.length} of {needed}</span>
+            {seatName(game, target)} <span className="dim">· {vote.votes.length} of {needed} votes</span>
           </span>
           <span className="micro dim">
             {Math.max(0, vote.cursor + 1)} / {last + 1}
@@ -394,15 +393,39 @@ function VotePanel({ game }: { game: Game }) {
         >
           <Icon name="hand" line={3.4} />
           <span className="display">{here ? seatName(game, here) : 'Ready'}</span>
-          <span className="micro">{here && vote.votes.includes(here) ? 'Votes' : 'Tap if their hand is up'}</span>
+          <span className="micro">
+            {!here
+              ? `Starting after ${seatName(game, target)}`
+              : vote.votes.includes(here)
+                ? dead(here)
+                  ? 'Votes. That was their last one'
+                  : 'Votes'
+                : dead(here)
+                  ? 'Dead, with one last vote. Tap if their hand is up'
+                  : 'Tap if their hand is up'}
+          </span>
         </button>
+        <div className="setting">
+          <span className="micro dim">Speed</span>
+          <Segments
+            label="Speed of the count"
+            value={stepMs}
+            options={[
+              { value: 2500, label: 'Slow' },
+              { value: 1500, label: 'Steady' },
+              { value: 900, label: 'Quick' },
+            ]}
+            onChange={(value) => setControls({ stepMs: value })}
+          />
+        </div>
         <div className="dock__foot">
-          <IconButton icon="arrow-left" label="Back one player" disabled={vote.cursor <= 0} onClick={() => act(null, (g) => void (g.day.vote!.cursor -= 1))} />
+          <IconButton icon="arrow-left" caption="Back" label="Back one player" disabled={vote.cursor <= 0} onClick={() => act(null, (g) => void (g.day.vote!.cursor -= 1))} />
           <Cta quiet icon={vote.running ? 'pause' : 'play'} onClick={() => act(null, (g) => void (g.day.vote!.running = !vote.running))}>
             {vote.running ? 'Pause' : 'Carry on'}
           </Cta>
           <IconButton
             icon="arrow"
+            caption="Next"
             label="Next player"
             onClick={() =>
               act(null, (g) => {
@@ -422,7 +445,7 @@ function VotePanel({ game }: { game: Game }) {
   return (
     <Panel>
       <h2 className="caps dock__line">
-        {seatName(game, target)}: <em>{tally === 1 ? '1 vote' : `${tally} votes`}</em>
+        {seatName(game, target)}: <em>{count(tally)}</em>
       </h2>
       <p className="dim">
         {tally >= needed
@@ -432,7 +455,7 @@ function VotePanel({ game }: { game: Game }) {
             : `Not enough. ${needed} needed.`}{' '}
         Tap seats to correct the count.
       </p>
-      <Whisper>{butler ?? 'Nothing to note.'}</Whisper>
+      <Whisper idle="Hold to check for votes that do not count">{butler ?? 'Every vote counts.'}</Whisper>
       <Cta icon="check" onClick={() => act('Record the vote', (g) => void closeVote(g))}>
         Record <em>the vote</em>
       </Cta>
@@ -476,7 +499,7 @@ function ShotPanel({ game, task }: { game: Game; task: Extract<DayTask, { kind: 
       </h2>
       {by && target ? (
         <>
-          <Whisper idle="Hold for the result">{slayerShot(game, by, target).note}</Whisper>
+          <Whisper idle="Hold to see what happens">{slayerShot(game, by, target).note}</Whisper>
           <div className="pair">
             <Cta quiet icon="blade" onClick={() => resolve(true)}>
               They die
@@ -487,7 +510,7 @@ function ShotPanel({ game, task }: { game: Game; task: Extract<DayTask, { kind: 
           </div>
         </>
       ) : (
-        <p className="dim">Tap a seat.</p>
+        <p className="dim">{by ? 'Tap the player they shoot at.' : 'Tap whoever says they are the Slayer. Anybody may claim it, so it looks the same for everyone.'}</p>
       )}
       <div className="actions">
         <Pill icon="arrow-left" onClick={() => (target ? dayTask.set({ kind: 'shot', by, target: null }) : by ? dayTask.set({ kind: 'shot', by: null, target: null }) : idle())}>
@@ -550,10 +573,10 @@ export function Timer() {
   if (!timer)
     return (
       <span className="timer">
-        <Icon name="timer" />
+        <span className="micro dim">Timer</span>
         {[1, 3, 5].map((minutes) => (
           <button key={minutes} type="button" className="micro" onClick={() => setControls({ timer: { endsAt: Date.now() + minutes * 60000, left: 0 } })} aria-label={`Start a ${minutes} minute timer`}>
-            {minutes}m
+            {minutes} min
           </button>
         ))}
       </span>

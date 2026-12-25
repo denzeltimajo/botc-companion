@@ -65,13 +65,23 @@ const isGame = (value: unknown): value is Game => isObject(value) && value.v ===
 // A game saved by an older version of the app may lack something newer.
 export const gameStore = createStore<GameState>({ game: { ...createGame(), ...read(GAME_KEY, isGame) }, past: [] });
 
+/**
+ * The real table, while the storyteller practices with an invented one. Everything on this phone works on the invented game
+ * then. Everybody else goes on seeing the real one, and only the real one is ever saved.
+ */
+export const asideStore = createStore<(GameState & { controls: ScreenControls }) | null>(null);
+
+/** The game that counts, for the public screen and the players' phones. */
+export const realGame = (): Game => (asideStore.get() ?? gameStore.get()).game;
+
 let saving: ReturnType<typeof setTimeout> | undefined;
 function saveSoon(): void {
+  if (asideStore.get()) return;
   clearTimeout(saving);
-  saving = setTimeout(() => write(GAME_KEY, gameStore.get().game), 150);
+  saving = setTimeout(() => write(GAME_KEY, realGame()), 150);
 }
 const saveNow = () => {
-  if (saving !== undefined) write(GAME_KEY, gameStore.get().game);
+  if (saving !== undefined) write(GAME_KEY, realGame());
 };
 addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => {
@@ -106,6 +116,35 @@ export function replaceGame(game: Game): void {
   saveSoon();
 }
 
+/** Something the players do on their own phones. It belongs to the real game, whatever is on this one. */
+export function actReal(recipe: (game: Game) => void): void {
+  const aside = asideStore.get();
+  if (!aside) return act(null, recipe);
+  const game = produce(aside.game, (draft) => recipe(draft as Game));
+  if (game === aside.game) return;
+  asideStore.set({ ...aside, game });
+  write(GAME_KEY, game);
+}
+
+/** Puts the real table aside and plays another one. */
+export function startPractice(game: Game): void {
+  if (asideStore.get()) return;
+  asideStore.set({ ...gameStore.get(), controls: settingsStore.get().controls });
+  gameStore.set({ game, past: [] });
+}
+
+/** Back to the real table, exactly as it was. That goes for the public screen's settings, too. */
+export function endPractice(): void {
+  const aside = asideStore.get();
+  if (!aside) return;
+  const { controls, ...real } = aside;
+  gameStore.set(real);
+  asideStore.set(null);
+  setSettings({ controls });
+}
+
+export const usePracticing = (): boolean => asideStore.use((aside) => aside !== null);
+
 export const useGame = <S>(select: (game: Game) => S): S => gameStore.use((s) => select(s.game));
 
 // Settings --------------------------------------------------------------------------------------
@@ -121,6 +160,8 @@ export interface Settings {
   lookAgain: boolean;
   /** Where cards for woken players appear. */
   showOn: 'phone' | 'screen';
+  /** The storyteller has been asked about that. */
+  asked: boolean;
   /** Brightness of the dark cards, 0.2 to 1. */
   glow: number;
   /** Turns the storyteller's own ring, 0 to 1 clockwise. */
@@ -128,6 +169,8 @@ export interface Settings {
   controls: ScreenControls;
   /** Last public screen, for rejoining. */
   screenCode: string;
+  /** Has seen the way to the storyteller's tutorial, and followed it or not. */
+  toured: boolean;
 }
 
 const SETTINGS_KEY = 'belfry.settings';
@@ -138,10 +181,12 @@ const defaultSettings = (): Settings => ({
   tips: true,
   lookAgain: true,
   showOn: 'phone',
+  asked: false,
   glow: 0.6,
   turn: 0,
   controls: defaultControls(),
   screenCode: '',
+  toured: false,
 });
 
 function loadSettings(): Settings {

@@ -12,24 +12,37 @@ One phone or tablet runs the game. A spare screen shows the town. Players scan a
 
 ## What it does
 
+### Your first time as storyteller
+
+![The storyteller's tutorial, and the practice game with eight invented players](docs/first-night.jpg)
+
+If you have played a few games and now want to run one, the app takes you through it.
+
+- **A tutorial for you.** Eight short slides, on your phone only. The page with the empty table offers it, and later you find it under **Tutorials**.
+- **A practice game.** A night and a day in the real app with eight invented players, and a hint at every step. The public screen, your players' phones and your own table never notice.
+- **One line says what to do in the room**, right above the big button: wake Ana and show them this, wait until Ana has closed their eyes.
+- **Every answer comes with its reason**, whether it is true, false on purpose, or true because the Recluse passes for the Demon.
+- **Look it up on the spot.** Tap a character's name to read what you do for them. Tap the middle of the table to see who wakes tonight and what all the signs mean.
+
 ### For the storyteller
 
 - **Seats.** Type or paste names, drag people around the table, and add empty chairs. Empty chairs are ignored by every ability.
-- **Characters.** Tap the ones you want in the game, let a random draw fill the table, or mix the two: what you picked stays, and the draw adds what is missing for a standard game of 5 to 15 players, including the Baron's extra Outsiders. The dice on each character only decides whether a draw may use it. Players never see any of this. Characters without dice stay in their guide until you hide them there, which takes one tap for all of them.
-- **Who gets what.** Deal at random, or give players their characters yourself. Anyone you gave one keeps it when you deal the others again, and two players trade with one tap. What everyone drew from a real bag is entered the same way. Once there is something to hide, the page only opens with a hold.
-- **Showing characters.** Once characters are dealt, players scan a code, tap their name and see who they are on their own phone, all at the same time. Anyone who does not is shown by you as night one opens, eyes closed, one by one, on your phone or on the public screen. The Drunk sees the character they will believe in. You can also pass one phone round, or skip all of it with a real bag.
+- **Characters.** Step one is picking them. Tap the ones you want in the game, let the app pick the rest, or mix the two: what you picked stays, and the app adds what is missing for a standard game of 5 to 15 players, including the Baron's extra Outsiders. The dice on each character only decides whether the app may pick it. Players never see any of this. Characters without dice stay in their guide until you hide them there, which takes one tap for all of them.
+- **Who gets what.** Step two is handing them out, at random or as you like. Anyone you gave a character yourself keeps it when you hand out the others again, and two players trade with one tap. What everyone drew from a real bag is entered the same way. Once there is something to hide, the page only opens with a hold.
+- **Showing characters.** Once everyone has a character, players scan a code, tap their name and see who they are on their own phone, all at the same time. Anyone who does not is shown by you as night one opens, eyes closed, one by one, on your phone or on the public screen. The Drunk sees the character they will believe in. You can also pass one phone round, or skip all of it with a real bag.
 - **Night assistant.** Walks through the night in order and fills in everything you would otherwise make up: Washerwoman, Librarian and Investigator pairs, Demon bluffs, the Drunk's character, the red herring, where a Mayor's death lands, and who inherits the Imp. Every pick can be drawn again or changed, and a Mayor's death can still be moved later in the night. If it lands on the Ravenkeeper, they are woken for it, however late that is. The first night shows the Minions and the Demon each other, and then the Demon three good characters nobody has. With five or six players the rules leave that out, and a switch at the start of the night brings it back.
 - **Team colors.** Townsfolk are blue, Outsiders light blue, Minions light red and the Demon deep red. Whoever is awake or chosen lights up in the color of their own character, and in plain white while characters are covered. Nothing that shows a player who they are uses these colors, on any phone or screen, so a stray glance never tells which side someone is on.
-- **Drunk and poisoned players** get believable wrong information automatically, with the truth noted underneath. The Recluse and the Spy misregister at random, with a switch when it matters.
+- **Drunk and poisoned players** get believable wrong information automatically, with the reason and the truth underneath. The Recluse and the Spy misregister at random, with a switch when it matters.
+- **Skipping** a turn says what that means before you do it, and the history says that it was skipped. If you showed something with your fingers instead, that counts as done.
 - **Cards for woken players.** Instead of pointing or giving a thumbs up, show the phone. Cards are dim outlines on pure black, players can tap their own choice, and closing one takes a deliberate hold.
-- **Days.** Nominations, a vote count that sweeps round the table, dead votes, ties, executions, the Virgin, the Slayer and every way the game can end.
+- **Days.** Nominations, a vote count that sweeps round the table, dead votes, ties, executions, the Virgin, the Slayer and every way the game can end. Before a count you hold a box to read which rule applies, and one big button does what the box says.
 - **Undo** for everything.
 
 ### Teaching the game
 
 ![A tutorial on the public screen, with the storyteller's phone as the remote](docs/tutorials.jpg)
 
-Open **Tutorials** on the first page, or **Teach the game** next to the players' QR code. There is an introduction in six slides for people who have never played, one on how a game goes, and one for each of the 22 characters.
+Open **Tutorials** on the page with the players, or next to their QR code. For the table there is an introduction in six slides for people who have never played, one on how a game goes, and one for each of the 22 characters.
 
 - **Pictures first.** Slides are animated scenes at a made-up table with a handful of words. What you could say is on your phone, and never on the slide. A test keeps every headline short enough for one line on a television.
 - **Your phone is the remote.** With a public screen connected, the slides appear there, and you turn them with the buttons, a swipe, the arrow keys or a presentation clicker. Without one they fill your phone. You can also keep a tutorial on your phone on purpose, for a player with a question of their own.
@@ -44,19 +57,20 @@ Open **Tutorials** on the first page, or **Teach the game** next to the players'
 - **No colors.** The character fills the screen in plain white on black, the same for everyone: name, icon, type and side. No team color for a neighbor to spot. The button that closes it waits a second the first time, so nobody taps it away unread.
 - **Looking again** from the guide is up to you. The switch takes effect on every phone at once.
 - **Live list.** You see who has looked, and so does the public screen. If someone took the wrong name, free it.
-- **New deal, same phones.** Deal again or play another game, and every phone gets its new character without scanning again.
+- **New characters, same phones.** Hand out again or play another game, and every phone gets its new character without scanning again.
 
 Your phone makes every decision. Characters go straight from it to the one phone they belong to, are never part of the link, and are not saved on players' phones. Keep the app open while people join.
 
 ### By day, nothing shows
 
-The grimoire covers itself at dawn, when you switch tabs, and when the phone is put away. Characters only appear while you hold the eye, and private notes only while you hold the note. Every nomination asks for the same check whether or not a rule applies, so the extra step never points at a Virgin.
+The grimoire covers itself at dawn, when you switch tabs, and when the phone is put away. At nightfall it stays covered until you say that everyone is asleep. By day, characters only appear while you hold the eye, and private notes only while you hold the note. Every nomination asks for the same check and has the same button, whether or not a rule applies, so nothing on your phone ever points at a Virgin.
 
 ### The public screen
 
-Open the site on a TV, laptop or tablet, choose **This is the public screen**, and type its four-character code into the storyteller's phone. The two devices then talk directly to each other (WebRTC).
+Open the site on a TV, laptop or tablet, choose **This is the public screen**, and type its four-character code into the storyteller's phone. The two devices then talk directly to each other (WebRTC). The first time, your phone asks whether cards for woken players should appear there or stay on the phone.
 
 - Seating plan, turned to match the room: drag the screen to where it really stands.
+- The right code to scan: the players' guide while people arrive, and the one for their own character as soon as everyone has one.
 - Who is dead, who still has a dead vote, who has nominated and who was nominated.
 - Nightfall, wake-up, deaths, the moving vote hand, executions, a discussion timer and messages.
 - After every execution the screen says who has won, or that the game goes on. If you like, it asks “Is it over?” first and lets three heartbeats pass. The question is the same whatever the answer, so it gives nothing away.
@@ -96,6 +110,7 @@ Pushing to `main` tests, builds and publishes the site with GitHub Pages (`.gith
 | --- | --- |
 | `src/game` | The rules, with no interface code: setup, night order, information, deaths, votes, winning. Tested in `tests/unit`. |
 | `src/game/publicState.ts` | The only thing the public screen receives. A test plays random games and checks that no character name ever gets in. |
+| `src/game/coach.ts` | What a storyteller is told along the way: what to do now, why an answer is what it is, and what the signs mean. A test compares every reason with what the app picks by itself, at 160 random tables. |
 | `src/game/lessons` | The tutorials: what every slide shows and what the storyteller could say. Practice nights are played with the functions of the real night, and a test compares the two picture by picture. |
 | `src/game/claims.ts` | Which phone may see which character. Runs on the storyteller's phone only. A test lets random phones pick, look and cheat, and checks that nothing else ever reaches them. |
 | `src/net` | The links between the storyteller's phone, the public screen and players' phones. |

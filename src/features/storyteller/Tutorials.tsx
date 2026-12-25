@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useSettings } from '../../app/store';
+import { setSettings, useSettings } from '../../app/store';
 import { deckTitle, pictureSlides, wakesUp, type DeckId, type WakeScene } from '../../game/lessons';
 import { ROLES, TEAMS, TEAM_LABEL, roleName } from '../../game/roles';
 import { seatName } from '../../game/seating';
@@ -28,6 +28,7 @@ import {
   type Teaching,
 } from './lesson';
 import { PageTitle } from './PageTitle';
+import { enterPractice } from './practice';
 import { linkStore } from './session';
 import { WakeView } from './WakeView';
 
@@ -40,6 +41,20 @@ export function Tutorials() {
 }
 
 export const openTutorials = (): void => tutorialsStore.set(true);
+
+/** Straight to the storyteller's own tutorial. */
+export function openHosting(): void {
+  setSettings({ toured: true });
+  startLesson('host');
+  tutorialsStore.set(true);
+}
+
+/** Out of the slides and into the real thing, with invented players. */
+function tryIt(): void {
+  stopLesson();
+  closeTutorials();
+  enterPractice();
+}
 
 function closeTutorials(): void {
   tutorialsStore.set(false);
@@ -62,9 +77,23 @@ function Choose() {
   return (
     <div className="overlay tutorials" data-theme="night" role="dialog" aria-modal="true" aria-label="Tutorials">
       <div className="page grain">
-        <PageTitle lines={['Teach', 'the game']} note={screen && place === 'screen' ? 'On the public screen' : 'On this phone'}>
+        <PageTitle lines={['Learn', 'and teach']} note="Tutorials">
           <IconButton icon="close" label="Close" onClick={closeTutorials} />
         </PageTitle>
+        <h2 className="micro dim">For you, on this phone only</h2>
+        <div className="decks">
+          <Deck deck="host" icon="bell" note="You have played before, and now you run the game" onOpen={openHosting} />
+          <button type="button" className="deck" onClick={tryIt}>
+            <Icon name="ring" line={3.6} />
+            <span>
+              <span className="caps">Practice game</span>
+              <small>The real app with eight invented players</small>
+              <span className="micro">As long as you like</span>
+            </span>
+            <Icon name="arrow" />
+          </button>
+        </div>
+        <h2 className="micro dim tutorials__table">For everybody at the table{screen && (place === 'screen' ? ', on the public screen' : ', on this phone')}</h2>
         {screen && (
           <Segments
             label="Where tutorials are shown"
@@ -105,10 +134,10 @@ function Choose() {
   );
 }
 
-function Deck({ deck, icon, note }: { deck: DeckId; icon: IconName; note: string }) {
+function Deck({ deck, icon, note, onOpen = () => startLesson(deck) }: { deck: DeckId; icon: IconName; note: string; onOpen?: () => void }) {
   const count = useMemo(() => pictureSlides(deck, []).length, [deck]);
   return (
-    <button type="button" className="deck" onClick={() => startLesson(deck)}>
+    <button type="button" className="deck" onClick={onOpen}>
       <Icon name={icon} line={3.6} />
       <span>
         <span className="caps">{deckTitle(deck)}</span>
@@ -128,7 +157,8 @@ function Presenter({ lesson }: { lesson: Teaching }) {
   const answering = linkStore.use((l) => l.status === 'linked');
   const turn = useSettings((s) => s.turn);
   // With a screen this phone is the remote. Without one, the slides are on this phone, and so are the players' eyes.
-  const remote = placeStore.use((p) => p) === 'screen' && screen;
+  const own = deck === 'host';
+  const remote = placeStore.use((p) => p) === 'screen' && screen && !own;
   const [notes, setNotes] = useState(false);
   const slides = slidesFor(lesson);
   const at = Math.min(lesson.at, slides.length - 1);
@@ -140,7 +170,9 @@ function Presenter({ lesson }: { lesson: Teaching }) {
   const following = useFollowing(deck);
   // Beside a name there is nothing to tap by accident.
   const taps = !remote && !pick && !(wake && !wake.card);
-  const swipe = useSwipe(nextSlide, previousSlide, taps);
+  // The storyteller's own tutorial ends in a practice game.
+  const next = own && last ? tryIt : nextSlide;
+  const swipe = useSwipe(own && last ? () => {} : nextSlide, previousSlide, taps);
 
   useEscape(stopLesson);
   useClicker();
@@ -176,9 +208,9 @@ function Presenter({ lesson }: { lesson: Teaching }) {
             </button>
           </p>
         )}
-        {(remote || notes) && (
+        {(remote || notes || own) && (
           <div className="teach__notes">
-            <p className="micro dim">You could say</p>
+            {!own && <p className="micro dim">You could say</p>}
             <p>{slide.say}</p>
           </div>
         )}
@@ -186,7 +218,7 @@ function Presenter({ lesson }: { lesson: Teaching }) {
         {wake && !wake.card && !last && <Actor scene={wake} />}
         {pick && !wake && <p className="teach__hint caps">{picks.length > 0 ? <Chosen /> : pick.hint}</p>}
         <div className="teach__more">
-          {!remote && (
+          {!remote && !own && (
             <Pill icon="note" active={notes} onClick={() => setNotes(!notes)}>
               Notes
             </Pill>
@@ -223,9 +255,9 @@ function Presenter({ lesson }: { lesson: Teaching }) {
               <Icon name="point" />
             </p>
           ) : (
-            <button type="button" className="teach__next caps" onClick={nextSlide}>
+            <button type="button" className="teach__next caps" onClick={next}>
               <span>{wake && pick && !remote ? `Choose ${picks.map((id) => seatName(wake.game, id)).join(' + ')}` : (slide.next ?? (last ? 'Done' : 'Next'))}</span>
-              <Icon name={last ? 'check' : wake ? iconFor(slide.next) : 'arrow'} />
+              <Icon name={own && last ? 'ring' : last ? 'check' : wake ? iconFor(slide.next) : 'arrow'} />
             </button>
           )}
         </footer>
@@ -279,7 +311,7 @@ function Tune({ tune }: { tune: NonNullable<WakeScene['tune']> }): ReactNode {
 function useFollowing(deck: DeckId): DeckId | null {
   const enabled = useSettings((s) => s.enabled);
   if (deck === 'intro') return 'game';
-  if (deck === 'game') return null;
+  if (deck === 'game' || deck === 'host') return null;
   const roles = ROLES.map((r) => r.id);
   return roles.slice(roles.indexOf(deck as RoleId) + 1).find((id) => enabled.includes(id)) ?? null;
 }

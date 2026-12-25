@@ -34,7 +34,7 @@ export function CharactersPage() {
   const untouched = cast.length === 1;
   const byChance = cast.filter((id) => id !== 'imp' && !picked.includes(id)).length;
   const runsDry = playable && drawRunsDry(count, cast, drawPool());
-  const notes = runsDry ? ['Too few characters may be drawn to fill this table. Turn on more dice, or pick the rest yourself.', ...check.issues] : check.issues;
+  const notes = runsDry ? ['Too few characters may be picked at random to fill this table. Turn on more dice, or pick the rest yourself.', ...check.issues] : check.issues;
 
   const draw = (stay: readonly RoleId[]) => act('Draw characters', (g) => fillBag(g, drawPool(), enabledRoles(), secureRng, stay));
   const toGrimoire = () => {
@@ -53,18 +53,18 @@ export function CharactersPage() {
 
   return (
     <div className="page grain">
-      <PageTitle lines={['Fill', 'the bag']} note={`${cast.length} of ${count} in the game`}>
-        <IconButton icon="undo" label={lastChange ? `Undo: ${lastChange}` : 'Nothing to undo'} disabled={!lastChange} onClick={undo} />
+      <PageTitle lines={['Pick the', 'characters']} note={`Step 1 of 2 · ${cast.length} of ${count} picked`}>
+        <IconButton icon="undo" caption="Undo" label={lastChange ? `Undo: ${lastChange}` : 'Nothing to undo'} disabled={!lastChange} onClick={undo} />
       </PageTitle>
       <p>
-        Tap a character to put it in the game or take it out. The <Icon name="dice" label="dice" className="inline-icon" /> on it only decides whether a random draw may
-        use it.
+        Tap the characters you want in this game, or let the button below pick them for you. The <Icon name="dice" label="dice" className="inline-icon" /> on a character
+        only says whether it may be picked at random.
       </p>
 
       <div className="actions">
         {byChance > 0 && check.missing === 0 && (
           <Pill icon="dice" onClick={() => draw(picked)} disabled={!playable}>
-            {picked.length > 0 ? `Draw the other ${byChance} again` : 'Draw again'}
+            {picked.length > 0 ? `Pick the other ${byChance} again` : 'Pick others'}
           </Pill>
         )}
         <Pill icon="close" onClick={() => act('Clear the bag', clearBag)} disabled={untouched}>
@@ -83,7 +83,7 @@ export function CharactersPage() {
                 {check.counts[team]} <span className="dim">of {check.expected[team]}</span>
               </p>
               {team !== 'demon' && (
-                <span className="roster__all" role="group" aria-label={`Random draw, ${TEAM_LABEL[team].many}`}>
+                <span className="roster__all" role="group" aria-label={`Picked at random, ${TEAM_LABEL[team].many}`}>
                   <Icon name="dice" />
                   <button type="button" className="micro" disabled={dice === roles.length} onClick={() => allowRoles(roles.map((r) => r.id), true)}>
                     All
@@ -122,7 +122,7 @@ export function CharactersPage() {
                         type="button"
                         className="roster__dice"
                         aria-pressed={may}
-                        aria-label={`${name} ${may ? 'may be drawn at random' : 'is never drawn at random'}`}
+                        aria-label={`${name} ${may ? 'may be picked at random' : 'is never picked at random'}`}
                         onClick={() => allowRoles([id], !may)}
                       >
                         <Icon name="dice" />
@@ -135,7 +135,7 @@ export function CharactersPage() {
           </section>
         );
       })}
-      <p className="fine dim">A check marks what you picked yourself. Those stay when you draw again. Players never see any of this. Characters without dice stay in their guide, unless you hide them there.</p>
+      <p className="fine dim">A check marks what you picked yourself. Those stay when the app picks again. Players never see any of this. Characters without dice stay in their guide, unless you hide them there.</p>
 
       <div className="page__next page__next--two">
         {/* Down here, so that a note coming or going never moves the tiles under a finger. */}
@@ -153,7 +153,7 @@ export function CharactersPage() {
         )}
         {check.missing > 0 || !playable ? (
           <Cta icon="dice" disabled={!playable || runsDry} onClick={() => draw(cast)}>
-            Draw <em>{untouched || !playable ? 'all at random' : `the other ${check.missing}`}</em>
+            Pick <em>{!playable ? 'for me' : untouched ? `${check.missing} for me` : `${check.missing} more for me`}</em>
           </Cta>
         ) : extra > 0 ? (
           <Cta disabled onClick={() => {}}>
@@ -161,7 +161,7 @@ export function CharactersPage() {
           </Cta>
         ) : without > 0 ? (
           <Cta icon="dice" onClick={deal}>
-            Deal <em>{without === count ? 'at random' : 'the rest'}</em>
+            Hand <em>{without === count ? 'them out' : 'out the rest'}</em>
           </Cta>
         ) : (
           <Cta onClick={toGrimoire}>

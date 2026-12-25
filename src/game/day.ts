@@ -2,7 +2,7 @@ import { killSeat, log, placeToken } from './effects';
 import { uid } from './random';
 import { roleName, teamOf } from './roles';
 import { aliveDemon, alivePlayers, clockwiseFrom, isImpaired, isPoisoned, players, seatById, seatName } from './seating';
-import type { ActiveVote, DayState, Execution, Game, Nomination, Win } from './types';
+import type { ActiveVote, DayState, Execution, Game, Nomination, RoleId, Seat, Win } from './types';
 
 export const emptyDay = (): DayState => ({ morning: 'wake', nominations: [], vote: null, execution: null, goesOn: false });
 
@@ -98,43 +98,61 @@ export function closeVote(game: Game): Nomination | null {
   return nomination;
 }
 
-export type Verdict = { note: string; act: ((game: Game) => void) | null };
+export interface Verdict {
+  /** For the storyteller only. Ends with what the main button is about to do. */
+  note: string;
+  /** What the rule does. Null if there is nothing to it but the count. */
+  act: ((game: Game) => void) | null;
+}
+
+const COUNT = 'Go on to count the votes.';
 
 /** Rules that trigger the moment a nomination is made. For the storyteller only. */
 export function nominationVerdict(game: Game, by: string | null, target: string): Verdict {
   const nominee = seatById(game, target);
   const nominator = seatById(game, by);
-  if (!nominee) return { note: 'No special rule applies.', act: null };
+  const nothing: Verdict = { note: `No special rule applies. ${COUNT}`, act: null };
+  if (!nominee) return nothing;
+  const name = seatName(game, target);
+  const who = seatName(game, by);
 
-  if (nominee.role === 'virgin' && nominee.alive && !nominee.tokens.some((t) => t.kind === 'spent' && t.source === 'virgin')) {
+  if (nominee.role === 'virgin' && nominee.alive && !hasSpent(nominee, 'virgin')) {
     const spend = (g: Game) => placeToken(g, target, 'spent', 'virgin');
-    if (isPoisoned(nominee))
-      return { note: `${seatName(game, target)} is the Virgin, but poisoned. The ability is used up and nothing happens.`, act: spend };
-    if (nominator?.role && teamOf(nominator.role) === 'townsfolk')
-      return {
-        note: `${seatName(game, target)} is the Virgin and ${seatName(game, by)} is a Townsfolk. ${seatName(game, by)} is executed now, and the day’s nominations end.`,
-        act: (g) => {
-          spend(g);
-          virginExecution(g, nominator.id, target);
-        },
-      };
-    if (nominator?.role === 'spy' && !isPoisoned(nominator))
-      return {
-        note: `${seatName(game, target)} is the Virgin and ${seatName(game, by)} is the Spy, who may register as a Townsfolk. Resolve to execute the Spy. To let it pass, start the vote.`,
-        act: (g) => {
-          spend(g);
-          virginExecution(g, nominator.id, target);
-        },
-      };
-    return {
-      note: `${seatName(game, target)} is the Virgin, but ${nominator ? `${seatName(game, by)} is not a Townsfolk` : 'nobody nominated them'}. The ability is used up and nothing happens.`,
-      act: spend,
+    if (isPoisoned(nominee)) return { note: `${name} is the Virgin, but poisoned, so nothing happens. The ability is used up. ${COUNT}`, act: spend };
+    const executes = (id: string) => (g: Game) => {
+      spend(g);
+      virginExecution(g, id, target);
     };
+    if (nominator?.role && teamOf(nominator.role) === 'townsfolk')
+      return { note: `${name} is the Virgin and ${who} is a Townsfolk. Go on, and ${who} is executed at once. Nobody votes, and the nominations are over for today.`, act: executes(nominator.id) };
+    if (nominator?.role === 'spy' && !isPoisoned(nominator))
+      return { note: `${name} is the Virgin and ${who} is the Spy, who may pass for a Townsfolk. Go on to execute ${who} at once. If you would rather let it pass, tap Count anyway.`, act: executes(nominator.id) };
+    return { note: `${name} is the Virgin, but ${nominator ? `${who} is not a Townsfolk` : 'nobody nominated them'}, so nothing happens. The ability is used up. ${COUNT}`, act: spend };
   }
-  if (nominee.role === 'saint' && nominee.alive && !isPoisoned(nominee))
-    return { note: `${seatName(game, target)} is the Saint. If they are executed, evil wins.`, act: null };
-  return { note: 'No special rule applies.', act: null };
+  if (nominee.role === 'saint' && nominee.alive && !isPoisoned(nominee)) return { note: `${name} is the Saint. If they are executed, evil wins. ${COUNT}`, act: null };
+  return nothing;
 }
+
+/** The hand sets off around the table. A Virgin's ability is used up by now, whatever became of it. */
+export function startCount(game: Game): void {
+  const vote = game.day.vote;
+  if (!vote?.target) return;
+  spendVirgin(game, vote.target);
+  Object.assign(vote, { stage: 'sweep', cursor: -1, running: true, votes: [] });
+}
+
+/**
+ * Goes on with a nomination the way the rules say. One button for every nomination, because a button that only turns up
+ * for a Virgin would tell everybody who can see the phone.
+ */
+export function goOn(game: Game): void {
+  const vote = game.day.vote;
+  if (!vote?.target) return;
+  nominationVerdict(game, vote.by, vote.target).act?.(game);
+  startCount(game);
+}
+
+const hasSpent = (seat: Seat, source: RoleId): boolean => seat.tokens.some((t) => t.kind === 'spent' && t.source === source);
 
 function virginExecution(game: Game, nominator: string, target: string): void {
   game.day.nominations.push({
@@ -149,11 +167,9 @@ function virginExecution(game: Game, nominator: string, target: string): void {
   execute(game, nominator, 'virgin');
 }
 
-/** Starting the vote without resolving still uses up a Virgin's ability. */
-export function spendVirgin(game: Game, target: string): void {
+function spendVirgin(game: Game, target: string): void {
   const nominee = seatById(game, target);
-  if (nominee?.role === 'virgin' && nominee.alive && !nominee.tokens.some((t) => t.kind === 'spent' && t.source === 'virgin'))
-    placeToken(game, target, 'spent', 'virgin');
+  if (nominee?.role === 'virgin' && nominee.alive && !hasSpent(nominee, 'virgin')) placeToken(game, target, 'spent', 'virgin');
 }
 
 /** Ends the day's executions. Passing null records that nobody was executed. */
@@ -189,7 +205,7 @@ export function slayerShot(game: Game, by: string, target: string): ShotResult {
   if (!shooter || !victim) return { dies: false, optional: false, note: 'Nothing happens.' };
   if (shooter.role !== 'slayer') return { dies: false, optional: false, note: `${seatName(game, by)} is not the Slayer. Nothing happens.` };
   if (!shooter.alive) return { dies: false, optional: false, note: 'The Slayer is dead. Nothing happens.' };
-  if (shooter.tokens.some((t) => t.kind === 'spent' && t.source === 'slayer'))
+  if (hasSpent(shooter, 'slayer'))
     return { dies: false, optional: false, note: 'The Slayer has already used their shot. Nothing happens.' };
   if (isImpaired(shooter)) return { dies: false, optional: false, note: 'The Slayer is poisoned. The shot is used up and nothing happens.' };
   if (!victim.alive) return { dies: false, optional: false, note: `${name} is already dead. The shot is used up.` };
@@ -201,7 +217,7 @@ export function slayerShot(game: Game, by: string, target: string): ShotResult {
 
 export function resolveShot(game: Game, by: string, target: string, dies: boolean): void {
   const shooter = seatById(game, by);
-  if (shooter?.role === 'slayer' && shooter.alive && !shooter.tokens.some((t) => t.kind === 'spent' && t.source === 'slayer'))
+  if (shooter?.role === 'slayer' && shooter.alive && !hasSpent(shooter, 'slayer'))
     placeToken(game, by, 'spent', 'slayer');
   log(game, `${seatName(game, by)} used the Slayer’s shot on ${seatName(game, target)}: ${dies ? 'they died' : 'nothing happened'}.`);
   if (dies) killSeat(game, target);
@@ -213,7 +229,7 @@ export function butlerNote(game: Game, votes: readonly string[]): string | null 
   if (!butler || !votes.includes(butler.id)) return null;
   const master = players(game).find((s) => s.tokens.some((t) => t.kind === 'master' && !t.void));
   if (!master || votes.includes(master.id)) return null;
-  return `${seatName(game, butler.id)} is the Butler and voted, but their master ${seatName(game, master.id)} did not.`;
+  return `${seatName(game, butler.id)} is the Butler and voted, but their master ${seatName(game, master.id)} did not. Tap ${seatName(game, butler.id)} to take that vote away.`;
 }
 
 /** Whether the game should end now. `dayOver` turns on the Mayor's check. */
@@ -232,13 +248,11 @@ export function checkWin(game: Game, options: { dayOver?: boolean } = {}): Win |
   return null;
 }
 
-/** Private summary after an execution. */
+/** Private summary after an execution that did not end the game. */
 export function executionNote(game: Game): string {
   const execution = game.day.execution;
-  const win = checkWin(game, { dayOver: true });
-  if (win) return `${win.team === 'good' ? 'Good' : 'Evil'} wins. ${win.reason}`;
-  if (game.pendingDemon) return `The Demon died, but ${seatName(game, game.pendingDemon)} was the Scarlet Woman and is now the Imp. The game goes on.`;
+  if (game.pendingDemon) return `The Demon died, but ${seatName(game, game.pendingDemon)} was the Scarlet Woman and is now the Imp. Keep that to yourself. The game goes on.`;
   const seat = seatById(game, execution?.seat);
   if (!seat) return 'Nobody died. The game goes on.';
-  return `${seatName(game, seat.id)} was the ${seat.role ? roleName(seat.role) : 'unknown'}. The game goes on.`;
+  return `${seatName(game, seat.id)} was the ${seat.role ? roleName(seat.role) : 'unknown'}. Keep that to yourself. The game goes on.`;
 }

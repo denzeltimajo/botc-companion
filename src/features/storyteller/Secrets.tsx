@@ -22,6 +22,7 @@ export function Secrets() {
 
   return (
     <div className="secrets">
+      <p className="fine dim">Picked for you, and shown to you when the time comes. Tap to change.</p>
       <section>
         <h3 className="micro dim">Safe for the Demon to claim</h3>
         <div className="chips">
