@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { go } from '../../app/router';
-import { useThemeColor, useWakeLock } from '../../app/hooks';
+import { useBackInPlace, useThemeColor, useWakeLock } from '../../app/hooks';
 import { asideStore, endPractice, gameStore, setControls, settingsStore, useGame } from '../../app/store';
 import { currentStep } from '../../game/game';
 import { practiceHint } from '../../game/practice';
@@ -39,6 +39,7 @@ export function Storyteller() {
   const theme = stage === 'day' && (tab === 'grimoire' || tab === 'characters') ? 'day' : 'night';
 
   useWakeLock(true);
+  useBackInPlace();
   useAutoCover();
   // While practicing, the bar at the top is ink by day and paper at night.
   useThemeColor(aside ? (stage === 'day' ? '#000000' : '#ffffff') : theme === 'day' ? '#e9e9e4' : '#000000');

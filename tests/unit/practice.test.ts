@@ -62,11 +62,11 @@ describe('practice game', () => {
       const [from, to] = [players(game)[by]!, players(game)[target]!];
       setNominee(game, from.id, to.id);
       note();
-      goOn(game);
+      goOn(game, seed % 2 === 0);
       note();
       if (!game.day.vote) return;
       game.day.vote.order.slice(0, votes).forEach((id) => toggleVote(game, id));
-      game.day.vote.stage = 'tally';
+      if (!game.day.vote.byHand) game.day.vote.stage = 'tally';
       note();
       closeVote(game);
       note();

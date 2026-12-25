@@ -1,10 +1,11 @@
 import { killSeat } from '../effects';
 import type { Slide } from './scene';
-import { darkLoop, holderOf, idsOf, look, loop, point, seatPeople, steps } from './table';
+import { darkLoop, holderOf, idsOf, look, loop, point, seatPeople, steps, still } from './table';
 
 /** For people who have never played. In this order, and about as much as anybody can take in before the first game. */
 export function introduction(): Slide[] {
-  const many = seatPeople(['chef', 'poisoner', 'empath', 'monk', 'imp', 'virgin', 'saint', 'spy', 'mayor', 'slayer']);
+  // All seven good ones are Townsfolk. A second shade of blue would only raise a question that comes later.
+  const many = seatPeople(['chef', 'poisoner', 'empath', 'monk', 'imp', 'virgin', 'soldier', 'spy', 'mayor', 'slayer']);
   const evil = ['s1', 's4', 's7'];
   const bonds = [
     { from: 's1', to: 's4', kind: 'bond' },
@@ -25,18 +26,26 @@ export function introduction(): Slide[] {
       say: 'There are no plain villagers. Every one of you gets a character with an ability of its own. And if you die, you are still in the game: you keep talking, and you can still vote once more.',
       scene: { kind: 'picture', picture: 'everyone' },
     },
+    // One thing at a time: first the few who are connected, and then the many who are not.
     {
-      id: 'sides',
-      title: 'Good against evil',
-      say: 'There are two teams. Most of you are good, but you do not know who else is. Only a few are evil, and they know each other from the first night.',
-      scene: loop(
+      id: 'evil-knows',
+      title: 'Evil knows each other',
+      say: 'There are two teams, good and evil. Only a few of you are evil, and they know each other from the first night.',
+      scene: steps(
         [
-          look(many, { sky: 'night', awake: [], known: [], line: { text: 'Two teams' } }),
-          look(many, { sky: 'night', awake: evil, known: evil, lit: evil, links: [...bonds], line: { text: 'Evil knows each other', team: 'demon' }, middle: { number: 3, team: 'demon' } }),
-          look(many, { sky: 'night', awake: evil, known: evil, teams: true, lit: idsOf(many).filter((id) => !evil.includes(id)), links: [...bonds], line: { text: 'Good is many, but knows nobody', team: 'townsfolk' }, middle: { number: 7, team: 'townsfolk' } }),
+          look(many, { sky: 'night', awake: [], known: [], line: { text: 'Two teams, good and evil' } }),
+          look(many, { sky: 'night', awake: evil, known: evil, lit: evil, links: [...bonds], line: { text: 'Only a few, but a team', team: 'demon' }, middle: { number: 3, team: 'demon' } }),
         ],
-        3400,
+        2400,
       ),
+    },
+    {
+      id: 'good-many',
+      title: 'Good is the majority',
+      line: 'But they know nobody',
+      team: 'townsfolk',
+      say: 'Most of you are good. But you do not know who else is, so anybody who says that they are on your side may be lying.',
+      scene: still(look(many, { sky: 'night', awake: [], known: [], teams: true, lit: idsOf(many).filter((id) => !evil.includes(id)), middle: { number: 7, team: 'townsfolk' } })),
     },
     {
       id: 'kinds',
@@ -172,7 +181,7 @@ export function gameplay(): Slide[] {
     {
       id: 'table-vote',
       title: 'Half the living must agree',
-      say: 'The hand goes round the table. Raise yours when it comes to you, if you want this player executed. With seven alive, it takes four votes.',
+      say: 'I point at each of you in turn. Have your hand up when I get to you, if you want this player executed. With seven alive, it takes four votes.',
       scene: loop(
         [
           look(table, { sky: 'day', known: [], lit: ['s2'], middle: { number: 0, word: 'of 4' } }),

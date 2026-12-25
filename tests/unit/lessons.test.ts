@@ -16,22 +16,31 @@ function everyWay(deck: DeckId): Array<{ picks: string[]; slides: Slide[] }> {
 }
 
 describe('animated tutorials', () => {
-  it('introduce the game in six slides, in the order that was asked for', () => {
+  it('introduce the game in seven slides, in the order that was asked for', () => {
     const slides = pictureSlides('intro', []);
-    expect(slides.map((s) => s.id)).toEqual(['similar', 'everyone', 'sides', 'kinds', 'good', 'evil']);
+    expect(slides.map((s) => s.id)).toEqual(['similar', 'everyone', 'evil-knows', 'good-many', 'kinds', 'good', 'evil']);
     expect(slides[0]!.title).toMatch(/werewolf.*mafia/i);
-    // Seven good against three evil, and only the evil ones are connected.
-    const sides = views(slides[2]!);
-    const linked = new Set(sides[1]!.links.flatMap((l) => [l.from, l.to]));
+    // Three evil players who are awake and connected, on a slide of their own.
+    const few = last(slides[2]!);
+    const linked = new Set(few.links.flatMap((l) => [l.from, l.to]));
+    expect(few.people).toHaveLength(10);
     expect(linked.size).toBe(3);
-    expect(sides[1]!.people.filter((p) => linked.has(p.id)).every((p) => p.face && isEvilTeam(teamOf(p.face)) && p.eyes === 'open')).toBe(true);
-    expect(sides[2]!.people).toHaveLength(10);
+    expect(few.people.filter((p) => linked.has(p.id)).every((p) => p.face && isEvilTeam(teamOf(p.face)) && p.eyes === 'open' && p.lit)).toBe(true);
+    expect(few.middle).toMatchObject({ number: 3 });
+    // Then the other seven, who are asleep, connected to nobody, and nothing but question marks.
+    const many = last(slides[3]!);
+    expect(views(slides[3]!)).toHaveLength(1);
+    expect(many.links).toEqual([]);
+    expect(many.people.every((p) => p.face === null && p.eyes === 'closed')).toBe(true);
+    expect(many.people.filter((p) => p.lit).map((p) => p.id)).toEqual(few.people.filter((p) => !linked.has(p.id)).map((p) => p.id));
+    expect(many.people.filter((p) => p.lit).every((p) => p.team && !isEvilTeam(p.team))).toBe(true);
+    expect(many.middle).toMatchObject({ number: 7 });
     // Good wins when the Demon has been executed.
-    const won = last(slides[4]!);
+    const won = last(slides[5]!);
     expect(won.people.find((p) => p.face === 'imp')).toMatchObject({ dead: true, badge: 'blade' });
     expect(won.middle).toMatchObject({ word: 'Good wins' });
     // Evil wins with the Demon and one other player alive.
-    const lost = last(slides[5]!);
+    const lost = last(slides[6]!);
     expect(lost.people.filter((p) => !p.dead)).toHaveLength(2);
     expect(lost.people.find((p) => p.face === 'imp')!.dead).toBeUndefined();
     expect(lost.middle).toMatchObject({ word: 'Evil wins' });

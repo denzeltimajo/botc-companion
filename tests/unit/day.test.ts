@@ -3,6 +3,7 @@ import {
   butlerNote,
   checkWin,
   closeVote,
+  countBy,
   execute,
   executionNote,
   goOn,
@@ -125,7 +126,7 @@ describe('going on with a nomination', () => {
   it('executes the Townsfolk who nominated the Virgin, without a vote', () => {
     const game = dayOf('virgin', 'chef', 'monk', 'saint', 'imp');
     expect(nominate(game, 's1', 's0')).toContain('Go on, and P1 is executed at once');
-    goOn(game);
+    goOn(game, true);
     expect(seat(game, 1).alive).toBe(false);
     expect(game.day.vote).toBeNull();
     expect(game.day.execution).toEqual({ seat: 's1', cause: 'virgin', died: true });
@@ -142,8 +143,8 @@ describe('going on with a nomination', () => {
       const note = nominate(game, by, target);
       expect(note).toContain(reason);
       expect(note).toContain('Go on to count the votes.');
-      goOn(game);
-      expect(game.day.vote).toMatchObject({ by, target, stage: 'sweep', running: true, cursor: -1, votes: [] });
+      goOn(game, true);
+      expect(game.day.vote).toMatchObject({ by, target, stage: 'sweep', byHand: true, running: false, cursor: -1, votes: [] });
       expect(game.seats.every((s) => s.alive)).toBe(true);
     }
   });
@@ -153,7 +154,7 @@ describe('going on with a nomination', () => {
       for (const by of ['s1', 's4']) {
         const game = dayOf('virgin', 'chef', 'monk', 'saint', 'imp');
         nominate(game, by, 's0');
-        go(game);
+        go(game, true);
         expect(seat(game, 0).tokens.filter((t) => t.kind === 'spent')).toHaveLength(1);
       }
   });
@@ -162,9 +163,9 @@ describe('going on with a nomination', () => {
     const game = dayOf('virgin', 'chef', 'spy', 'saint', 'imp');
     expect(nominate(game, 's2', 's0')).toContain('tap Count anyway');
     const executed = structuredClone(game);
-    goOn(executed);
+    goOn(executed, true);
     expect(executed.day.execution?.seat).toBe('s2');
-    startCount(game);
+    startCount(game, true);
     expect(game.day.vote?.stage).toBe('sweep');
     expect(seat(game, 2).alive).toBe(true);
   });
@@ -172,6 +173,51 @@ describe('going on with a nomination', () => {
   it('only ever names buttons that exist', () => {
     const game = dayOf('virgin', 'chef', 'spy', 'saint', 'imp');
     for (const by of game.seats) for (const target of game.seats) expect(nominationVerdict(game, by.id, target.id).note).not.toMatch(/resolve|apply|start the/i);
+  });
+});
+
+describe('counting', () => {
+  const start = (byHand: boolean) => {
+    const game = dayOf('chef', 'empath', 'monk', 'saint', 'butler', 'imp');
+    setNominee(game, 's1', 's2');
+    startCount(game, byHand);
+    return game;
+  };
+
+  it('by hand, nothing moves by itself, and everybody can be tapped in any order', () => {
+    const game = start(true);
+    expect(game.day.vote).toMatchObject({ stage: 'sweep', byHand: true, running: false, cursor: -1 });
+    for (const id of ['s5', 's0', 's3', 's0']) toggleVote(game, id);
+    expect(game.day.vote!.votes).toEqual(['s5', 's3']);
+    toggleVote(game, 's0');
+    expect(closeVote(game)).toMatchObject({ target: 's2', votes: ['s5', 's3', 's0'], outcome: 'block' });
+  });
+
+  it('spends the last vote of the dead, and leaves out those who have none', () => {
+    const game = dayOf('chef', 'empath', 'monk', 'saint', 'butler', 'imp');
+    seat(game, 0).alive = false;
+    seat(game, 3).alive = false;
+    seat(game, 3).ghostVote = false;
+    setNominee(game, 's1', 's2');
+    startCount(game, true);
+    for (const id of ['s0', 's3', 's4']) toggleVote(game, id);
+    expect(closeVote(game)!.votes).toEqual(['s0', 's4']);
+    expect(seat(game, 0).ghostVote).toBe(false);
+  });
+
+  it('can change over to the moving hand and back without losing a vote', () => {
+    const game = start(true);
+    toggleVote(game, 's4');
+    countBy(game, false);
+    expect(game.day.vote).toMatchObject({ byHand: false, running: true, cursor: -1, votes: ['s4'] });
+    game.day.vote!.cursor = 3;
+    countBy(game, false);
+    expect(game.day.vote!.cursor).toBe(3);
+    countBy(game, true);
+    expect(game.day.vote).toMatchObject({ byHand: true, running: false, cursor: -1, votes: ['s4'] });
+    game.day.vote!.stage = 'tally';
+    countBy(game, false);
+    expect(game.day.vote).toMatchObject({ stage: 'tally', byHand: true });
   });
 });
 

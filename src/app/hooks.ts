@@ -130,7 +130,6 @@ export function useHoldToConfirm(done: () => void, ms = 700): { held: boolean; p
   return { held, props };
 }
 
-/** Re-renders on an interval while `active`, for clocks. */
 /** True once `ms` have passed since the component appeared. For buttons that turn up right under a finger. */
 export function useReady(ms: number): boolean {
   const [ready, setReady] = useState(ms <= 0);
@@ -149,6 +148,7 @@ export function useReady(ms: number): boolean {
   return ready;
 }
 
+/** Re-renders on an interval while `active`, for clocks. */
 export function useNow(active: boolean, ms = 250): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -158,6 +158,31 @@ export function useNow(active: boolean, ms = 250): number {
     return () => clearInterval(timer);
   }, [active, ms]);
   return now;
+}
+
+const isTyping = (element: Element | null): boolean =>
+  element instanceof HTMLTextAreaElement || (element instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'file', 'button'].includes(element.type));
+
+/**
+ * For pages that fill the window and never scroll as a whole. An iPhone pushes such a page up to make room for its keyboard,
+ * and does not always bring it back. Once nobody is typing any more, the page belongs at the top.
+ */
+export function useBackInPlace(): void {
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      clearTimeout(timer);
+      // The keyboard takes a moment to slide out, and another field may be next.
+      timer = setTimeout(() => {
+        if (!isTyping(document.activeElement)) scrollTo(0, 0);
+      }, 300);
+    };
+    addEventListener('focusout', settle);
+    return () => {
+      clearTimeout(timer);
+      removeEventListener('focusout', settle);
+    };
+  }, []);
 }
 
 /** Colours the phone's status bar to match the page. */

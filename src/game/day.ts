@@ -133,23 +133,33 @@ export function nominationVerdict(game: Game, by: string | null, target: string)
   return nothing;
 }
 
-/** The hand sets off around the table. A Virgin's ability is used up by now, whatever became of it. */
-export function startCount(game: Game): void {
+/**
+ * The count begins. By hand, the storyteller points at everyone in turn and taps who votes. Otherwise a hand sets off around
+ * the table by itself. A Virgin's ability is used up by now, whatever became of it.
+ */
+export function startCount(game: Game, byHand: boolean): void {
   const vote = game.day.vote;
   if (!vote?.target) return;
   spendVirgin(game, vote.target);
-  Object.assign(vote, { stage: 'sweep', cursor: -1, running: true, votes: [] });
+  Object.assign(vote, { stage: 'sweep', cursor: -1, running: !byHand, byHand, votes: [] });
+}
+
+/** Changes over in the middle of a count. Whoever has voted so far still has. */
+export function countBy(game: Game, byHand: boolean): void {
+  const vote = game.day.vote;
+  if (vote?.stage !== 'sweep' || Boolean(vote.byHand) === byHand) return;
+  Object.assign(vote, { cursor: -1, running: !byHand, byHand });
 }
 
 /**
  * Goes on with a nomination the way the rules say. One button for every nomination, because a button that only turns up
  * for a Virgin would tell everybody who can see the phone.
  */
-export function goOn(game: Game): void {
+export function goOn(game: Game, byHand: boolean): void {
   const vote = game.day.vote;
   if (!vote?.target) return;
   nominationVerdict(game, vote.by, vote.target).act?.(game);
-  startCount(game);
+  startCount(game, byHand);
 }
 
 const hasSpent = (seat: Seat, source: RoleId): boolean => seat.tokens.some((t) => t.kind === 'spent' && t.source === source);

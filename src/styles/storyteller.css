@@ -1334,6 +1334,15 @@ button.corner--tr {
 }
 .setting .segments span {
   min-height: 38px;
+  padding-inline: 6px;
+}
+.setting > .micro {
+  width: min-content;
+}
+.count-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .timer .numeral {
   font-size: 28px;
@@ -1622,6 +1631,7 @@ button.corner--tr {
 .howto {
   counter-reset: how;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 9px;
 }
 .howto li {
@@ -1650,16 +1660,22 @@ button.corner--tr {
   letter-spacing: 0.005em;
   color: var(--accent);
 }
+/* Broken after a slash if there is no room for all of it. A part that is still too long breaks wherever it has to. */
 .address > span {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
+/* Never wider than the page, whatever is in it. Safari would center the code in the part nobody can see. */
 .join {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .join__code input {
   width: 100%;
-  padding: 0 0 12px 0.16em;
+  /* The space after the last letter counts as well, so as much is needed before the first one. */
+  padding: 0 0 12px 0.08em;
   border: 0;
   border-bottom: 1px solid var(--hair);
   border-radius: 0;

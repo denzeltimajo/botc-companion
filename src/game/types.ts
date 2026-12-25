@@ -130,6 +130,8 @@ export interface ActiveVote {
   cursor: number;
   running: boolean;
   votes: string[];
+  /** The storyteller points and taps who votes. Otherwise a hand goes round by itself. */
+  byHand?: boolean;
 }
 
 export interface Execution {

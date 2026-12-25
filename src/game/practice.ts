@@ -41,7 +41,7 @@ export function practiceHint(game: Game, step: Step | null): string {
   const { morning, vote, nominations, execution } = game.day;
   if (morning === 'wake') return 'Hold the box to see who died. Then tell the invented town.';
   if (morning === 'news') return 'This is what you say out loud.';
-  if (vote?.stage === 'sweep') return 'Tap a few names, as if their hands were up.';
+  if (vote?.stage === 'sweep') return vote.byHand ? 'Tap a few seats, as if their hands were up. Then record the vote.' : 'Tap a few names, as if their hands were up.';
   if (vote?.stage === 'tally') return 'Every seat can still be corrected. Then record the vote.';
   if (vote) return 'Hold the box, read it, and go on.';
   if (execution) return 'On to the next night. Leave whenever you have seen enough.';

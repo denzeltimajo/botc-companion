@@ -187,15 +187,8 @@ function JoinForm({ status, initial }: { status: LinkStatus; initial: string }) 
         <li>
           On the TV, laptop or tablet that everyone can see, open
           <span className="address">
-            {ADDRESS.split('/').map((part, i) => (
-              <span key={part + i}>
-                {i > 0 && (
-                  <>
-                    /<wbr />
-                  </>
-                )}
-                {part}
-              </span>
+            {(ADDRESS.match(/[^/]+\/?/g) ?? []).map((part) => (
+              <span key={part}>{part}</span>
             ))}
           </span>
         </li>
@@ -211,7 +204,10 @@ function JoinForm({ status, initial }: { status: LinkStatus; initial: string }) 
           onChange={(e) => {
             const next = cleanCode(e.target.value);
             setCode(next);
-            if (next.length === CODE_LENGTH && next !== code) join(next);
+            if (next.length < CODE_LENGTH || next === code) return;
+            // The keyboard goes first. On an iPhone, a field that vanishes under it can leave the page out of place.
+            e.target.blur();
+            join(next);
           }}
           placeholder="····"
           autoCapitalize="characters"

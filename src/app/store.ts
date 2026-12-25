@@ -162,6 +162,8 @@ export interface Settings {
   showOn: 'phone' | 'screen';
   /** The storyteller has been asked about that. */
   asked: boolean;
+  /** Who counts the votes: the storyteller, by pointing at everyone, or a hand that goes round by itself. */
+  count: 'hand' | 'clock';
   /** Brightness of the dark cards, 0.2 to 1. */
   glow: number;
   /** Turns the storyteller's own ring, 0 to 1 clockwise. */
@@ -182,6 +184,7 @@ const defaultSettings = (): Settings => ({
   lookAgain: true,
   showOn: 'phone',
   asked: false,
+  count: 'hand',
   glow: 0.6,
   turn: 0,
   controls: defaultControls(),

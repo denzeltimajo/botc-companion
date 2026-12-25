@@ -116,6 +116,8 @@ export function GrimoirePage() {
           ray={(seat) => (vote?.votes.includes(seat.id) ? 'lit' : '')}
           hand={vote && vote.stage === 'sweep' ? (vote.order[vote.cursor] ?? null) : null}
           handMs={360}
+          // The count is large, and nothing should cross it.
+          clearCentre={vote !== null && vote.stage !== 'ready'}
           render={(seat, _i, layout) => (
             <GrimoireToken game={game} seat={seat} revealed={revealed} flags={flagsFor(seat.id)} layout={layout} onTap={() => onTap(seat.id)} onHold={() => setSeatId(seat.id)} />
           )}
