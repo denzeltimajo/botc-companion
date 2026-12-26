@@ -3,7 +3,7 @@ import { ignoreLift } from '../../app/hooks';
 import { seatName } from '../../game/seating';
 import type { Game, Seat } from '../../game/types';
 import { Icon, RoleIcon } from '../../ui/Icon';
-import type { RingLayout } from '../../ui/SeatRing';
+import type { RingLayout } from '../../ui/fitRing';
 import { roleName, teamOf } from '../../game/roles';
 import { MarkIcon, identity, markTitle } from './marks';
 

@@ -14,6 +14,10 @@ const nameOf = (state: PublicState, id: string | null): string => {
   return index < 0 ? 'Someone' : state.seats[index]!.name.trim() || `Seat ${index + 1}`;
 };
 
+/** Large words, or a code to scan, that may reach into every corner. As opposed to names around a table, which can give way one by one. */
+export const isWords = ({ scene, card }: PublicState): boolean =>
+  scene === 'card' ? card !== null && !['seats', 'choose', 'grimoire'].includes(card.kind) : ['message', 'guide', 'wake', 'question', 'ongoing'].includes(scene);
+
 const place = (state: PublicState) => (i: number, n: number) => screenFraction(i, n, state.screenAt, state.flip);
 
 export function Scene({ state }: { state: PublicState }) {

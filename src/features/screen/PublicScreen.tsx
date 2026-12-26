@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { go } from '../../app/router';
 import { useEnlarged, useThemeColor, useWakeLock } from '../../app/hooks';
 import { jukebox, videos } from '../../audio';
 import type { PublicState } from '../../game/publicState';
+import { videoOf } from '../../game/youtube';
 import type { ScreenInfo } from '../../net/protocol';
 import { ScreenHost, type HostSnapshot } from '../../net/screenHost';
 import { Pill } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
+import { CornerContext } from '../../ui/SeatRing';
 import { Burst, Marquee } from '../../ui/Type';
-import { Scene } from './Scene';
+import { Scene, isWords } from './Scene';
 import { useScreenSound } from './useScreenSound';
 import { useSuspense } from './useSuspense';
 
@@ -17,6 +19,18 @@ const describe = (): ScreenInfo => ({ sound: jukebox.ready, tracks: jukebox.trac
 /** Scenes lit like the day. Everything else stays black. */
 const isDaylight = (state: PublicState | null): boolean =>
   state !== null && ['wake', 'news', 'day', 'vote', 'execution', 'guide'].includes(state.scene) && !(state.scene === 'guide' && state.cycle === 0);
+
+/**
+ * Whether large words leave room for a video. From their first moment to their last, even while the video is not there yet or
+ * already gone, so that nothing moves while somebody is reading it.
+ */
+function useAside(state: PublicState | null, visible: boolean): boolean {
+  const kept = useRef({ scene: '', aside: false });
+  const scene = state && isWords(state) ? `${state.scene} ${state.card?.kind}` : '';
+  if (kept.current.scene !== scene) kept.current = { scene, aside: false };
+  if (scene && (visible || videoOf(state!.music.track) !== null)) kept.current.aside = true;
+  return kept.current.aside;
+}
 
 export function PublicScreen() {
   const [link, setLink] = useState<HostSnapshot>({ status: 'starting', code: '', state: null });
@@ -29,6 +43,9 @@ export function PublicScreen() {
   const state = useSuspense(link.state);
   const daylight = isDaylight(state);
   const enlarged = useEnlarged();
+  const aside = useAside(state, video.visible);
+  // Always the same size, so the more the picture is enlarged, the less of it is taken. That is why this is measured again.
+  const inCorner = useMemo(() => (video.visible ? { element: room.current } : null), [video.visible, enlarged]);
 
   useWakeLock(true);
   useScreenSound(state);
@@ -47,7 +64,7 @@ export function PublicScreen() {
     };
   }, []);
 
-  // YouTube's player may only be heard while it can be seen, so the picture makes room for it.
+  // YouTube's player may only be heard while it can be seen, so it stands in the corner and nothing is put under it.
   useEffect(() => {
     videos.onChange = () => {
       const { visible, waiting } = videos;
@@ -90,10 +107,13 @@ export function PublicScreen() {
       data-theme={daylight ? 'day' : 'night'}
       data-scene={state?.scene ?? 'join'}
       data-video={video.visible ? '' : undefined}
+      data-aside={aside ? '' : undefined}
       data-enlarged={enlarged > 1 ? '' : undefined}
       style={{ '--enlarged': enlarged } as CSSProperties}
     >
-      <div className="screen__stage">{state ? <Scene state={state} /> : <Join link={link} />}</div>
+      <CornerContext.Provider value={inCorner}>
+        <div className="screen__stage">{state ? <Scene state={state} /> : <Join link={link} />}</div>
+      </CornerContext.Provider>
 
       {/* Always in the same place, because a player that is moved starts all over. */}
       <div className="screen__video" ref={room} />

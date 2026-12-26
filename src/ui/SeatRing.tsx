@@ -1,16 +1,7 @@
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useSize, useSizeOf } from '../app/hooks';
-import { nearestFraction, ringPoint, wrap, type RingPoint } from '../game/ring';
-
-export interface RingLayout {
-  /** Token height in pixels. Tokens are ovals, narrower than they are tall. */
-  token: number;
-  rx: number;
-  ry: number;
-  points: RingPoint[];
-  /** Height of the label under each token. Shorter when the ring is tight. */
-  labelHeight: number;
-}
+import { nearestFraction, wrap, type RingPoint } from '../game/ring';
+import { fitClear, type RingLayout, type Size } from './fitRing';
 
 /** Below this size a second line under each token costs more than it gives. */
 const ROOMY = 54;
@@ -18,49 +9,16 @@ const ROOMY = 54;
 /** Width of a token divided by its height. Upright ovals on a phone, wide ones where names must be read from afar. */
 const UPRIGHT = 0.78;
 
-interface FitOptions {
-  /** Room for a name under each token. Zero when names are written inside the ovals. */
-  labelHeight: number;
-  labelWidth: number;
-  max: number;
-  min: number;
-  squareness: number;
-  gap: number;
-  aspect: number;
-}
-
-/** The largest tokens that fit around the ring without touching each other. */
-export function fitRing(width: number, height: number, count: number, place: (index: number) => number, options: FitOptions): RingLayout {
-  const { labelHeight, labelWidth, max, min, squareness, gap, aspect } = options;
-  const attempt = (token: number): RingLayout & { blockWidth: number; blockHeight: number } => {
-    const blockWidth = Math.max(token * aspect, labelWidth);
-    const blockHeight = token + labelHeight;
-    const rx = Math.max(10, (width - blockWidth) / 2 - 2);
-    const ry = Math.max(10, (height - blockHeight) / 2 - 2);
-    const points = Array.from({ length: count }, (_, i) => ringPoint(place(i), rx, ry, squareness));
-    return { token, rx, ry, points, labelHeight, blockWidth, blockHeight };
-  };
-  for (let token = max; token > min; token -= 2) {
-    const layout = attempt(token);
-    const { points, blockWidth, blockHeight } = layout;
-    const clash = points.some((a, i) =>
-      points.slice(i + 1).some((b) => Math.abs(a.x - b.x) < blockWidth + gap && Math.abs(a.y - b.y) < blockHeight + gap),
-    );
-    if (!clash) return layout;
-  }
-  return attempt(min);
-}
-
-/** Room for what is written under a token. */
-interface Room {
-  height: number;
-  width: number;
-}
+/**
+ * Something that stands in the bottom right corner of the screen, in front of everything else. Nobody is seated under it. A new
+ * object whenever its size may have changed.
+ */
+export const CornerContext = createContext<{ element: HTMLElement | null } | null>(null);
 
 /** For the public screen: a name and some lines below it, as large a part of the picture on every television. */
 export const roomFor =
   (width: number, lines: number) =>
-  (across: number, down: number): Room => {
+  (across: number, down: number): Size => {
     const unit = Math.min(Math.max(across, down) / 178, Math.min(across, down) / 100);
     return { height: (4.4 + 2.9 * lines) * unit, width: width * unit };
   };
@@ -79,9 +37,9 @@ interface Props<T extends { id: string }> {
   render: (seat: T, index: number, layout: RingLayout) => ReactNode;
   children?: ReactNode;
   /** Fixed, or depending on the space available. */
-  labels?: Room | ((width: number, height: number) => Room);
+  labels?: Size | ((width: number, height: number) => Size);
   /** Smaller labels to fall back to when the full ones would squeeze the tokens. */
-  tightLabels?: Room;
+  tightLabels?: Size;
   max?: number;
   min?: number;
   /** Largest token as a share of the shorter side, to keep the middle of a wide screen free. */
@@ -89,8 +47,8 @@ interface Props<T extends { id: string }> {
   squareness?: number;
   gap?: number;
   /**
-   * Keeps rays and the hand out of the middle, for rings with large text inside. With `measured` they end right before what
-   * is really there, however far into the corners it goes.
+   * Keeps rays and the hand out of the middle, for rings with large text inside. With `measured` they always end right before
+   * what is really there, and otherwise only where it is unusually wide.
    */
   clearCentre?: boolean | 'measured';
   /** Token shape for the space available. */
@@ -126,12 +84,25 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
   const tightWidth = props.tightLabels?.width ?? labelWidth;
   const count = seats.length;
   const placement = Array.from({ length: count }, (_, i) => place(i, count).toFixed(5)).join();
-  const layout = useMemo(
+
+  // How far whatever stands in the corner of the screen reaches into this ring. Measured before anything is painted.
+  const inCorner = useContext(CornerContext);
+  const [corner, setCorner] = useState<Size | null>(null);
+  useLayoutEffect(() => {
+    const ring = ref.current?.getBoundingClientRect();
+    const taken = inCorner?.element?.getBoundingClientRect();
+    if (!ring || !taken || ring.width === 0) return setCorner(null);
+    // The whole picture may be enlarged.
+    const scale = ring.width / size.width;
+    setCorner({ width: Math.round((ring.right - taken.left) / scale), height: Math.round((ring.bottom - taken.top) / scale) });
+  }, [inCorner, size.width, size.height]);
+
+  const fitted = useMemo(
     () => {
       if (size.width <= 0 || size.height <= 0) return null;
       const at = placement.split(',').map(Number);
       const fit = (height: number, width: number) =>
-        fitRing(size.width, size.height, count, (i) => at[i]!, {
+        fitClear(size, corner, count, (i) => at[i]!, {
           labelHeight: height,
           labelWidth: width,
           max: Math.min(max, Math.min(size.width, size.height) * share),
@@ -141,10 +112,13 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
           aspect,
         });
       const full = fit(labelHeight, labelWidth);
-      return full.token < ROOMY && tightHeight < labelHeight ? fit(tightHeight, tightWidth) : full;
+      return full.layout.token < ROOMY && tightHeight < labelHeight ? fit(tightHeight, tightWidth) : full;
     },
-    [size.width, size.height, count, placement, labelHeight, labelWidth, tightHeight, tightWidth, max, min, share, squareness, gap, aspect],
+    [size.width, size.height, corner?.width, corner?.height, count, placement, labelHeight, labelWidth, tightHeight, tightWidth, max, min, share, squareness, gap, aspect],
   );
+
+  const layout = fitted?.layout ?? null;
+  const room = { width: size.width - (fitted?.right ?? 0), height: size.height - (fitted?.bottom ?? 0) };
 
   const pointer = (e: React.PointerEvent) => {
     const box = ref.current!.getBoundingClientRect();
@@ -209,22 +183,20 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
     if (!props.clearCentre || !centre) return length * share;
     const angle = Math.atan2(point.y, point.x);
     const [across, down] = [Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle))];
-    if (props.clearCentre === 'measured') {
-      if (content.width === 0) return Infinity;
-      const margin = layout.token * 0.09;
-      return Math.max(length * share, Math.min((content.width / 2 + margin) / Math.max(across, 0.001), (content.height / 2 + margin) / Math.max(down, 0.001)));
-    }
+    const margin = layout.token * 0.09;
+    const words = Math.min((content.width / 2 + margin) / Math.max(across, 0.001), (content.height / 2 + margin) / Math.max(down, 0.001));
+    if (props.clearCentre === 'measured') return content.width === 0 ? Infinity : Math.max(length * share, words);
     const hub = 1 / Math.hypot(across / (centre.width * 0.32), down / (centre.height * 0.52));
-    return Math.max(length * share, Math.min(hub, length - layout.token * 0.14));
+    return Math.max(length * share, Math.min(Math.max(hub, words), length - layout.token * 0.14));
   };
 
   return (
     <div ref={ref} className={`ring ${className ?? ''}`} data-draggable={onMove ? '' : undefined}>
-      {layout && (
-        <>
-          <Rays layout={layout} aspect={aspect} size={size} start={lineStart} classes={ray ? seats.map(ray) : null} allOrNone={props.clearCentre === 'measured'} />
+      {fitted && layout && (
+        <div className="ring__room" style={{ right: fitted.right, bottom: fitted.bottom }}>
+          <Rays layout={layout} aspect={aspect} size={room} start={lineStart} classes={ray ? seats.map(ray) : null} allOrNone={props.clearCentre === 'measured'} />
           <Hand layout={layout} aspect={aspect} start={lineStart} index={hand ? order.indexOf(hand) : -1} ms={props.handMs ?? 400} />
-          {props.links && <Links links={props.links} order={order} layout={layout} aspect={aspect} size={size} />}
+          {props.links && <Links links={props.links} order={order} layout={layout} aspect={aspect} size={room} />}
           <div
             className="ring__centre"
             style={
@@ -234,7 +206,7 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
               } as CSSProperties
             }
           >
-            {props.clearCentre === 'measured' ? <div ref={middle}>{children}</div> : children}
+            {props.clearCentre ? <div ref={middle}>{children}</div> : children}
           </div>
           <ul className="ring__seats">
             {seats.map((seat) => {
@@ -261,7 +233,7 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
               );
             })}
           </ul>
-        </>
+        </div>
       )}
     </div>
   );

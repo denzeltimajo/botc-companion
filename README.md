@@ -90,7 +90,7 @@ The screen is only ever sent what the town may know. Characters are included whe
 
 With the public screen connected, open **Screen** on your phone, choose night or day under **Music**, and paste a link to a video or a playlist. It is listed with the other music from then on.
 
-- The public screen plays it in YouTube's own player. YouTube does not allow hiding that player or playing it in the background, so the picture moves aside and the video stands in a corner. For the night, pick a dark one.
+- The public screen plays it in YouTube's own player. YouTube does not allow hiding that player or playing it in the background, so it stands in the bottom right corner: 200 by 200 pixels, the least that YouTube allows, however large the screen is. Names only make way if they would touch it, and on a TV they hardly ever do. For the night, pick a dark one.
 - When night or day comes round again, a video goes on where it stopped. A link that starts at a certain time starts there.
 - A link is checked as soon as you paste it. If a video cannot be played after all, your phone says why, and the app plays its own music. Some owners only allow their videos on YouTube itself.
 - Some browsers want somebody to tap the video once before they play it. The screen and your phone tell you.
