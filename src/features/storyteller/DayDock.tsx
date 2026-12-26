@@ -15,6 +15,8 @@ import {
   setNominee,
   slayerShot,
   startCount,
+  tallyOf,
+  toggleExtra,
   toggleVote,
   votesNeeded,
   votesToBlock,
@@ -251,7 +253,7 @@ export function DayDock() {
               <span>
                 {n.by ? seatName(game, n.by) : 'Someone'} <Icon name="arrow" /> {seatName(game, n.target)}
               </span>
-              <span>{n.outcome === 'virgin' ? 'stopped' : `${n.votes.length} / ${n.needed}`}</span>
+              <span>{n.outcome === 'virgin' ? 'stopped' : `${tallyOf(n)} / ${n.needed}`}</span>
             </li>
           ))}
         </ul>
@@ -375,11 +377,21 @@ function VotePanel({ game }: { game: Game }) {
       </Panel>
     );
 
-  const tally = vote.votes.length;
-  const butler = butlerNote(game, vote.votes);
+  const tally = tallyOf(vote);
+  const extra = vote.extra ?? 0;
+  const butler = butlerNote(game, vote.votes, extra);
   const { votes: best } = onTheBlock(game);
   const verdictSoFar = tally >= needed ? 'enough' : tally > 0 && tally === best && tally >= votesNeeded(game) ? 'tie' : 'short';
-  const doubts = <Whisper idle="Hold to check for votes that do not count">{butler ?? 'Every vote counts.'}</Whisper>;
+  // Both are there at every count and name no character. Turning up only when needed, they would tell that there is a Butler.
+  const doubts = (
+    <div className="doubts">
+      <Whisper idle="Hold to check for special votes">{butler ?? 'Nothing to change. Every vote counts.'}</Whisper>
+      <button type="button" className="doubts__extra" aria-pressed={extra > 0} aria-label="Count one more vote" onClick={() => act(null, toggleExtra)}>
+        <span className="numeral">+1</span>
+        <span className="micro">{extra > 0 ? 'Added' : 'Vote'}</span>
+      </button>
+    </div>
+  );
   const record = (
     <Cta icon="check" onClick={() => act('Record the vote', (g) => void closeVote(g))}>
       Record <em>the vote</em>
@@ -398,6 +410,7 @@ function VotePanel({ game }: { game: Game }) {
         {/* One line whatever happens. If the panel grew, the seats would move away from the finger. */}
         <p className="micro dim count-line" role="status">
           {verdictSoFar === 'enough' ? 'Enough votes' : verdictSoFar === 'tie' ? 'A tie so far' : `${count(needed)} needed`}
+          {extra > 0 && ` · ${extra} added`}
           {spent.length > 0 && ` · Last vote of ${spent.join(', ')}`}
         </p>
         {doubts}
@@ -470,12 +483,13 @@ function VotePanel({ game }: { game: Game }) {
         {seatName(game, target)}: <em>{count(tally)}</em>
       </Headline>
       <p className="dim">
-        {verdictSoFar === 'enough' ? 'Enough. They are about to die.' : verdictSoFar === 'tie' ? 'A tie. Nobody is about to die.' : `Not enough. ${needed} needed.`} Tap seats to correct the count.
+        {verdictSoFar === 'enough' ? 'Enough. They are about to die.' : verdictSoFar === 'tie' ? 'A tie. Nobody is about to die.' : `Not enough. ${needed} needed.`}
+        {extra > 0 && ` ${extra} added.`} Tap seats to correct the count.
       </p>
       {doubts}
       {record}
       <div className="actions">
-        <Pill icon="turn" onClick={() => act('Count again', (g) => void Object.assign(g.day.vote!, { stage: 'sweep', cursor: -1, running: true, votes: [] }))}>
+        <Pill icon="turn" onClick={() => act('Count again', (g) => void Object.assign(g.day.vote!, { stage: 'sweep', cursor: -1, running: true, votes: [], extra: 0 }))}>
           Count again
         </Pill>
         <Pill icon="close" onClick={cancel}>

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { PublicSeat, PublicState } from '../../game/publicState';
+import { counted, type PublicSeat, type PublicState } from '../../game/publicState';
 import { screenFraction } from '../../game/ring';
 import { Icon, type IconName } from '../../ui/Icon';
 import { GrimoireSpot, PlayerCard, fitWhole, linesUnder, type CardSeat } from '../../ui/PlayerCard';
@@ -240,6 +240,7 @@ function ticker(state: PublicState): string[] {
 
 function Centre({ state }: { state: PublicState }): ReactNode {
   const { scene, vote, block } = state;
+  const tally = vote ? counted(vote) : 0;
   switch (scene) {
     case 'join': {
       const count = state.seats.filter((s) => !s.empty).length;
@@ -318,11 +319,11 @@ function Centre({ state }: { state: PublicState }): ReactNode {
           <p className="display hub__name">{nameOf(state, vote.target)}</p>
           {vote.stage !== 'ready' && (
             <p className="hub__count">
-              <span className="numeral" key={vote.votes.length}>
-                {vote.votes.length}
+              <span className="numeral" key={tally}>
+                {tally}
               </span>
               <span className="caps">
-                {vote.votes.length >= vote.needed ? (
+                {tally >= vote.needed ? (
                   <em>enough</em>
                 ) : (
                   <>

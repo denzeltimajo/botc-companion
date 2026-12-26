@@ -343,7 +343,7 @@ export const RUN: Record<RoleId, string[]> = {
   slayer: ['Once, by day, they say out loud whom they shoot. If that is the Demon, the Demon dies. Tap “Slayer’s shot”.', 'Anybody may claim to be the Slayer. Then nothing happens, and you do not say why.'],
   soldier: ['If the Demon attacks them, nobody dies. The app takes care of it.'],
   mayor: ['If the Demon attacks them, you may let somebody else die instead. The app suggests who.', 'With three players alive and nobody executed that day, good wins.'],
-  butler: ['They point at a master. The next day they may only vote when their master does.', 'Sticking to it is up to them. After every count, a box tells you if they did not.'],
+  butler: ['They point at a master. The next day they may only vote when their master does.', 'At every count, a box tells you if they did not stick to that. If only their master votes, you may count one more with “+1”.'],
   drunk: ['They believe they are a Townsfolk, and you act as if they were. Wake them like the real one.', 'Nothing they do works, and what they learn may be false. The app picks something for you. Never tell them.'],
   recluse: ['They are good, but may pass for evil whenever somebody’s ability looks at them, even for a Minion or the Demon.', 'It is up to you, each time. A switch appears when it matters.'],
   saint: ['If they are executed, evil wins at once.'],

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { act, drawPool, enabledRoles, gameStore, replaceGame, setControls, undo, useGame, usePracticing, useSettings } from '../../app/store';
 import { useHeld } from '../../app/hooks';
-import { hasNominated, onTheBlock, votesNeeded, votesToBlock, wasNominated } from '../../game/day';
+import { hasNominated, onTheBlock, tallyOf, votesNeeded, votesToBlock, wasNominated } from '../../game/day';
 import { createGame, currentStep, dealBag, dealRest, rematch, startNight } from '../../game/game';
 import { choiceOf, nightSteps, pairTeamOf, progress } from '../../game/night';
 import { secureRng } from '../../game/random';
@@ -182,7 +182,7 @@ function Centre({ game, revealed }: { game: Game; revealed: boolean }) {
   if (stage === 'day' && vote && vote.stage !== 'ready')
     return (
       <div className="centre centre--vote">
-        <span className="numeral">{vote.votes.length}</span>
+        <span className="numeral">{tallyOf(vote)}</span>
         <span className="micro">of {votesToBlock(game)}</span>
       </div>
     );

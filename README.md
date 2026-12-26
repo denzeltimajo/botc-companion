@@ -38,6 +38,7 @@ If you have played a few games and now want to run one, the app takes you throug
 - **Cards for woken players.** Instead of pointing or giving a thumbs up, show the phone. Cards are dim outlines on pure black, players can tap their own choice, and closing one takes a deliberate hold.
 - **Days.** Nominations, dead votes, ties, executions, the Virgin, the Slayer and every way the game can end. Before a count you hold a box to read which rule applies, and one big button does what the box says.
 - **Counting votes.** You point at everyone in turn and tap the seats of those who vote. The public screen follows every tap. If you would rather have a hand go round the table by itself, turn it on during any count and choose how fast it moves.
+- **The Butler's vote.** If the Butler keeps their hand down although their master votes, a private box tells you, and **+1** raises the count by one. The table sees the higher number, but not whose vote it is. Both are there at every count, so they never say that there is a Butler.
 - **Undo** for everything.
 
 ### Teaching the game

@@ -1,6 +1,6 @@
 import type { ShowCard } from './cards';
 import { mayLook } from './claims';
-import { hasNominated, onTheBlock, votesNeeded, wasNominated } from './day';
+import { hasNominated, onTheBlock, tallyOf, votesNeeded, wasNominated } from './day';
 import type { Lesson } from './lessons';
 import { defaultMusic, defaultVolumes, halfOf, trackFor, type Moment, type MusicChoices, type Volumes } from './music';
 import { nightSteps } from './night';
@@ -99,9 +99,14 @@ export interface PublicVote {
   cursor: number;
   running: boolean;
   votes: string[];
+  /** The count, which may be higher than the number of raised hands. Missing from a phone that has not been updated. */
+  tally?: number;
   needed: number;
   stepMs: number;
 }
+
+/** What the count stands at, as the public screen shows it. */
+export const counted = (vote: PublicVote): number => vote.tally ?? vote.votes.length;
 
 export interface RevealSeat {
   id: string;
@@ -229,6 +234,7 @@ export function toPublicState(game: Game, controls: ScreenControls, extras: Extr
             cursor: vote.cursor,
             running: vote.running,
             votes: [...vote.votes],
+            tally: tallyOf(vote),
             needed: Math.max(votesNeeded(game), onTheBlock(game).votes + 1),
             stepMs: controls.stepMs,
           }

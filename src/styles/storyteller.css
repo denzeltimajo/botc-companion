@@ -1154,6 +1154,12 @@ button.corner--tr {
     font-size: 27px;
   }
 }
+@media (max-width: 340px) {
+  /* On one line, even next to two buttons. */
+  .headline > .dock__line {
+    font-size: 22px;
+  }
+}
 .dock__foot {
   position: sticky;
   bottom: -14px;
@@ -1501,6 +1507,32 @@ button.corner--tr {
 }
 .setting > .micro {
   width: min-content;
+}
+/* The private box, and a way to count one more vote. */
+.doubts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px;
+  align-items: end;
+  gap: 8px;
+}
+.doubts__extra {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3px;
+  height: 62px;
+  border: 1px solid var(--fg);
+}
+.doubts__extra .numeral {
+  font-size: 27px;
+  line-height: 0.9;
+}
+.doubts__extra .micro {
+  font-size: 10.5px;
+}
+.doubts__extra[aria-pressed='true'] {
+  background: var(--key);
+  color: var(--key-ink);
 }
 .count-line {
   overflow: hidden;

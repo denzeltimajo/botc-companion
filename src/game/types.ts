@@ -117,6 +117,8 @@ export interface Nomination {
   by: string | null;
   target: string;
   votes: string[];
+  /** Votes without a raised hand, added by the storyteller. */
+  extra?: number;
   needed: number;
   outcome: NominationOutcome;
 }
@@ -131,6 +133,8 @@ export interface ActiveVote {
   cursor: number;
   running: boolean;
   votes: string[];
+  /** Votes without a raised hand, added by the storyteller. */
+  extra?: number;
   /** The storyteller points and taps who votes. Otherwise a hand goes round by itself. */
   byHand?: boolean;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { jukebox, videos } from '../../audio';
 import { scoreFor } from '../../game/music';
-import type { PublicScene, PublicState } from '../../game/publicState';
+import { counted, type PublicScene, type PublicState } from '../../game/publicState';
 import { videoOf } from '../../game/youtube';
 
 const nameOf = (state: PublicState, id: string): string => {
@@ -81,7 +81,7 @@ export function useScreenSound(state: PublicState | null): void {
     }
     if (state.vote && last.vote && state.vote.stage === 'sweep') {
       if (state.vote.cursor !== last.vote.cursor && state.vote.cursor >= 0) jukebox.cue(state.vote.cursor % 2 === 0 ? 'tick' : 'tock');
-      if (state.vote.votes.length > last.vote.votes.length) jukebox.cue('hand');
+      if (counted(state.vote) > counted(last.vote)) jukebox.cue('hand');
     }
     if (state.bell > last.bell) jukebox.cue('bell');
   }, [state]);

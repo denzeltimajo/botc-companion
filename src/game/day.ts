@@ -6,6 +6,9 @@ import type { ActiveVote, DayState, Execution, Game, Nomination, RoleId, Seat, W
 
 export const emptyDay = (): DayState => ({ morning: 'wake', nominations: [], vote: null, execution: null, goesOn: false });
 
+/** Every raised hand, and what the storyteller added. */
+export const tallyOf = ({ votes, extra = 0 }: { votes: readonly string[]; extra?: number }): number => votes.length + extra;
+
 export const votesNeeded = (game: Game): number => Math.ceil(alivePlayers(game).length / 2);
 
 /** The highest qualifying tally so far today. A tie at the top means nobody is about to die. */
@@ -14,7 +17,7 @@ export function onTheBlock(game: Game): { seat: string | null; votes: number; ti
   let seat: string | null = null;
   let tied = false;
   for (const nomination of game.day.nominations) {
-    const tally = nomination.votes.length;
+    const tally = tallyOf(nomination);
     if (nomination.outcome === 'virgin' || tally < nomination.needed || tally === 0) continue;
     if (tally > best) {
       best = tally;
@@ -59,13 +62,24 @@ export const newVote = (): ActiveVote => ({
 
 export function setNominee(game: Game, by: string | null, target: string): void {
   const vote = game.day.vote ?? newVote();
-  game.day.vote = { ...vote, by, target, stage: 'ready', order: voteOrder(game, target), cursor: -1, votes: [] };
+  game.day.vote = { ...vote, by, target, stage: 'ready', order: voteOrder(game, target), cursor: -1, votes: [], extra: 0 };
 }
 
 export function toggleVote(game: Game, id: string): void {
   const vote = game.day.vote;
   if (!vote || !vote.order.includes(id)) return;
   vote.votes = vote.votes.includes(id) ? vote.votes.filter((v) => v !== id) : [...vote.votes, id];
+  // The extra vote was the Butler's. Now that their own hand is up, they would count twice.
+  if (vote.extra && vote.votes.includes(id) && seatById(game, id)?.role === 'butler') vote.extra = 0;
+}
+
+/**
+ * One vote more than there are hands, or not. Meant for a Butler who kept their hand down although their master voted. It
+ * counts like any other, but nobody at the table gets to see whose it is.
+ */
+export function toggleExtra(game: Game): void {
+  const vote = game.day.vote;
+  if (vote) vote.extra = vote.extra ? 0 : 1;
 }
 
 /** Counts the current vote, spends dead votes and files the nomination. */
@@ -74,12 +88,13 @@ export function closeVote(game: Game): Nomination | null {
   if (!vote?.target) return null;
   const needed = votesNeeded(game);
   const { votes: best } = onTheBlock(game);
-  const tally = vote.votes.length;
+  const tally = tallyOf(vote);
   const nomination: Nomination = {
     id: uid(),
     by: vote.by,
     target: vote.target,
     votes: [...vote.votes],
+    ...(vote.extra ? { extra: vote.extra } : {}),
     needed,
     outcome: tally < needed || tally < best || tally === 0 ? 'short' : tally === best ? 'tie' : 'block',
   };
@@ -93,7 +108,7 @@ export function closeVote(game: Game): Nomination | null {
     game,
     `${nomination.by ? `${seatName(game, nomination.by)} nominated ` : ''}${seatName(game, nomination.target)}${
       nomination.by ? '' : ' was nominated'
-    }: ${tally} ${tally === 1 ? 'vote' : 'votes'}, ${needed} needed.`,
+    }: ${tally} ${tally === 1 ? 'vote' : 'votes'}, ${needed} needed.${vote.extra ? ' You added one of them.' : ''}`,
   );
   return nomination;
 }
@@ -141,7 +156,7 @@ export function startCount(game: Game, byHand: boolean): void {
   const vote = game.day.vote;
   if (!vote?.target) return;
   spendVirgin(game, vote.target);
-  Object.assign(vote, { stage: 'sweep', cursor: -1, running: !byHand, byHand, votes: [] });
+  Object.assign(vote, { stage: 'sweep', cursor: -1, running: !byHand, byHand, votes: [], extra: 0 });
 }
 
 /** Changes over in the middle of a count. Whoever has voted so far still has. */
@@ -233,13 +248,24 @@ export function resolveShot(game: Game, by: string, target: string, dies: boolea
   if (dies) killSeat(game, target);
 }
 
-/** A Butler who voted while their master did not. Private, because the rule is on the player to follow. */
-export function butlerNote(game: Game, votes: readonly string[]): string | null {
+/**
+ * A Butler and their master who did not vote alike, and what can be done about it. Private, because nobody should learn who
+ * the Butler is, and because the rule is on the player to follow.
+ */
+export function butlerNote(game: Game, votes: readonly string[], extra = 0): string | null {
   const butler = players(game).find((s) => s.role === 'butler' && s.alive && !isPoisoned(s));
-  if (!butler || !votes.includes(butler.id)) return null;
   const master = players(game).find((s) => s.tokens.some((t) => t.kind === 'master' && !t.void));
-  if (!master || votes.includes(master.id)) return null;
-  return `${seatName(game, butler.id)} is the Butler and voted, but their master ${seatName(game, master.id)} did not. Tap ${seatName(game, butler.id)} to take that vote away.`;
+  if (!butler || !master) return null;
+  const who = seatName(game, butler.id);
+  const boss = seatName(game, master.id);
+  const [follows, leads] = [votes.includes(butler.id), votes.includes(master.id)];
+  if (leads && !follows)
+    return extra
+      ? `You added one vote for ${who}, the Butler of ${boss}.`
+      : `${boss} voted, but ${who}, their Butler, did not. Tap +1 to count one more vote. The screen does not say whose it is.`;
+  const needless = extra ? 'Nothing calls for the extra vote. Tap +1 again to take it back.' : null;
+  if (follows && !leads) return [`${who} is the Butler and voted, but their master ${boss} did not. Tap ${who} to take that vote away.`, needless].filter(Boolean).join(' ');
+  return needless;
 }
 
 /** Whether the game should end now. `dayOver` turns on the Mayor's check. */
