@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { ROLES, TEAM_LABEL, roleOf, wakesLabel, type Role } from '../../game/roles';
-import { STATUSES, isStatus, statusOf, type Status, type StatusId } from '../../game/statuses';
+import { STATUSES, isStatus, statusFrom, statusOf, type Status, type StatusId } from '../../game/statuses';
 import { Icon, RoleIcon, type IconName } from '../../ui/Icon';
 import { ExampleBox } from './ExampleBox';
 import type { EntryId } from './usePins';
@@ -78,16 +78,18 @@ interface RowProps {
   onToggle: () => void;
   onClose: () => void;
   onPin: () => void;
+  /** Goes to something else in the guide. */
+  onShow: (id: EntryId) => void;
 }
 
 /** One character or status in the list. Everything beyond the first sentences folds out underneath. */
-export function Row({ id, tips, open, pinned, onToggle, onClose, onPin }: RowProps) {
+export function Row({ id, tips, open, pinned, onToggle, onClose, onPin, onShow }: RowProps) {
   return (
     <article id={`role-${id}`} className="role" {...paper(id)}>
       <Head id={id} pinned={pinned} onPin={onPin} onTap={onToggle} open={open} />
       {open && (
         <div className="role__more" id={`more-${id}`}>
-          {isStatus(id) ? <AboutStatus status={statusOf(id)} tips={tips} /> : <AboutRole role={roleOf(id)} tips={tips} />}
+          {isStatus(id) ? <AboutStatus status={statusOf(id)} tips={tips} /> : <AboutRole role={roleOf(id)} tips={tips} onShow={onShow} />}
           <button type="button" className="micro link" onClick={onClose}>
             Close <Icon name="arrow-up" />
           </button>
@@ -97,8 +99,9 @@ export function Row({ id, tips, open, pinned, onToggle, onClose, onPin }: RowPro
   );
 }
 
-function AboutRole({ role, tips }: { role: Role; tips: boolean }): ReactNode {
+function AboutRole({ role, tips, onShow }: { role: Role; tips: boolean; onShow: (id: EntryId) => void }): ReactNode {
   const good = role.team === 'townsfolk' || role.team === 'outsider';
+  const status = statusFrom(role.id);
   return (
     <>
       <p className="micro role__wakes">
@@ -107,7 +110,11 @@ function AboutRole({ role, tips }: { role: Role; tips: boolean }): ReactNode {
       {role.how.map((line) => (
         <p key={line}>{line}</p>
       ))}
-      {role.effect && <List title={role.effect.title} items={role.effect.points} />}
+      {status && (
+        <button type="button" className="micro link" onClick={() => onShow(status.id)}>
+          <EntryIcon id={status.id} line={5} /> {status.effect.title} <Icon name="arrow-down" />
+        </button>
+      )}
       {tips && (
         <>
           <List title={role.id === 'drunk' ? 'If it might be you' : `Playing the ${role.name}`} items={role.tips.play} />

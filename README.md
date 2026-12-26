@@ -100,7 +100,7 @@ With the public screen connected, open **Screen** on your phone, choose night or
 
 The QR code opens a page with every character in one row each: icon, type, name and ability, so they are easy to compare. A tap folds out how it works, and tips for playing it, claiming it and facing it, with an example from a made-up game. Tests replay every example against the app's own rules, so what players read is what happens.
 
-Below the characters, **Status** explains what being poisoned or drunk means: what stops working, for how long, and how to notice it. Each of the two is listed only if the Poisoner or the Drunk can be in the game.
+Below the characters, **Status** explains what being poisoned or drunk means: what stops working, for how long, and how to notice it. Each of the two is listed only if the Poisoner or the Drunk can be in the game, and these two link to it.
 
 Players can pin the characters and statuses they want to keep track of. Pins stay on top of the screen with their ability, however far the page is scrolled. There is no limit, even if they cover the whole screen, and a tap folds them away for a moment.
 

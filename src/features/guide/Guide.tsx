@@ -65,11 +65,16 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
   };
   const show = (id: EntryId) => {
     setOpen((now) => new Set([...now, id]));
-    requestAnimationFrame(() => rowOf(id)?.scrollIntoView({ behavior: calm(), block: 'start' }));
+    requestAnimationFrame(() => {
+      const row = rowOf(id);
+      row?.scrollIntoView({ behavior: calm(), block: 'start' });
+      // Whoever reads with a keyboard or a screen reader goes there as well.
+      row?.querySelector<HTMLElement>('h3 button')?.focus({ preventScroll: true });
+    });
   };
   const inGuide = (id: EntryId) => (isStatus(id) ? statuses.some((s) => s.id === id) : listed.includes(id));
   const row = (id: EntryId) => (
-    <Row key={id} id={id} tips={tips} open={open.has(id)} pinned={pins.includes(id)} onToggle={() => toggle(id)} onClose={() => close(id)} onPin={() => togglePin(id)} />
+    <Row key={id} id={id} tips={tips} open={open.has(id)} pinned={pins.includes(id)} onToggle={() => toggle(id)} onClose={() => close(id)} onPin={() => togglePin(id)} onShow={show} />
   );
   const night = (order: RoleId[]) => order.filter((id) => listed.includes(id) && id !== 'scarletwoman');
 

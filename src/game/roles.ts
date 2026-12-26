@@ -18,8 +18,6 @@ export interface Role {
   team: Team;
   wakes: Wakes;
   ability: string;
-  /** What this character does to somebody else, when the ability alone does not explain it. A rule, not a tip, so it is there with tips switched off. */
-  effect?: { title: string; points: string[] };
   how: string[];
   tips: Tips;
 }
@@ -324,7 +322,7 @@ const ROLE_DATA: Record<RoleId, Omit<Role, 'id'>> = {
     wakes: 'never',
     ability: 'You do not know you are the Drunk. You think you are a Townsfolk, but your ability does not work.',
     how: [
-      'The Drunk is given a Townsfolk character and believes it. The storyteller plays along by waking them, asking for choices and giving them information that may be wrong.',
+      'The Drunk is given a Townsfolk character and believes it.',
       'The Drunk never copies a Townsfolk who is really in play. If two players claim the same character, at least one of them is lying.',
     ],
     tips: {
@@ -381,17 +379,6 @@ const ROLE_DATA: Record<RoleId, Omit<Role, 'id'>> = {
     team: 'minion',
     wakes: 'every',
     ability: 'Each night, choose a player: they are poisoned tonight and during the next day.',
-    effect: {
-      title: 'What poison does',
-      points: [
-        'The poisoned player’s ability stops working, for that night and the whole next day.',
-        'Nobody tells them. They are still woken, asked to choose and given an answer, as if nothing were wrong.',
-        'Anything they learn may be false. A poisoned Empath can be shown a 0 while sitting next to a Minion.',
-        'Anything they do has no effect. A poisoned Monk protects nobody, and a poisoned Slayer cannot kill the Demon.',
-        'Protection is gone as well. A poisoned Soldier can be killed at night.',
-        'It wears off when the next night begins, or at once if the Poisoner dies.',
-      ],
-    },
     how: [
       'You wake before the other characters, so whoever you poison tonight is already affected when their turn comes.',
       'You can choose anyone, and you can choose the same player again.',

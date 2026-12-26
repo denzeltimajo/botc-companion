@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ROLES, roleOf } from '../../src/game/roles';
-import { STATUSES, isStatus, statusOf, statusesWith } from '../../src/game/statuses';
+import { ROLES } from '../../src/game/roles';
+import { STATUSES, isStatus, statusFrom, statusOf, statusesWith } from '../../src/game/statuses';
 import { ROLE_IDS } from '../../src/game/types';
 
 describe('Statuses in the players’ guide', () => {
@@ -27,7 +27,11 @@ describe('Statuses in the players’ guide', () => {
     }
   });
 
-  it('explain poison in the same words as the Poisoner’s own section', () => {
-    expect(statusOf('is-poisoned').effect).toBe(roleOf('poisoner').effect);
+  it('are where the Poisoner and the Drunk lead to, and nobody else, and are explained only there', () => {
+    expect(ROLES.flatMap((r) => (statusFrom(r.id) ? [[r.name, statusFrom(r.id)!.name]] : []))).toEqual([['Drunk', 'Drunk'], ['Poisoner', 'Poisoned']]);
+    for (const { cause, effect } of STATUSES) {
+      const own = JSON.stringify(ROLES.find((r) => r.id === cause));
+      for (const point of effect.points) expect(own).not.toContain(point);
+    }
   });
 });

@@ -1,4 +1,3 @@
-import { roleOf } from './roles';
 import type { RoleId } from './types';
 
 /** What can be wrong with a player's ability. The ids are not those of characters: one of them is called the Drunk. */
@@ -12,7 +11,7 @@ export interface Status {
   cause: RoleId;
   /** What it means for you, as short as an ability. */
   meaning: string;
-  /** The rules behind it, always there. */
+  /** The rules behind it, always there. The character it comes from has a link to them, and does not repeat them. */
   effect: { title: string; points: string[] };
   /** Advice, which the storyteller can switch off. */
   tips: string[];
@@ -24,8 +23,17 @@ export const STATUSES: readonly Status[] = [
     name: 'Poisoned',
     cause: 'poisoner',
     meaning: 'Your ability does not work, tonight and during the next day. Nobody tells you.',
-    // The same words as in the Poisoner's own section.
-    effect: roleOf('poisoner').effect!,
+    effect: {
+      title: 'What poison does',
+      points: [
+        'The poisoned player’s ability stops working, for that night and the whole next day.',
+        'Nobody tells them. They are still woken, asked to choose and given an answer, as if nothing were wrong.',
+        'Anything they learn may be false. A poisoned Empath can be shown a 0 while sitting next to a Minion.',
+        'Anything they do has no effect. A poisoned Monk protects nobody, and a poisoned Slayer cannot kill the Demon.',
+        'Protection is gone as well. A poisoned Soldier can be killed at night.',
+        'It wears off when the next night begins, or at once if the Poisoner dies.',
+      ],
+    },
     tips: [
       'If one answer does not fit, you may have been poisoned that night. Your other answers can still be right.',
       'When somebody’s ability fails, they may be lying, or they may be poisoned. Ask who evil wanted to silence that night.',
@@ -56,6 +64,9 @@ export const STATUSES: readonly Status[] = [
 
 export const isStatus = (id: string): id is StatusId => (STATUS_IDS as readonly string[]).includes(id);
 export const statusOf = (id: StatusId): Status => STATUSES.find((s) => s.id === id)!;
+
+/** What this character does to somebody, or what is the matter with them. */
+export const statusFrom = (role: RoleId): Status | undefined => STATUSES.find((s) => s.cause === role);
 
 /** The ones that can happen with these characters. */
 export const statusesWith = (roles: readonly RoleId[]): Status[] => STATUSES.filter((s) => roles.includes(s.cause));
