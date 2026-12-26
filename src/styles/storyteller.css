@@ -1425,6 +1425,35 @@ button.corner--tr {
   letter-spacing: 0;
   color: var(--dim);
 }
+/* The character across, and the two players below it. */
+.slots--hint {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.slots--hint > .slot:first-child {
+  grid-column: 1 / -1;
+}
+.slot--half {
+  gap: 9px;
+  padding: 5px 8px 6px;
+  font-size: clamp(16px, 4.8vw, 21px);
+  line-height: 1.02;
+}
+.slot--half > .icon:first-child {
+  font-size: 27px;
+}
+.slot--half > .caps {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.slot--half small {
+  display: block;
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  font-size: clamp(11px, 3.4vw, 12.5px);
+  line-height: 1.35;
+}
 .slot--tall {
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;

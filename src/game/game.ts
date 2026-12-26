@@ -1,6 +1,7 @@
 import { checkWin, emptyDay, execute } from './day';
 import { clearTokens, killSeat, log, placeToken } from './effects';
 import { skipNote } from './coach';
+import { settleHints } from './hints';
 import { autoAnswer, commitStep, nightSteps, stepName, type Step } from './night';
 import { BLUFF_COUNT, dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
 import { actingRole, seatById, seatName, players } from './seating';
@@ -167,7 +168,7 @@ export function dealBag(game: Game, pool: ReadonlySet<RoleId>, enabled: Readonly
   dealRest(game, pool, enabled, rng, belief);
 }
 
-/** Drunk's belief, red herring and Demon bluffs. Keeps choices that are still valid. `belief` is for a Drunk who has none yet. */
+/** Drunk's belief, red herring, Demon bluffs, and what those who are shown two players will see. Keeps choices that are still valid. `belief` is for a Drunk who has none yet. */
 export function settleSecrets(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng, belief: RoleId | null = null): void {
   const everyone = players(game);
   for (const seat of everyone) {
@@ -187,6 +188,7 @@ export function settleSecrets(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng
   }
 
   settleBluffs(game, enabled, rng);
+  settleHints(game, enabled, rng);
 }
 
 /** Three characters that really are not in play. Only what is no longer true is replaced, in its place, so the storyteller's own choices stay. */
@@ -204,7 +206,9 @@ export function setBelief(game: Game, seatId: string, role: RoleId, enabled: Rea
   if (!seat) return;
   seat.believes = role;
   // Later on the Demon has seen them, and that cannot be changed.
-  if (game.stage === 'setup') settleBluffs(game, enabled, rng);
+  if (game.stage !== 'setup') return;
+  settleBluffs(game, enabled, rng);
+  settleHints(game, enabled, rng);
 }
 
 /** One of the three characters the Demon may claim. If it is among them already, the two trade places. */

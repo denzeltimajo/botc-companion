@@ -99,6 +99,23 @@ export interface Answer {
   heir: string | null;
 }
 
+/** The characters who are shown two players on the first night, and are told what one of the two is. */
+export type PairRole = 'washerwoman' | 'librarian' | 'investigator';
+
+/** What one of them is going to be shown. Picked at random as soon as characters are dealt, and then up to the storyteller. */
+export interface Hint {
+  /** Who it is for, and which character that player really has. A new hint is picked when either changes. */
+  for: string;
+  /** What one of the two players is said to be. Null if a Librarian is told that there are no Outsiders. */
+  role: RoleId | null;
+  targets: string[];
+  /** Whether it was true when it was picked. */
+  truthful: boolean;
+  registers: Registers;
+  /** What the storyteller picked by hand. The rest may change to go with it. */
+  chosen: { role: boolean; targets: string[] };
+}
+
 export interface NightState {
   /** Key of the step on screen. */
   step: string;
@@ -185,6 +202,8 @@ export interface Game {
   mayLook: boolean;
   /** Three good characters nobody has, for the Demon to hide behind. */
   bluffs: RoleId[];
+  /** What the first night will bring for those who are shown two players. Missing in older saved games. */
+  hints?: Partial<Record<PairRole, Hint>>;
   /** With five or six players the evil team normally learns nothing on the first night. The storyteller may tell them anyway. */
   tellEvil: boolean;
   night: NightState;

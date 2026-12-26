@@ -9,11 +9,13 @@ import {
   falseNumber,
   falsePair,
   falseRole,
+  PAIRS,
   rollRegisters,
   shownRole,
   truePair,
   type PairTeam,
 } from './readings';
+import { isPairRole, plannedAnswer } from './hints';
 import { FIRST_NIGHT_ORDER, OTHER_NIGHT_ORDER, roleName, teamOf } from './roles';
 import { actingRole, alivePlayers, isImpaired, isPoisoned, knowsCharacter, players, seatById, seatName } from './seating';
 import { evilLearns } from './setup';
@@ -47,17 +49,11 @@ const CHOICES: Partial<Record<RoleId, Choice>> = {
   butler: { count: 1, notSelf: true, lead: 'Choose your master' },
 };
 
-const PAIRS: Partial<Record<RoleId, PairTeam>> = {
-  washerwoman: 'townsfolk',
-  librarian: 'outsider',
-  investigator: 'minion',
-};
-
 export const choiceOf = (step: Step): Choice | null =>
   step.type === 'role' && step.role ? (CHOICES[step.role] ?? null) : null;
 
 export const pairTeamOf = (step: Step): PairTeam | null =>
-  step.type === 'role' && step.role ? (PAIRS[step.role] ?? null) : null;
+  step.type === 'role' && isPairRole(step.role) ? PAIRS[step.role] : null;
 
 /** Steps whose content the app decides (as opposed to a player's own choice). */
 export const givesInfo = (step: Step): boolean =>
@@ -195,7 +191,9 @@ export const blankAnswer = (): Answer => ({
 /** First answer for a step: everything the storyteller would otherwise have to make up on the spot. */
 export function autoAnswer(game: Game, step: Step, enabled: ReadonlySet<RoleId>, rng: Rng): Answer {
   const answer = { ...blankAnswer(), truthful: !step.impaired, registers: rollRegisters(rng) };
-  return fillAnswer(game, step, answer, enabled, rng);
+  // What the storyteller has seen, and maybe changed, before the game began.
+  const plan = game.cycle === 1 && isPairRole(step.role) ? plannedAnswer(game, step.role, step.impaired) : null;
+  return plan ? { ...answer, ...plan } : fillAnswer(game, step, answer, enabled, rng);
 }
 
 /** Works out everything that follows from the players chosen, the truth switch and the misregister switches. */
@@ -208,7 +206,7 @@ export function fillAnswer(game: Game, step: Step, answer: Answer, enabled: Read
     case 'washerwoman':
     case 'librarian':
     case 'investigator': {
-      const team = PAIRS[step.role]!;
+      const team = PAIRS[step.role];
       const reading = truthful
         ? truePair(game, self, team, registers, enabled, rng)
         : falsePair(game, self, team, step.role, enabled, rng);

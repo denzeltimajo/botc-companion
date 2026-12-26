@@ -1,8 +1,9 @@
-import { choiceOf, executedToday, nightSteps, pairTeamOf, relevantRegisters, type Step } from './night';
+import { answerFrom, hintSeat } from './hints';
+import { blankAnswer, choiceOf, executedToday, nightSteps, pairTeamOf, relevantRegisters, type Step } from './night';
 import { chefPairs, demonAmong, empathCount } from './readings';
 import { OTHER_NIGHT_ORDER, roleName, teamOf } from './roles';
-import { actingRole, isEvil, isPoisoned, livingNeighbors, players, seatById, seatName } from './seating';
-import type { Answer, Game, RoleId, Seat, Token } from './types';
+import { actingRole, isEvil, isImpaired, isPoisoned, livingNeighbors, players, seatById, seatName } from './seating';
+import type { Answer, Game, PairRole, RoleId, Seat, Token } from './types';
 
 /**
  * What the app tells somebody who runs a game for the first time: what to do right now, why an answer is what it is, and
@@ -153,6 +154,15 @@ export function explain(game: Game, step: Step, answer: Answer): Reason | null {
   const weak = weakness(game, step);
   if (found.right) return { right: true, text: `True${weak ? `, even though ${weak}` : ''}. ${found.text}` };
   return { right: false, text: `False ${weak ? `on purpose, because ${weak}` : 'because you chose so'}. ${found.text}` };
+}
+
+/** The same about something that has only been planned for the first night. */
+export function explainHint(game: Game, which: PairRole): Reason | null {
+  const seat = hintSeat(game, which);
+  const hint = game.hints?.[which];
+  if (!seat || !hint) return null;
+  const step: Step = { key: `${which}:${seat.id}`, type: 'role', role: which, seats: [seat.id], impaired: isImpaired(seat) };
+  return explain(game, step, { ...blankAnswer(), ...answerFrom(which, hint) });
 }
 
 /** The answer next to the truth. */
@@ -330,7 +340,7 @@ export function signsOn(game: Game): Array<{ token: Token; who: string }> {
 
 /** What the storyteller does about each character. The players' guide says what the character does. */
 export const RUN: Record<RoleId, string[]> = {
-  washerwoman: ['Show them a Townsfolk and two players. One of the two is that Townsfolk, the other is only there to confuse.', 'The app has picked all three. Tap the character or a seat to choose differently.'],
+  washerwoman: ['Show them a Townsfolk and two players. One of the two is that Townsfolk, the other is only there to confuse.', 'The app has picked all three. Change them here, or before the first night in “Your choices”.'],
   librarian: ['Show them an Outsider and two players, one of whom is that Outsider.', 'If there are no Outsiders in the game, show them that instead.'],
   investigator: ['Show them a Minion and two players, one of whom is that Minion.', 'The Recluse may pass for a Minion here. The app tells you when it has used that.'],
   chef: ['Show them how many pairs of evil players sit side by side. Three in a row are two pairs.'],

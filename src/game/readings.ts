@@ -2,14 +2,14 @@ import { chance, pick, sample, type Rng } from './random';
 import { ROLES, isEvilTeam, teamOf } from './roles';
 import { isEvil, isPoisoned, livingNeighbors, players, seatById } from './seating';
 import { rolesInPlay } from './setup';
-import type { Game, Registers, RoleId, Seat, Team } from './types';
+import type { Game, PairRole, Registers, RoleId, Seat, Team } from './types';
 
 /** What the information characters learn, true or false. */
 
 export const rollRegisters = (rng: Rng): Registers => ({ recluse: chance(0.5, rng), spy: chance(0.5, rng) });
 
 /** The Recluse and the Spy only misregister while their own ability works. */
-const mayMisregister = (seat: Seat, role: 'recluse' | 'spy'): boolean => seat.role === role && !isPoisoned(seat);
+export const mayMisregister = (seat: Seat, role: 'recluse' | 'spy'): boolean => seat.role === role && !isPoisoned(seat);
 
 export function readsEvil(seat: Seat, registers: Registers): boolean {
   if (mayMisregister(seat, 'recluse')) return registers.recluse;
@@ -65,6 +65,9 @@ export function shownRole(
 }
 
 export type PairTeam = 'townsfolk' | 'outsider' | 'minion';
+
+/** Who is shown two players, and what kind of character one of the two has. */
+export const PAIRS: Record<PairRole, PairTeam> = { washerwoman: 'townsfolk', librarian: 'outsider', investigator: 'minion' };
 
 export interface PairReading {
   role: RoleId | null;
