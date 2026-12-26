@@ -21,11 +21,11 @@ export function PlayersPage() {
   const toured = useSettings((s) => s.toured);
   const [draft, setDraft] = useState('');
   const count = seats.filter((s) => s.kind === 'player').length;
-  const chairs = seats.length - count;
+  const gaps = seats.length - count;
   const full = seats.length >= MAX_SEATS;
 
   const add = (kind: Seat['kind']) =>
-    act(kind === 'player' ? 'Add player' : 'Add empty chair', (g) => {
+    act(kind === 'player' ? 'Add player' : 'Add gap', (g) => {
       if (kind === 'player' && draft.trim()) addNames(g, draft);
       else addSeat(g, kind);
       if (kind === 'player') setDraft('');
@@ -35,7 +35,7 @@ export function PlayersPage() {
 
   return (
     <div className="page grain">
-      <PageTitle lines={['Take', 'your seats']} note={`${count} ${count === 1 ? 'player' : 'players'}${chairs ? ` · ${chairs} empty` : ''}`}>
+      <PageTitle lines={['Take', 'your seats']} note={`${count} ${count === 1 ? 'player' : 'players'}${gaps ? ` · ${gaps} ${gaps === 1 ? 'gap' : 'gaps'}` : ''}`}>
         <Pill icon="slides" onClick={openTutorials}>
           Tutorials
         </Pill>
@@ -68,7 +68,7 @@ export function PlayersPage() {
             ray={() => ''}
             render={(seat, i) => (
               <span className="spot" data-empty={seat.kind === 'empty' ? '' : undefined}>
-                {seat.kind === 'empty' ? <Icon name="chair" label="Empty chair" /> : <span>{seat.name.trim() || i + 1}</span>}
+                {seat.kind === 'empty' ? <Icon name="gap" label="Gap" /> : <span>{seat.name.trim() || i + 1}</span>}
               </span>
             )}
           >
@@ -116,8 +116,8 @@ export function PlayersPage() {
         </button>
       </form>
       <div className="actions">
-        <Pill icon="chair" onClick={() => add('empty')} disabled={full}>
-          Empty chair
+        <Pill icon="gap" onClick={() => add('empty')} disabled={full}>
+          Add a gap
         </Pill>
         <Pill icon="dice" onClick={() => act('Shuffle seats', (g) => shuffleSeats(g, secureRng))} disabled={seats.length < 3}>
           Shuffle seats
@@ -129,7 +129,7 @@ export function PlayersPage() {
           <SeatRow key={seat.id} seat={seat} index={i} drag={drag} last={i === seats.length - 1} />
         ))}
       </ol>
-      {seats.length > 0 && <p className="fine dim">Seats run clockwise, as seen from above. Empty chairs are ignored by every ability.</p>}
+      {seats.length > 0 && <p className="fine dim">Seats run clockwise, as seen from above. A gap is only space between two people: no ability counts it, and the public screen leaves it blank.</p>}
 
       {seats.length > 0 && (
         <section className="reset">
@@ -170,12 +170,13 @@ export function PlayersPage() {
 function SeatRow({ seat, index, drag, last }: { seat: Seat; index: number; drag: RowDrag; last: boolean }) {
   const started = useGame((g) => g.stage !== 'setup');
   const empty = seat.kind === 'empty';
+  const what = seat.name || (empty ? `the gap in place ${index + 1}` : `seat ${index + 1}`);
   return (
     <li className="seats__row" data-dragging={drag.active === seat.id ? '' : undefined} style={{ height: ROW, transform: `translateY(${drag.offset(seat.id, index)}px)` }}>
       <button
         type="button"
         className="seats__grip"
-        aria-label={`Move ${seat.name || `seat ${index + 1}`}. Use the arrow keys, or drag.`}
+        aria-label={`Move ${what}. Use the arrow keys, or drag.`}
         {...drag.grip(seat.id, index)}
         onKeyDown={(e) => {
           const step = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
@@ -188,7 +189,7 @@ function SeatRow({ seat, index, drag, last }: { seat: Seat; index: number; drag:
       </button>
       <span className="numeral seats__number">{index + 1}</span>
       {empty ? (
-        <span className="seats__empty dim">Empty chair</span>
+        <span className="seats__empty dim">Gap</span>
       ) : (
         <input
           className="seats__name"
@@ -209,12 +210,12 @@ function SeatRow({ seat, index, drag, last }: { seat: Seat; index: number; drag:
       )}
       {!started && (
         <IconButton
-          icon={empty ? 'players' : 'chair'}
-          label={empty ? 'Seat a player here' : 'Make this an empty chair'}
-          onClick={() => act(empty ? 'Seat a player' : 'Empty the chair', (g) => setSeatKind(g, seat.id, empty ? 'player' : 'empty'))}
+          icon={empty ? 'players' : 'gap'}
+          label={empty ? 'Seat a player here' : 'Turn this seat into a gap'}
+          onClick={() => act(empty ? 'Seat a player' : 'Turn into a gap', (g) => setSeatKind(g, seat.id, empty ? 'player' : 'empty'))}
         />
       )}
-      <IconButton icon="close" label={`Remove ${seat.name || `seat ${index + 1}`}`} onClick={() => act('Remove seat', (g) => removeSeat(g, seat.id))} />
+      <IconButton icon="close" label={`Remove ${what}`} onClick={() => act('Remove seat', (g) => removeSeat(g, seat.id))} />
     </li>
   );
 }

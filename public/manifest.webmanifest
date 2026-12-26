@@ -1,6 +1,6 @@
 {
-  "name": "Belfry, a Trouble Brewing companion",
-  "short_name": "Belfry",
+  "name": "Sentry Bell, a Trouble Brewing companion",
+  "short_name": "Sentry Bell",
   "description": "Unofficial storyteller companion: grimoire, night assistant, public screen and a character guide for players.",
   "start_url": "./",
   "scope": "./",

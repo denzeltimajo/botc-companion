@@ -7,7 +7,7 @@ import { defineConfig, type Plugin } from 'vite';
 /** Writes a service worker that knows every built file, so the whole app works without a connection after one visit. */
 function offline(): Plugin {
   return {
-    name: 'belfry-offline',
+    name: 'offline',
     apply: 'build',
     enforce: 'post',
     generateBundle(_options, bundle) {

@@ -2029,12 +2029,6 @@ input[type='range']::-moz-range-thumb {
   translate: -50% -50%;
   font-size: 9.5px;
 }
-.placement__preview span[data-empty] {
-  width: 5px;
-  height: 5px;
-  border: 1px solid var(--faint);
-  border-radius: 50%;
-}
 .nudge {
   display: flex;
 }

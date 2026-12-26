@@ -55,6 +55,7 @@ export interface Token {
 
 export interface Seat {
   id: string;
+  /** Empty is a gap: room between two people. Only the storyteller sees that it is there. */
   kind: 'player' | 'empty';
   name: string;
   role: RoleId | null;

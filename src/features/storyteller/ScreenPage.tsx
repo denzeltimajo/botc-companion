@@ -291,10 +291,11 @@ function Placement() {
         <figure>
           <div className="placement__preview" style={{ aspectRatio: String(Math.max(0.6, Math.min(1.9, aspect))) }}>
             {seats.map((seat, i) => {
+              if (seat.kind === 'empty') return null;
               const p = ringPoint(screenFraction(i, count, screenAt, flip), 40, 36, 2.3);
               return (
-                <span key={seat.id} className="micro" data-empty={seat.kind === 'empty' ? '' : undefined} style={{ left: `${50 + p.x}%`, top: `${50 + p.y}%` }}>
-                  {seat.kind === 'empty' ? '' : initials(i)}
+                <span key={seat.id} className="micro" style={{ left: `${50 + p.x}%`, top: `${50 + p.y}%` }}>
+                  {initials(i)}
                 </span>
               );
             })}

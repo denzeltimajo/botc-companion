@@ -1,9 +1,12 @@
 .home {
-  min-height: 100dvh;
+  min-height: calc(100dvh / var(--enlarged, 1));
   display: flex;
   flex-direction: column;
   padding-top: var(--safe-top);
   overflow: hidden;
+}
+.home[data-enlarged] {
+  width: calc(100vw / var(--enlarged));
 }
 .home__top {
   display: flex;
@@ -33,17 +36,16 @@
   line-height: 0.9;
   color: #dcdcd8;
 }
-.home__line {
+.home__hero h1 > span,
+.home__hero h1 > span > span {
   display: block;
 }
-.home__line:nth-child(2) {
+.home__name > span:first-child,
+.home__script > span:first-child {
   text-align: right;
 }
-.home__line:nth-child(3) {
+.home__name > span:last-child {
   padding-left: 0.62em;
-}
-.home__line:nth-child(4) {
-  text-align: right;
 }
 .home__burst {
   position: absolute;
@@ -112,7 +114,7 @@
     padding-inline: 40px;
   }
   .home__hero {
-    font-size: clamp(110px, min(21vw, 19vh), 230px);
+    font-size: clamp(110px, min(calc(21vw / var(--enlarged, 1)), calc(19vh / var(--enlarged, 1))), 230px);
   }
   .home__hero h1 {
     width: min(100%, 6.4em);
@@ -129,5 +131,50 @@
   .home__choices > button[data-wide] {
     grid-column: 1 / -1;
     border-bottom: 0;
+  }
+}
+@media (min-width: 760px) and (min-aspect-ratio: 5 / 4) {
+  .home__hero {
+    font-size: clamp(64px, min(calc(12.8vw / var(--enlarged, 1)), calc(29vh / var(--enlarged, 1))), 250px);
+  }
+  .home__hero h1 {
+    width: min(100%, 7.4em);
+  }
+  .home__hero h1 > span {
+    display: flex;
+    gap: 0.25em;
+  }
+  .home__hero h1 > .home__script {
+    justify-content: flex-end;
+  }
+  .home__name > span:last-child {
+    padding: 0;
+  }
+  .home__burst {
+    right: 0.1em;
+    top: -0.32em;
+  }
+}
+/* A television, read from the sofa. */
+@media (min-width: 1500px), (min-width: 1000px) and (min-height: 1500px) {
+  .home__top .micro,
+  .home > .marquee {
+    font-size: 17px;
+  }
+  .home__brand .icon {
+    font-size: 52px;
+  }
+  .home__choices > button {
+    padding-block: 20px 22px;
+    font-size: 58px;
+  }
+  .home__choices small {
+    font-size: 21px;
+  }
+  .home__choices .icon {
+    font-size: 48px;
+  }
+  .home__foot {
+    font-size: 16px;
   }
 }

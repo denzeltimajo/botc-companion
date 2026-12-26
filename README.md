@@ -1,4 +1,4 @@
-# Belfry
+# Sentry Bell
 
 An unofficial companion for running **Trouble Brewing**, the first script of Blood on the Clocktower, in person.
 
@@ -26,7 +26,7 @@ If you have played a few games and now want to run one, the app takes you throug
 
 ### For the storyteller
 
-- **Seats.** Type or paste names, drag people around the table, and add empty chairs. Empty chairs are ignored by every ability.
+- **Seats.** Type or paste names, drag people around the table, and leave gaps where nobody sits. A gap is only space: no ability counts it, and the public screen leaves it blank.
 - **Characters.** Step one is picking them. Tap the ones you want in the game, let the app pick the rest, or mix the two: what you picked stays, and the app adds what is missing for a standard game of 5 to 15 players, including the Baron's extra Outsiders. The dice on each character only decides whether the app may pick it. Players never see any of this. Characters without dice stay in their guide until you hide them there, which takes one tap for all of them.
 - **Who gets what.** Step two is handing them out, at random or as you like. Anyone you gave a character yourself keeps it when you hand out the others again, and two players trade with one tap. What everyone drew from a real bag is entered the same way. Once there is something to hide, the page only opens with a hold.
 - **Your choices.** Step three is what the rules leave to you, all on one page: which Townsfolk the Drunk thinks they are, the three characters the Demon can safely claim, and the red herring for the Fortune Teller. The app has picked something for each. Tap to choose yourself, or roll the dice again. Nobody can look at their character before you say so on this page. Handing out again or trading characters closes it again, and what you chose for the Drunk and the Demon stays.
@@ -53,7 +53,7 @@ Open **Tutorials** on the page with the players, or next to their QR code. For t
 
 ### Players join with their own phone
 
-![A player's phone: picking a name, the character written small on black, and the guide with two characters pinned](docs/players.jpg)
+![A player's phone: picking a name, the character written small on black, and the guide with a character and a status pinned](docs/players.jpg)
 
 - **One name, one phone.** A name is taken the moment someone taps it, and closed for good once its character has been seen. A phone that has seen one character can never open another.
 - **Small, and without colors.** The character is written small and thin in the middle of a black screen. That is easy to read in your own hand, and a neighbor who happens to look over cannot make it out. It is plain white for everyone: icon, name, type and side. No team color for a neighbor to spot. The button that closes it waits a second the first time, so nobody taps it away unread.
@@ -72,6 +72,7 @@ The grimoire covers itself at dawn, when you switch tabs, and when the phone is 
 Open the site on a TV, laptop or tablet, choose **This is the public screen**, and type its four-character code into the storyteller's phone. The two devices then talk directly to each other (WebRTC). The first time, your phone asks whether cards for woken players should appear there or stay on the phone.
 
 - Seating plan, turned to match the room: drag the screen to where it really stands.
+- One picture for every size: on a 4K screen, names and lines are as large as on a smaller television, only sharper.
 - The right code to scan: the players' guide while people arrive, and the one for their own character as soon as you let everyone look.
 - Who is dead, who still has a dead vote, who has nominated and who was nominated.
 - Nightfall, wake-up, deaths, every vote as it is counted, executions, a discussion timer and messages.
@@ -97,7 +98,9 @@ With the public screen connected, open **Screen** on your phone, choose night or
 
 The QR code opens a page with every character in one row each: icon, type, name and ability, so they are easy to compare. A tap folds out how it works, and tips for playing it, claiming it and facing it, with an example from a made-up game. Tests replay every example against the app's own rules, so what players read is what happens.
 
-Players can pin the characters they want to keep track of. Pins stay on top of the screen with their ability, however far the page is scrolled. There is no limit, even if they cover the whole screen, and a tap folds them away for a moment.
+Below the characters, **Status** explains what being poisoned or drunk means: what stops working, for how long, and how to notice it. Each of the two is listed only if the Poisoner or the Drunk can be in the game.
+
+Players can pin the characters and statuses they want to keep track of. Pins stay on top of the screen with their ability, however far the page is scrolled. There is no limit, even if they cover the whole screen, and a tap folds them away for a moment.
 
 Switch characters or tips off and the code changes to match. The settings live inside the link, and pins stay on the player's own phone for the evening.
 

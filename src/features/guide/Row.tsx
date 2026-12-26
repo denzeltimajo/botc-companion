@@ -1,0 +1,139 @@
+import type { CSSProperties, ReactNode } from 'react';
+import { ROLES, TEAM_LABEL, roleOf, wakesLabel, type Role } from '../../game/roles';
+import { STATUSES, isStatus, statusOf, type Status, type StatusId } from '../../game/statuses';
+import { Icon, RoleIcon, type IconName } from '../../ui/Icon';
+import { ExampleBox } from './ExampleBox';
+import type { EntryId } from './usePins';
+
+const SIGN: Record<StatusId, IconName> = { 'is-poisoned': 'drop', 'is-drunk': 'dizzy' };
+
+export const EntryIcon = ({ id, line, tint = false }: { id: EntryId; line: number; tint?: boolean }) =>
+  isStatus(id) ? <Icon name={SIGN[id]} line={line * 1.3} /> : <RoleIcon role={id} line={line} tint={tint} />;
+
+/**
+ * Paper tinted by team, each character a shade darker than the last, from the first Townsfolk down to the Demon. A status
+ * belongs to no team, so its paper has no color.
+ */
+export function paper(id: EntryId) {
+  if (isStatus(id)) return { 'data-status': '', 'data-theme': 'day' as const, style: { '--shade': `${93 - STATUSES.indexOf(statusOf(id)) * 5}%` } as CSSProperties };
+  const role = roleOf(id);
+  return {
+    'data-team': role.team,
+    'data-theme': role.team === 'demon' ? ('night' as const) : ('day' as const),
+    style: { '--shade': `${(95 - (ROLES.indexOf(role) / (ROLES.length - 1)) * 16).toFixed(1)}%` } as CSSProperties,
+  };
+}
+
+/** The part of a row that is always there: what it is, its name, and what it does in one or two sentences. */
+function headOf(id: EntryId): { kind: string; name: string; called: string; text: string } {
+  if (isStatus(id)) {
+    const { name, meaning } = statusOf(id);
+    return { kind: 'Status', name, called: `the status ${name}`, text: meaning };
+  }
+  const { name, team, ability } = roleOf(id);
+  return { kind: TEAM_LABEL[team].one, name, called: `the ${name}`, text: ability };
+}
+
+/**
+ * Icon, type, name and ability, side by side as far as the screen allows. A tap anywhere counts. The name is a button
+ * as well, for keyboards and screen readers.
+ */
+export function Head(props: { id: EntryId; pinned: boolean; onPin: () => void; onTap: () => void; open?: boolean }) {
+  const { id, pinned, onPin, onTap, open } = props;
+  const { kind, name, called, text } = headOf(id);
+  return (
+    <div className="role__row" onClick={onTap}>
+      <EntryIcon id={id} line={4.2} />
+      <div className="role__who">
+        <p className="micro">{kind}</p>
+        <h3 className="caps">
+          <button type="button" {...(open === undefined ? {} : { 'aria-expanded': open, 'aria-controls': `more-${id}` })}>
+            {name}
+            {open !== undefined && <Icon name="chevron" line={9} />}
+          </button>
+        </h3>
+      </div>
+      <p className="role__ability">{text}</p>
+      <button
+        type="button"
+        className="role__pin"
+        aria-pressed={pinned}
+        aria-label={`${pinned ? 'Unpin' : 'Pin'} ${called}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          onPin();
+        }}
+      >
+        <Icon name="pin" />
+      </button>
+    </div>
+  );
+}
+
+interface RowProps {
+  id: EntryId;
+  tips: boolean;
+  open: boolean;
+  pinned: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+  onPin: () => void;
+}
+
+/** One character or status in the list. Everything beyond the first sentences folds out underneath. */
+export function Row({ id, tips, open, pinned, onToggle, onClose, onPin }: RowProps) {
+  return (
+    <article id={`role-${id}`} className="role" {...paper(id)}>
+      <Head id={id} pinned={pinned} onPin={onPin} onTap={onToggle} open={open} />
+      {open && (
+        <div className="role__more" id={`more-${id}`}>
+          {isStatus(id) ? <AboutStatus status={statusOf(id)} tips={tips} /> : <AboutRole role={roleOf(id)} tips={tips} />}
+          <button type="button" className="micro link" onClick={onClose}>
+            Close <Icon name="arrow-up" />
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function AboutRole({ role, tips }: { role: Role; tips: boolean }): ReactNode {
+  const good = role.team === 'townsfolk' || role.team === 'outsider';
+  return (
+    <>
+      <p className="micro role__wakes">
+        <Icon name="moon" /> {wakesLabel(role)}
+      </p>
+      {role.how.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      {role.effect && <List title={role.effect.title} items={role.effect.points} />}
+      {tips && (
+        <>
+          <List title={role.id === 'drunk' ? 'If it might be you' : `Playing the ${role.name}`} items={role.tips.play} />
+          {role.tips.bluff && <List title="Pretending to be one" items={role.tips.bluff} />}
+          <List title={good ? 'When someone claims it' : 'Playing against one'} items={role.tips.facing} />
+          <ExampleBox role={role.id} />
+        </>
+      )}
+    </>
+  );
+}
+
+const AboutStatus = ({ status, tips }: { status: Status; tips: boolean }) => (
+  <>
+    <List title={status.effect.title} items={status.effect.points} />
+    {tips && <List title="How to notice it" items={status.tips} />}
+  </>
+);
+
+const List = ({ title, items }: { title: string; items: string[] }) => (
+  <section>
+    <h4 className="caps">{title}</h4>
+    <ul>
+      {items.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  </section>
+);

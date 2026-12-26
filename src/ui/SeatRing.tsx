@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { useSize } from '../app/hooks';
+import { useSize, useSizeOf } from '../app/hooks';
 import { nearestFraction, ringPoint, wrap, type RingPoint } from '../game/ring';
 
 export interface RingLayout {
@@ -51,6 +51,20 @@ export function fitRing(width: number, height: number, count: number, place: (in
   return attempt(min);
 }
 
+/** Room for what is written under a token. */
+interface Room {
+  height: number;
+  width: number;
+}
+
+/** For the public screen: a name and some lines below it, as large a part of the picture on every television. */
+export const roomFor =
+  (width: number, lines: number) =>
+  (across: number, down: number): Room => {
+    const unit = Math.min(Math.max(across, down) / 178, Math.min(across, down) / 100);
+    return { height: (4.4 + 2.9 * lines) * unit, width: width * unit };
+  };
+
 /** A line from one seat to another. */
 export interface RingLink {
   from: string;
@@ -64,21 +78,25 @@ interface Props<T extends { id: string }> {
   place: (index: number, count: number) => number;
   render: (seat: T, index: number, layout: RingLayout) => ReactNode;
   children?: ReactNode;
-  labels?: { height: number; width: number };
+  /** Fixed, or depending on the space available. */
+  labels?: Room | ((width: number, height: number) => Room);
   /** Smaller labels to fall back to when the full ones would squeeze the tokens. */
-  tightLabels?: { height: number; width: number };
+  tightLabels?: Room;
   max?: number;
   min?: number;
   /** Largest token as a share of the shorter side, to keep the middle of a wide screen free. */
   share?: number;
   squareness?: number;
   gap?: number;
-  /** Keeps rays and the hand out of the middle, for rings with large text inside. */
-  clearCentre?: boolean;
+  /**
+   * Keeps rays and the hand out of the middle, for rings with large text inside. With `measured` they end right before what
+   * is really there, however far into the corners it goes.
+   */
+  clearCentre?: boolean | 'measured';
   /** Token shape for the space available. */
   aspect?: (width: number, height: number) => number;
-  /** Extra class for the ray that points at a seat. */
-  ray?: (seat: T, index: number) => string;
+  /** Extra class for the ray that points at a seat, or null for no ray at all. */
+  ray?: (seat: T, index: number) => string | null;
   /** Lines between seats, drawn on top of everything but the seats. */
   links?: readonly RingLink[];
   /** Seat the clock hand points at. */
@@ -90,9 +108,10 @@ interface Props<T extends { id: string }> {
 }
 
 export function SeatRing<T extends { id: string }>(props: Props<T>) {
-  const { seats, place, render, children, labels, ray, hand, onMove, className } = props;
+  const { seats, place, render, children, ray, hand, onMove, className } = props;
   const { max = 96, min = 30, share = 1, squareness = 2.3, gap = 4 } = props;
   const [ref, size] = useSize<HTMLDivElement>();
+  const [middle, content] = useSizeOf<HTMLDivElement>();
   const [drag, setDrag] = useState<{ id: string; order: string[]; x: number; y: number } | null>(null);
   const start = useRef<{ id: string; x: number; y: number } | null>(null);
   const moved = useRef(false);
@@ -100,6 +119,7 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
   const aspect = props.aspect?.(size.width, size.height) ?? UPRIGHT;
 
   const order = drag ? drag.order : seats.map((s) => s.id);
+  const labels = typeof props.labels === 'function' ? props.labels(size.width, size.height) : props.labels;
   const labelHeight = labels?.height ?? 0;
   const labelWidth = labels?.width ?? 0;
   const tightHeight = props.tightLabels?.height ?? labelHeight;
@@ -188,7 +208,13 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
   const lineStart = (point: RingPoint, length: number, share: number): number => {
     if (!props.clearCentre || !centre) return length * share;
     const angle = Math.atan2(point.y, point.x);
-    const hub = 1 / Math.hypot(Math.cos(angle) / (centre.width * 0.32), Math.sin(angle) / (centre.height * 0.52));
+    const [across, down] = [Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle))];
+    if (props.clearCentre === 'measured') {
+      if (content.width === 0) return Infinity;
+      const margin = layout.token * 0.09;
+      return Math.max(length * share, Math.min((content.width / 2 + margin) / Math.max(across, 0.001), (content.height / 2 + margin) / Math.max(down, 0.001)));
+    }
+    const hub = 1 / Math.hypot(across / (centre.width * 0.32), down / (centre.height * 0.52));
     return Math.max(length * share, Math.min(hub, length - layout.token * 0.14));
   };
 
@@ -196,7 +222,7 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
     <div ref={ref} className={`ring ${className ?? ''}`} data-draggable={onMove ? '' : undefined}>
       {layout && (
         <>
-          <Rays layout={layout} aspect={aspect} size={size} start={lineStart} classes={ray ? seats.map(ray) : null} />
+          <Rays layout={layout} aspect={aspect} size={size} start={lineStart} classes={ray ? seats.map(ray) : null} allOrNone={props.clearCentre === 'measured'} />
           <Hand layout={layout} aspect={aspect} start={lineStart} index={hand ? order.indexOf(hand) : -1} ms={props.handMs ?? 400} />
           {props.links && <Links links={props.links} order={order} layout={layout} aspect={aspect} size={size} />}
           <div
@@ -208,7 +234,7 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
               } as CSSProperties
             }
           >
-            {children}
+            {props.clearCentre === 'measured' ? <div ref={middle}>{children}</div> : children}
           </div>
           <ul className="ring__seats">
             {seats.map((seat) => {
@@ -256,23 +282,29 @@ interface RaysProps {
   aspect: number;
   size: { width: number; height: number };
   start: LineStart;
-  classes: string[] | null;
+  classes: Array<string | null> | null;
+  /** Where the middle leaves no room for somebody's line, nobody gets one. */
+  allOrNone: boolean;
 }
 
 /** One ray per seat, pointing at it. */
-function Rays({ layout, aspect, size, start, classes }: RaysProps) {
+function Rays({ layout, aspect, size, start, classes, allOrNone }: RaysProps) {
   if (!classes) return null;
+  const rays = layout.points.flatMap((point, i) => {
+    const className = classes[i];
+    if (className === null || className === undefined) return [];
+    const distance = Math.max(1, Math.hypot(point.x, point.y));
+    const to = distance - edge(point, layout.token, aspect) - layout.token * (aspect > 1 ? 0.12 : 0.26) - layout.labelHeight * 0.5;
+    const from = start(point, to, 0.62);
+    const at = (r: number) => [size.width / 2 + (point.x / distance) * r, size.height / 2 + (point.y / distance) * r] as const;
+    return [{ i, className, length: to - from, from: at(from), to: at(to) }];
+  });
+  if (allOrNone && rays.some((ray) => ray.length < layout.token * 0.08)) return null;
   return (
     <svg className="ring__rays" width={size.width} height={size.height} aria-hidden="true">
-      {layout.points.map((point, i) => {
-        const distance = Math.max(1, Math.hypot(point.x, point.y));
-        const to = distance - edge(point, layout.token, aspect) - layout.token * (aspect > 1 ? 0.12 : 0.26) - layout.labelHeight * 0.5;
-        const from = start(point, to, 0.62);
-        const at = (r: number) => [size.width / 2 + (point.x / distance) * r, size.height / 2 + (point.y / distance) * r] as const;
-        const [x1, y1] = at(from);
-        const [x2, y2] = at(to);
-        return <line key={i} className={classes[i]} x1={x1} y1={y1} x2={x2} y2={y2} />;
-      })}
+      {rays.map(({ i, className, from, to }) => (
+        <line key={i} className={className} x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} />
+      ))}
     </svg>
   );
 }

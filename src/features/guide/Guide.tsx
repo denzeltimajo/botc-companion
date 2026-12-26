@@ -3,13 +3,14 @@ import { useThemeColor } from '../../app/hooks';
 import { decodeGuide } from '../../game/guideLink';
 import { FIRST_NIGHT_ORDER, OTHER_NIGHT_ORDER, ROLES, TEAMS, TEAM_LABEL, roleName } from '../../game/roles';
 import { MAX_PLAYERS, MIN_PLAYERS, baseCounts } from '../../game/setup';
+import { isStatus, statusesWith } from '../../game/statuses';
 import { ROLE_IDS, type RoleId } from '../../game/types';
 import { Pill } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { Burst } from '../../ui/Type';
 import { Pins } from './Pins';
-import { RoleRow } from './RoleRow';
-import { usePins } from './usePins';
+import { Row } from './Row';
+import { usePins, type EntryId } from './usePins';
 
 const RULES: Array<[string, string]> = [
   ['Two teams', 'Townsfolk and Outsiders are good. Minions and the Demon are evil, and with seven or more players they know each other.'],
@@ -23,7 +24,7 @@ const RULES: Array<[string, string]> = [
 ];
 
 const calm = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
-const rowOf = (id: RoleId) => document.getElementById(`role-${id}`);
+const rowOf = (id: EntryId) => document.getElementById(`role-${id}`);
 
 /** A player who joined with their own phone. Their character is never named here, only a way to see it. */
 export interface GuideReader {
@@ -38,7 +39,8 @@ export interface GuideReader {
 export function Guide({ code, you }: { code: string; you?: GuideReader }) {
   const { roles: listed, tips } = useMemo(() => decodeGuide(code) ?? { roles: [...ROLE_IDS], tips: true }, [code]);
   const roles = ROLES.filter((r) => listed.includes(r.id));
-  const [open, setOpen] = useState<ReadonlySet<RoleId>>(new Set());
+  const statuses = statusesWith(listed);
+  const [open, setOpen] = useState<ReadonlySet<EntryId>>(new Set());
   const { pins, toggle: togglePin, clear } = usePins();
   const top = useRef<HTMLElement>(null);
   const [below, setBelow] = useState(false);
@@ -50,26 +52,30 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
     return () => watch.disconnect();
   }, []);
 
-  const toggle = (id: RoleId) =>
+  const toggle = (id: EntryId) =>
     setOpen((now) => {
       const next = new Set(now);
       if (!next.delete(id)) next.add(id);
       return next;
     });
   /** Closed from the far end, a character would otherwise leave the reader somewhere further down the list. */
-  const close = (id: RoleId) => {
+  const close = (id: EntryId) => {
     toggle(id);
     requestAnimationFrame(() => rowOf(id)?.scrollIntoView({ block: 'nearest' }));
   };
-  const show = (id: RoleId) => {
+  const show = (id: EntryId) => {
     setOpen((now) => new Set([...now, id]));
     requestAnimationFrame(() => rowOf(id)?.scrollIntoView({ behavior: calm(), block: 'start' }));
   };
+  const inGuide = (id: EntryId) => (isStatus(id) ? statuses.some((s) => s.id === id) : listed.includes(id));
+  const row = (id: EntryId) => (
+    <Row key={id} id={id} tips={tips} open={open.has(id)} pinned={pins.includes(id)} onToggle={() => toggle(id)} onClose={() => close(id)} onPin={() => togglePin(id)} />
+  );
   const night = (order: RoleId[]) => order.filter((id) => listed.includes(id) && id !== 'scarletwoman');
 
   return (
     <main className="guide grain">
-      <Pins ids={pins.filter((id) => listed.includes(id))} onUnpin={togglePin} onClear={clear} onShow={show} />
+      <Pins ids={pins.filter(inGuide)} onUnpin={togglePin} onClear={clear} onShow={show} />
 
       <header className="guide__top" ref={top}>
         <Burst className="guide__burst" rays={26} />
@@ -110,21 +116,18 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
               <h2 className="caps tint">
                 {TEAM_LABEL[team].many} <span className="numeral">{group.length}</span>
               </h2>
-              {group.map((role) => (
-                <RoleRow
-                  key={role.id}
-                  role={role}
-                  tips={tips}
-                  open={open.has(role.id)}
-                  pinned={pins.includes(role.id)}
-                  onToggle={() => toggle(role.id)}
-                  onClose={() => close(role.id)}
-                  onPin={() => togglePin(role.id)}
-                />
-              ))}
+              {group.map((role) => row(role.id))}
             </section>
           );
         })}
+        {statuses.length > 0 && (
+          <section>
+            <h2 className="caps">
+              Status <span className="numeral">{statuses.length}</span>
+            </h2>
+            {statuses.map((status) => row(status.id))}
+          </section>
+        )}
       </div>
 
       <Fold title="How the game works">

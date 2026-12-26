@@ -66,7 +66,7 @@ describe('readings', () => {
     expect(chefCount(table('imp', 'chef', 'baron', 'empath', 'monk'), plain)).toBe(0);
   });
 
-  it('treats an empty chair as if it were not there', () => {
+  it('treats a gap as if it were not there', () => {
     expect(chefCount(table('imp', null, 'baron', 'empath', 'chef', 'monk'), plain)).toBe(1);
     expect(empathCount(table('imp', null, 'empath', 'chef', 'monk', 'baron'), 's2', plain)).toBe(1);
   });
@@ -158,7 +158,7 @@ describe('showing everyone their character', () => {
       seen.push([step.seats[0], (cards[0] as { role: RoleId }).role]);
       next(game);
     }
-    // The empty chair is passed over, and the Drunk is shown who they think they are.
+    // The gap is passed over, and the Drunk is shown who they think they are.
     expect(seen).toEqual([['s0', 'chef'], ['s1', 'empath'], ['s3', 'poisoner'], ['s4', 'imp'], ['s5', 'saint'], ['s6', 'monk'], ['s7', 'virgin']]);
     expect(currentStep(game).type).toBe('minions');
     expect(progress(nightSteps(game), currentStep(game))).toEqual({ at: 2, of: keys(game).length });

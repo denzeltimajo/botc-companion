@@ -30,7 +30,7 @@ export const isImpaired = (seat: Seat): boolean => seat.role === 'drunk' || isPo
 
 export const isProtected = (seat: Seat): boolean => seat.tokens.some((t) => t.kind === 'protected' && !t.void);
 
-/** Players clockwise from (not including) the given seat, ending just before it. Skips empty chairs. */
+/** Players clockwise from (not including) the given seat, ending just before it. Skips gaps. */
 export function clockwiseFrom(game: Game, id: string): Seat[] {
   const ring = players(game);
   const at = ring.findIndex((s) => s.id === id);

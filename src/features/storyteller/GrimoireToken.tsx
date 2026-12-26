@@ -45,7 +45,7 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
     return (
       <span className="token" data-empty="">
         <span className="token__oval">
-          <Icon name="chair" label="Empty chair" />
+          <Icon name="gap" label="Gap" />
         </span>
       </span>
     );

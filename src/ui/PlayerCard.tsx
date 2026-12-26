@@ -3,7 +3,7 @@ import type { ShowCard } from '../game/cards';
 import { TEAM_LABEL, isEvilTeam, roleOf } from '../game/roles';
 import type { RoleId } from '../game/types';
 import { Icon, RoleIcon } from './Icon';
-import { SeatRing } from './SeatRing';
+import { SeatRing, roomFor } from './SeatRing';
 
 /** What a card needs to know about the table. Works from the phone's game or the public screen's picture. */
 export interface CardSeat {
@@ -61,23 +61,24 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], mirror, la
         min={large ? 60 : mirror && !onPick ? 28 : 38}
         squareness={2.3}
         {...(large ? { aspect: (w: number, h: number) => (w > h * 1.2 ? 1.36 : 0.96) } : {})}
-        ray={(seat) => (marked.includes(seat.id) ? 'lit' : '')}
+        ray={(seat) => (seat.empty ? null : marked.includes(seat.id) ? 'lit' : '')}
         render={(seat) => {
+          // A gap is only room between two people.
+          if (seat.empty) return null;
           const name = nameOf(seats, seat.id);
           const className = 'spot';
           const on = marked.includes(seat.id);
           const state = {
-            'data-empty': seat.empty ? '' : undefined,
             'data-dead': seat.dead ? '' : undefined,
             'data-marked': on ? '' : undefined,
           };
-          return pickable && !seat.empty ? (
+          return pickable ? (
             <button type="button" className={className} {...state} disabled={blocked.includes(seat.id)} aria-pressed={on} onClick={() => onPick?.(seat.id)}>
-              <span>{name}</span>
+              <span style={fitWhole(name)}>{name}</span>
             </button>
           ) : (
             <span className={className} {...state}>
-              {seat.empty ? <Icon name="chair" label="Empty chair" /> : <span>{name}</span>}
+              <span style={fitWhole(name)}>{name}</span>
             </span>
           );
         }}
@@ -198,8 +199,9 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], mirror, la
             <SeatRing
               seats={seats}
               place={place}
-              labels={{ height: large ? 56 : 36, width: large ? 150 : 68 }}
-              max={large ? 120 : 70}
+              labels={large ? roomFor(21, linesUnder(seats)) : { height: 36, width: 68 }}
+              max={large ? 168 : 70}
+              share={large ? 0.168 : 1}
               min={26}
               squareness={2.6}
               render={(seat) => <GrimoireSpot seat={seat} name={nameOf(seats, seat.id)} />}
@@ -209,6 +211,9 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], mirror, la
       );
   }
 }
+
+/** Smaller type for a long name on the public screen, so that it can be read to its end. */
+export const fitWhole = (name: string): CSSProperties => ({ '--fit': Math.max(0.6, Math.min(1, 8.4 / Math.max(1, name.length))) }) as CSSProperties;
 
 /** Smaller type for long words, so that even the Washerwoman fits across a phone. */
 export const fitName = (name: string): CSSProperties => ({ '--fit': Math.min(1, 9 / Math.max(...name.split(' ').map((word) => word.length))) }) as CSSProperties;
@@ -223,15 +228,20 @@ export function Side({ role }: { role: RoleId }) {
   );
 }
 
+/** What is written below a name in the Grimoire: the character, who the Drunk thinks they are, and any reminders. */
+const underName = ({ role, believes, tokens }: CardSeat): [string, string] => [
+  `${role ? roleOf(role).name : ''}${believes ? ` (${roleOf(believes).name})` : ''}`,
+  tokens?.length ? ` · ${tokens.join(', ')}` : '',
+];
+
+/** How many lines the longest of them takes on the public screen, where about 17 letters fit next to each other. */
+export const linesUnder = (seats: readonly CardSeat[]): number => Math.max(1, ...seats.map((seat) => Math.ceil(underName(seat).join('').length / 17)));
+
 /** A seat with its character showing. In team colors only at the end of the game, when everybody may know. */
 export function GrimoireSpot({ seat, name, colored }: { seat: CardSeat; name: string; colored?: boolean }) {
-  if (seat.empty)
-    return (
-      <span className="spot" data-empty="">
-        <Icon name="chair" label="Empty chair" />
-      </span>
-    );
+  if (seat.empty) return null;
   const role = seat.role ? roleOf(seat.role) : null;
+  const [character, reminders] = underName(seat);
   return (
     <span className="reveal" data-dead={seat.dead ? '' : undefined} data-team={colored ? role?.team : undefined}>
       <span className="reveal__oval">{role && <RoleIcon role={role.id} line={4} />}</span>
@@ -239,9 +249,8 @@ export function GrimoireSpot({ seat, name, colored }: { seat: CardSeat; name: st
         {name}
       </span>
       <small>
-        {role?.name}
-        {seat.believes && ` (${roleOf(seat.believes).name})`}
-        {seat.tokens && seat.tokens.length > 0 && <b> · {seat.tokens.join(', ')}</b>}
+        {character}
+        {reminders && <b>{reminders}</b>}
       </small>
     </span>
   );

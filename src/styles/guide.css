@@ -93,6 +93,11 @@
 .role[data-team='minion'] {
   --paper: 6 60%;
 }
+/* A status belongs to nobody's team. */
+.role[data-status] {
+  --team: #000;
+  --on-team: #fff;
+}
 .role[data-team='demon'] {
   --sheet: #000;
   color: #fff;

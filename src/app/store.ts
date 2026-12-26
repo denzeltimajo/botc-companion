@@ -52,6 +52,7 @@ export const isObject = (value: unknown): value is Record<string, unknown> => ty
 
 // The game --------------------------------------------------------------------------------------
 
+/** The app was once called Belfry. What it stores keeps that name, or everybody would lose their game and their settings. */
 const GAME_KEY = 'belfry.game';
 const HISTORY = 80;
 

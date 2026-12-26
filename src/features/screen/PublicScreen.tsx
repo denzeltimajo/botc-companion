@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { go } from '../../app/router';
-import { useThemeColor, useWakeLock } from '../../app/hooks';
+import { useEnlarged, useThemeColor, useWakeLock } from '../../app/hooks';
 import { jukebox, videos } from '../../audio';
 import type { PublicState } from '../../game/publicState';
 import type { ScreenInfo } from '../../net/protocol';
@@ -28,6 +28,7 @@ export function PublicScreen() {
   const { status, code } = link;
   const state = useSuspense(link.state);
   const daylight = isDaylight(state);
+  const enlarged = useEnlarged();
 
   useWakeLock(true);
   useScreenSound(state);
@@ -84,7 +85,14 @@ export function PublicScreen() {
   };
 
   return (
-    <main className="screen grain" data-theme={daylight ? 'day' : 'night'} data-scene={state?.scene ?? 'join'} data-video={video.visible ? '' : undefined}>
+    <main
+      className="screen grain"
+      data-theme={daylight ? 'day' : 'night'}
+      data-scene={state?.scene ?? 'join'}
+      data-video={video.visible ? '' : undefined}
+      data-enlarged={enlarged > 1 ? '' : undefined}
+      style={{ '--enlarged': enlarged } as CSSProperties}
+    >
       <div className="screen__stage">{state ? <Scene state={state} /> : <Join link={link} />}</div>
 
       {/* Always in the same place, because a player that is moved starts all over. */}

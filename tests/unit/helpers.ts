@@ -3,7 +3,7 @@ import { ROLE_IDS, type Game, type RoleId } from '../../src/game/types';
 
 export const ALL = new Set<RoleId>(ROLE_IDS);
 
-/** A game with one named player per character, in seat order. `null` makes an empty chair. */
+/** A game with one named player per character, in seat order. `null` makes a gap. */
 export function table(...roles: Array<RoleId | null>): Game {
   const game = createGame(
     roles.map((role, i) => {

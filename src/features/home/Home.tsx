@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+import { useEnlarged } from '../../app/hooks';
 import { go } from '../../app/router';
 import { useGame } from '../../app/store';
 import { jukebox } from '../../audio';
@@ -12,14 +14,15 @@ export function Home() {
   const cycle = useGame((g) => g.cycle);
   const count = useGame((g) => players(g).length);
   const running = stage === 'night' || stage === 'day';
+  const enlarged = useEnlarged();
 
   return (
-    <main className="home grain">
+    <main className="home grain" data-enlarged={enlarged > 1 ? '' : undefined} style={{ '--enlarged': enlarged } as CSSProperties}>
       <header className="home__top">
         <div className="home__brand micro">
           <Icon name="bell" />
           <span>
-            Belfry
+            Sentry Bell
             <br />
             Storyteller’s companion
           </span>
@@ -32,17 +35,22 @@ export function Home() {
       <div className="home__hero">
         <h1 className="display">
           <Burst className="home__burst" />
-          <span className="home__line">
-            <Cut text="Belfry" cuts={[{ at: 31, lean: 2.4, slip: 0.06 }, { at: 66, lean: -1.6, slip: 0.02 }]} />
-          </span>
-          <span className="home__line">
-            <Cut text="Trouble" cuts={[{ at: 46, lean: -2, slip: -0.05 }]} />
-          </span>
-          <span className="home__line">
-            <Cut text="Brewing" cuts={[{ at: 24, lean: 1.5, slip: 0.05, line: false }, { at: 70, lean: 2.2, slip: -0.02 }]} />
-          </span>
-          <span className="home__line">
-            <Cut text="Tonight" cuts={[{ at: 58, lean: -2.4, slip: 0.055 }]} />
+          {/* Four lines on an upright screen, two on a wide one. */}
+          <span className="home__name">
+            <span>
+              <Cut text="Sentry" cuts={[{ at: 31, lean: 2.4, slip: 0.06 }, { at: 66, lean: -1.6, slip: 0.02 }]} />
+            </span>{' '}
+            <span>
+              <Cut text="Bell" cuts={[{ at: 52, lean: -2, slip: -0.05 }]} />
+            </span>
+          </span>{' '}
+          <span className="home__script">
+            <span>
+              <Cut text="Trouble" cuts={[{ at: 24, lean: 1.5, slip: 0.05, line: false }, { at: 70, lean: 2.2, slip: -0.02 }]} />
+            </span>{' '}
+            <span>
+              <Cut text="Brewing" cuts={[{ at: 58, lean: -2.4, slip: 0.055 }]} />
+            </span>
           </span>
         </h1>
       </div>

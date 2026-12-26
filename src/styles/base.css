@@ -1,7 +1,7 @@
 /* Type -------------------------------------------------------------------------------------- */
 
 @font-face {
-  font-family: 'Belfry Display';
+  font-family: 'Sentry Display';
   src: url('@fontsource-variable/noto-serif-display/files/noto-serif-display-latin-standard-normal.woff2') format('woff2');
   font-weight: 100 900;
   font-stretch: 62.5% 100%;
@@ -11,7 +11,7 @@
     U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Belfry Display';
+  font-family: 'Sentry Display';
   src: url('@fontsource-variable/noto-serif-display/files/noto-serif-display-latin-ext-standard-normal.woff2') format('woff2');
   font-weight: 100 900;
   font-stretch: 62.5% 100%;
@@ -21,7 +21,7 @@
     U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: 'Belfry Display';
+  font-family: 'Sentry Display';
   src: url('@fontsource-variable/noto-serif-display/files/noto-serif-display-latin-standard-italic.woff2') format('woff2');
   font-weight: 100 900;
   font-stretch: 62.5% 100%;
@@ -29,7 +29,7 @@
   font-display: swap;
 }
 @font-face {
-  font-family: 'Belfry Text';
+  font-family: 'Sentry Text';
   src: url('@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-wght-normal.woff2') format('woff2');
   font-weight: 400 700;
   font-style: normal;
@@ -39,7 +39,7 @@
 }
 /* Names can be in any Latin-script language. */
 @font-face {
-  font-family: 'Belfry Text';
+  font-family: 'Sentry Text';
   src: url('@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-ext-wght-normal.woff2') format('woff2');
   font-weight: 400 700;
   font-style: normal;
@@ -51,8 +51,8 @@
 /* Tokens ------------------------------------------------------------------------------------ */
 
 :root {
-  --serif: 'Belfry Display', 'Bodoni 72', Didot, 'Times New Roman', serif;
-  --sans: 'Belfry Text', 'Helvetica Neue', Arial, sans-serif;
+  --serif: 'Sentry Display', 'Bodoni 72', Didot, 'Times New Roman', serif;
+  --sans: 'Sentry Text', 'Helvetica Neue', Arial, sans-serif;
   --pale: #deebc8;
   --ease: cubic-bezier(0.2, 0.75, 0.15, 1);
   --safe-top: env(safe-area-inset-top, 0px);
@@ -271,6 +271,12 @@ a {
 
 .tint {
   color: var(--team);
+}
+
+/* A page for a television: laid out for Full HD, and enlarged as a whole on anything larger. See `useEnlarged`. */
+[data-enlarged] {
+  transform: scale(var(--enlarged));
+  transform-origin: 0 0;
 }
 
 /* Icons take their size from the text and their weight from --line. */

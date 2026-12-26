@@ -15,17 +15,24 @@
 .screen {
   --side: 0px;
   --below: 0px;
+  /* A hundredth of the window as it is laid out, before it is enlarged. */
+  --vw: calc(1vw / var(--enlarged, 1));
+  --vh: calc(1vh / var(--enlarged, 1));
   /* A hundredth of what is left for the picture. */
-  --w: calc((100vw - var(--side)) / 100);
-  --h: calc((100vh - var(--below)) / 100);
+  --w: calc(var(--vw) - var(--side) / 100);
+  --h: calc(var(--vh) - var(--below) / 100);
   --u: min(var(--w), calc(var(--h) * 1.72));
+  /* The thinnest line that can still be seen from across the room. */
+  --thin: max(1.4px, calc(var(--u) * 0.13));
   /* YouTube wants its player to be at least 200 pixels each way. */
-  --video-w: clamp(200px, 18vw, 400px);
+  --video-w: clamp(200px, calc(var(--vw) * 18), 400px);
   --video-h: max(200px, calc(var(--video-w) * 9 / 16));
-  --video-gap: clamp(12px, 1.4vw, 28px);
+  --video-gap: clamp(12px, calc(var(--vw) * 1.4), 28px);
   --gutter: calc(var(--u) * 2.4);
   position: fixed;
-  inset: 0;
+  inset: 0 auto auto 0;
+  width: calc(var(--vw) * 100);
+  height: calc(var(--vh) * 100);
   overflow: hidden;
   color: var(--fg);
   transition:
@@ -97,6 +104,7 @@
   font-size: max(12px, calc(var(--u) * 1.25));
 }
 .screen .marquee {
+  border-block-width: max(1px, calc(var(--u) * 0.105));
   padding: calc(var(--u) * 0.75) 0;
 }
 
@@ -119,7 +127,8 @@
   gap: 8px;
 }
 .screen__menu > .icon-button {
-  opacity: 0.35;
+  font-size: max(24px, calc(var(--u) * 1.7));
+  opacity: 0.4;
   transition: opacity 0.2s;
 }
 .screen__menu:hover > .icon-button,
@@ -136,7 +145,7 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-  max-width: 70vw;
+  max-width: calc(var(--vw) * 70);
 }
 .screen__panel .pill {
   background: var(--bg);
@@ -225,20 +234,21 @@
 }
 .spot--town {
   position: relative;
-  border-width: max(1px, calc(var(--u) * 0.13));
+  border-width: var(--thin);
 }
 .spot--town > span {
   /* Wider ovals leave room for larger names. */
-  font-size: clamp(13px, calc(var(--t) * 0.195 * var(--aspect, 1)), 66px);
+  font-size: calc(clamp(13px, calc(var(--t) * 0.195 * var(--aspect, 1)), 66px) * var(--fit, 1));
 }
 .spot--town[data-dead] {
+  --half: max(1px, calc(var(--thin) / 2));
   color: var(--faint);
   background: linear-gradient(
       to top left,
-      transparent calc(50% - 1px),
-      currentColor calc(50% - 1px),
-      currentColor calc(50% + 1px),
-      transparent calc(50% + 1px)
+      transparent calc(50% - var(--half) - 0.5px),
+      currentColor calc(50% - var(--half) + 0.4px),
+      currentColor calc(50% + var(--half) - 0.4px),
+      transparent calc(50% + var(--half) + 0.5px)
     ),
     var(--bg);
 }
@@ -286,13 +296,13 @@
 .spot__vote[data-spent] {
   background: var(--bg);
   color: var(--faint);
-  box-shadow: inset 0 0 0 1.5px var(--faint);
+  box-shadow: inset 0 0 0 max(1.5px, var(--thin)) var(--faint);
 }
 .spot__vote[data-spent]::after {
   content: '';
   position: absolute;
   width: 100%;
-  height: 1.5px;
+  height: max(1.5px, var(--thin));
   background: currentColor;
   rotate: -45deg;
 }
@@ -333,15 +343,17 @@
   content: '';
   position: absolute;
   inset: 50% -8% auto;
-  height: 1.5px;
+  height: max(1.5px, var(--thin));
   background: currentColor;
   rotate: -45deg;
 }
 .screen .ring__rays line {
-  stroke-width: max(1px, calc(var(--u) * 0.1));
+  stroke-width: max(1.2px, calc(var(--u) * 0.1));
+  opacity: 0.3;
 }
 .screen .ring__rays line.lit {
   stroke-width: calc(var(--u) * 0.42);
+  opacity: 1;
 }
 .screen .ring__hand {
   height: calc(var(--u) * 0.32);
@@ -602,11 +614,38 @@
 .scene__card > .card {
   --u: min(calc(var(--w) * 0.62), var(--h));
 }
+.scene__card > .card:not(.card--map) {
+  gap: calc(min(var(--w), var(--h)) * 3.2);
+}
 .screen .reveal__oval {
-  border-width: max(1px, calc(var(--u) * 0.13));
+  border-width: var(--thin);
+}
+.screen .reveal__name {
+  /* A long name gets smaller letters rather than losing some. */
+  font-size: min(clamp(12px, calc(var(--t) * 0.2), 34px), calc(var(--label) * 1.62 / var(--n)));
+}
+.screen .reveal small {
+  width: var(--label);
+  font-size: clamp(10px, calc(var(--t) * 0.155), 26px);
+}
+/* At night the picture is dim, so its lines have to be stronger than by day to be seen at all. */
+.scene__card .spot,
+.scene__card .reveal__oval {
+  border-width: max(2px, calc(var(--thin) * 1.25));
+}
+.scene__card .spot {
+  border-color: rgb(222 235 200 / 0.66);
+}
+.scene__card .ring__rays line {
+  stroke-width: var(--thin);
+  opacity: 0.5;
+}
+.scene__card .ring__rays line.lit {
+  stroke-width: calc(var(--thin) * 2.6);
+  opacity: 1;
 }
 .scene__card .spot > span {
-  font-size: clamp(13px, calc(var(--t) * 0.195 * var(--aspect, 1)), 54px);
+  font-size: calc(clamp(13px, calc(var(--t) * 0.195 * var(--aspect, 1)), 54px) * var(--fit, 1));
 }
 /* A wide screen has little height to spare for the drawing. */
 @media (orientation: landscape) {

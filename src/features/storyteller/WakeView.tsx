@@ -32,12 +32,7 @@ export function WakeView({ scene, turn, over, onTap, mirror }: Props) {
           min={38}
           clearCentre
           render={(seat) => {
-            if (seat.kind === 'empty')
-              return (
-                <span className="spot" data-empty="">
-                  <Icon name="chair" label="Empty chair" />
-                </span>
-              );
+            if (seat.kind === 'empty') return null;
             const mine = seat.id === actor && !over;
             return (
               <button type="button" className="spot" data-dead={seat.shownDead ? '' : undefined} data-team={mine ? teamOf(role) : undefined} aria-pressed={mine} disabled={over} onClick={() => onTap(seat.id)}>

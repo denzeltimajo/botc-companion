@@ -2,9 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { PublicSeat, PublicState } from '../../game/publicState';
 import { screenFraction } from '../../game/ring';
 import { Icon, type IconName } from '../../ui/Icon';
-import { GrimoireSpot, PlayerCard, type CardSeat } from '../../ui/PlayerCard';
+import { GrimoireSpot, PlayerCard, fitWhole, linesUnder, type CardSeat } from '../../ui/PlayerCard';
 import { QrCode } from '../../ui/QrCode';
-import { SeatRing } from '../../ui/SeatRing';
+import { SeatRing, roomFor } from '../../ui/SeatRing';
 import { Burst, Cut, Marquee } from '../../ui/Type';
 import { formatTime } from '../../ui/time';
 import { LessonShow } from '../lesson/LessonShow';
@@ -126,6 +126,7 @@ function NightCard({ state }: { state: PublicState }) {
 function Town({ state }: { state: PublicState }) {
   const { scene, vote } = state;
   const reveal = new Map(state.reveal?.map((s) => [s.id, s]));
+  const shown: CardSeat[] = state.seats.map((seat) => ({ ...seat, role: reveal.get(seat.id)?.role, believes: reveal.get(seat.id)?.believes }));
   const voted = new Set(vote?.votes);
   const ready = new Set(state.join?.ready);
   const sweeping = vote?.stage === 'sweep' && vote.cursor >= 0;
@@ -142,14 +143,15 @@ function Town({ state }: { state: PublicState }) {
           gap={8}
           {...(reveal.size > 0 ? {} : { aspect: (w: number, h: number) => (w > h * 1.2 ? 1.36 : 0.96) })}
           squareness={2.7}
-          clearCentre
-          {...(reveal.size > 0 ? { labels: { height: 62, width: 140 } } : {})}
-          ray={(seat) => (scene === 'vote' && voted.has(seat.id) ? 'lit' : '')}
+          clearCentre={scene === 'lobby' || scene === 'join' || scene === 'over' ? 'measured' : true}
+          {...(reveal.size > 0 ? { labels: roomFor(19, linesUnder(shown)) } : {})}
+          ray={(seat) => (seat.empty ? null : scene === 'vote' && voted.has(seat.id) ? 'lit' : '')}
           hand={sweeping ? (vote.order[vote.cursor] ?? null) : null}
           handMs={Math.min(500, (vote?.stepMs ?? 1500) * 0.45)}
-          render={(seat) => {
-            const secret = reveal.get(seat.id);
-            if (secret) return <GrimoireSpot colored seat={{ ...seat, role: secret.role, believes: secret.believes }} name={nameOf(state, seat.id)} />;
+          render={(seat, i) => {
+            // A gap is only room between two people.
+            if (seat.empty) return null;
+            if (reveal.has(seat.id)) return <GrimoireSpot colored seat={shown[i]!} name={nameOf(state, seat.id)} />;
             return (
               <TownToken
                 seat={seat}
@@ -198,8 +200,8 @@ function Legend({ seats }: { seats: PublicSeat[] }) {
 function TownToken({ seat, name, voted, ready, current, target }: { seat: PublicSeat; name: string; voted: boolean; ready: boolean; current: boolean; target: boolean }) {
   const flag = (on: boolean) => (on ? '' : undefined);
   return (
-    <span className="spot spot--town" data-empty={flag(seat.empty)} data-dead={flag(seat.dead)} data-voted={flag(voted)} data-ready={flag(ready)} data-current={flag(current)} data-target={flag(target)}>
-      {seat.empty ? <Icon name="chair" label="Empty chair" /> : <span>{name}</span>}
+    <span className="spot spot--town" data-dead={flag(seat.dead)} data-voted={flag(voted)} data-ready={flag(ready)} data-current={flag(current)} data-target={flag(target)}>
+      <span style={fitWhole(name)}>{name}</span>
       {seat.dead && (
         <i className="spot__vote" data-spent={flag(!seat.ghostVote)}>
           <Icon name="hand" label={seat.ghostVote ? 'Dead, one vote left' : 'Dead, vote used'} />

@@ -27,7 +27,7 @@ function look(game: Game, claims: Claims, device: string, seatId: string): Claim
 }
 
 describe('taking a name', () => {
-  it('offers every player once characters are dealt, and no empty chairs', () => {
+  it('offers every player once characters are dealt, and no gaps', () => {
     const game = setup();
     expect(view(game, {}, 'a').names.map((n) => n.id)).toEqual(['s0', 's1', 's3', 's4', 's5']);
     expect(freeNames(game, {}, 'a')).toHaveLength(5);

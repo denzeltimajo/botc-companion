@@ -41,6 +41,21 @@ export function useSize<T extends Element>(): [RefObject<T | null>, { width: num
   return [ref, size];
 }
 
+/** The same for an element that may come and go: pass the first value as its `ref`. */
+export function useSizeOf<T extends Element>(): [(element: T | null) => (() => void) | undefined, { width: number; height: number }] {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const measure = useCallback((element: T | null) => {
+    if (!element) return undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect;
+      setSize((old) => (old.width === width && old.height === height ? old : { width, height }));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [measure, size];
+}
+
 /**
  * A hold is over while the finger is still on the glass, and it often changes what is underneath. When the finger lifts,
  * phones report a tap on whatever is there by then. Nobody meant that one, so taps do not count until a finger goes down again.
@@ -196,4 +211,21 @@ export function useThemeColor(color: string | null): void {
       meta.content = before;
     };
   }, [color]);
+}
+
+const enlarged = (): number => Math.max(1, Math.min(Math.max(innerWidth, innerHeight) / 1920, Math.min(innerWidth, innerHeight) / 1080));
+
+/**
+ * How much larger than Full HD this window is. A 4K television may report four times as many dots, and everything with a fixed
+ * size would come out at half its size: lines too thin to see, and names too small to read from the sofa. Pages meant for a
+ * television are laid out as if it were Full HD, and enlarged by this factor as a whole.
+ */
+export function useEnlarged(): number {
+  const [factor, setFactor] = useState(enlarged);
+  useEffect(() => {
+    const update = () => setFactor(enlarged());
+    addEventListener('resize', update);
+    return () => removeEventListener('resize', update);
+  }, []);
+  return factor;
 }
