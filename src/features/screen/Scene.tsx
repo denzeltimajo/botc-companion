@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { counted, type PublicSeat, type PublicState } from '../../game/publicState';
 import { screenFraction } from '../../game/ring';
 import { Icon, type IconName } from '../../ui/Icon';
-import { GrimoireSpot, PlayerCard, fitWhole, linesUnder, type CardSeat } from '../../ui/PlayerCard';
+import { GrimoireSpot, PlayerCard, fitName, fitWhole, linesUnder, type CardSeat } from '../../ui/PlayerCard';
 import { QrCode } from '../../ui/QrCode';
 import { SeatRing, roomFor } from '../../ui/SeatRing';
 import { Burst, Cut, Marquee } from '../../ui/Type';
@@ -117,6 +117,7 @@ function NightCard({ state }: { state: PublicState }) {
     role: secrets.get(s.id)?.role ?? null,
     believes: secrets.get(s.id)?.believes ?? null,
     tokens: secrets.get(s.id)?.tokens ?? [],
+    turned: secrets.get(s.id)?.turned,
   }));
   // A new card fades in. A seat being marked on the same card does not.
   const same = JSON.stringify(state.card, (field, value: unknown) => (field === 'picked' ? undefined : value));
@@ -130,7 +131,7 @@ function NightCard({ state }: { state: PublicState }) {
 function Town({ state }: { state: PublicState }) {
   const { scene, vote } = state;
   const reveal = new Map(state.reveal?.map((s) => [s.id, s]));
-  const shown: CardSeat[] = state.seats.map((seat) => ({ ...seat, role: reveal.get(seat.id)?.role, believes: reveal.get(seat.id)?.believes }));
+  const shown: CardSeat[] = state.seats.map((seat) => ({ ...seat, role: reveal.get(seat.id)?.role, believes: reveal.get(seat.id)?.believes, turned: reveal.get(seat.id)?.turned }));
   const voted = new Set(vote?.votes);
   const ready = new Set(state.join?.ready);
   const sweeping = vote?.stage === 'sweep' && vote.cursor >= 0;
@@ -305,22 +306,34 @@ function Centre({ state }: { state: PublicState }): ReactNode {
           </p>
         </div>
       );
-    case 'news':
+    case 'news': {
+      const names = (ids: readonly string[]) => ids.map((id) => nameOf(state, id)).join(', ');
+      const back = state.back ?? [];
       return (
         <div className="hub">
-          <p className="display hub__name">{state.news.length > 0 ? state.news.map((id) => nameOf(state, id)).join(', ') : 'Nobody'}</p>
+          <p className="display hub__name" data-many={state.news.length > 2 ? '' : undefined} style={fitName(names(state.news))}>
+            {state.news.length > 0 ? names(state.news) : 'Nobody'}
+          </p>
           <p className="caps">
             died <em>in the night</em>
           </p>
+          {back.length > 0 && (
+            <p className="caps hub__back">
+              <em>{names(back)}</em> {back.length === 1 ? 'is' : 'are'} alive again
+            </p>
+          )}
         </div>
       );
+    }
     case 'vote':
       return vote ? (
         <div className="hub hub--vote" data-stage={vote.stage}>
           <p className="caps">
             {nameOf(state, vote.by)} <em>nominates</em>
           </p>
-          <p className="display hub__name">{nameOf(state, vote.target)}</p>
+          <p className="display hub__name" style={fitName(nameOf(state, vote.target))}>
+            {nameOf(state, vote.target)}
+          </p>
           {vote.stage !== 'ready' && (
             <p className="hub__count">
               <span className="numeral" key={tally}>
@@ -347,11 +360,19 @@ function Centre({ state }: { state: PublicState }): ReactNode {
     case 'execution':
       return (
         <div className="hub">
-          <p className="display hub__name">{state.news[0] ? nameOf(state, state.news[0]) : 'Nobody'}</p>
+          <p className="display hub__name" style={fitName(state.news[0] ? nameOf(state, state.news[0]) : 'Nobody')}>
+            {state.news[0] ? nameOf(state, state.news[0]) : 'Nobody'}
+          </p>
           <p className="caps">
             was <em>executed</em>
           </p>
-          {state.news[0] && !state.executionDied && <p className="micro">They were already dead</p>}
+          {state.executionSurvived ? (
+            <p className="caps hub__back">
+              but <em>lives</em>
+            </p>
+          ) : (
+            state.news[0] && !state.executionDied && <p className="micro">They were already dead</p>
+          )}
         </div>
       );
     case 'over':

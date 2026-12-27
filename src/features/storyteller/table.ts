@@ -1,4 +1,4 @@
-import { act, actReal, asideStore, createStore, gameStore, isObject, read, realGame, settingsStore, write } from '../../app/store';
+import { act, actReal, asideStore, createStore, gameStore, guideConfig, isObject, read, realGame, settingsStore, write } from '../../app/store';
 import { awaitsCharacter, dropName, freeName, lookUp, pickName, pruneClaims, seatOf, viewFor, type Claims } from '../../game/claims';
 import { commitTold } from '../../game/game';
 import { joinUrl } from '../../game/guideLink';
@@ -92,8 +92,8 @@ const host: TableHost = new TableHost({
 });
 
 function update(device: string, always = false): void {
-  const { lookAgain, enabled, tips } = settingsStore.get();
-  const view = viewFor(realGame(), tableStore.get().claims, device, { again: lookAgain, guide: { roles: enabled, tips } });
+  const { lookAgain } = settingsStore.get();
+  const view = viewFor(realGame(), tableStore.get().claims, device, { again: lookAgain, guide: guideConfig() });
   const text = JSON.stringify(view);
   if (!always && sent.get(device) === text) return;
   sent.set(device, text);

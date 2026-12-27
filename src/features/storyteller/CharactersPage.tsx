@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { act, allowRoles, drawPool, enabledRoles, gameStore, listRole, listRoles, undo, useGame, useSettings } from '../../app/store';
-import { clearBag, dealRest, fillBag, handPicked, toggleInBag } from '../../game/game';
+import { act, allowRoles, drawPool, enabledRoles, gameStore, listRole, listRoles, undo, useGame, usePreset, useSettings } from '../../app/store';
+import { clearBag, dealRest, fillBag, handPicked, onlyDemon, toggleInBag } from '../../game/game';
+import { lacks } from '../../game/presets';
 import { secureRng } from '../../game/random';
-import { ROLES, TEAMS, TEAM_LABEL } from '../../game/roles';
+import { TEAMS, isDemon, roleName, teamOf, teamTitle } from '../../game/roles';
 import { players } from '../../game/seating';
 import { MAX_PLAYERS, MIN_PLAYERS, checkBag, drawRunsDry } from '../../game/setup';
 import type { RoleId } from '../../game/types';
@@ -10,6 +11,7 @@ import { Cta, IconButton, Pill } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { AssignSheet } from './AssignSheet';
 import { PageTitle } from './PageTitle';
+import { PresetBar } from './Presets';
 import { openStore, tabStore } from './session';
 
 /**
@@ -22,19 +24,28 @@ export function CharactersPage() {
   const enabled = useSettings((s) => s.enabled);
   const leftOut = useSettings((s) => s.leftOut);
   const [assigning, setAssigning] = useState(false);
+  const list = usePreset().roles;
+  const inPreset = new Set(list);
+  const problem = lacks(list);
 
   const everyone = players(game);
   const count = everyone.length;
-  const playable = count >= MIN_PLAYERS && count <= MAX_PLAYERS;
-  // The Demon is always in, even before anything has been picked.
-  const cast: RoleId[] = game.bag.includes('imp') ? game.bag : [...game.bag, 'imp'];
+  const playable = count >= MIN_PLAYERS && count <= MAX_PLAYERS && problem === null;
+  // With only one Demon on the list it is always in, even before anything has been picked.
+  const always = onlyDemon(inPreset);
+  const cast: RoleId[] = always && !game.bag.some(isDemon) ? [...game.bag, always] : game.bag;
   const picked = handPicked(game);
   const drawable = (id: RoleId) => enabled.includes(id) && !leftOut.includes(id);
   const check = checkBag(count, cast, enabledRoles());
-  const untouched = cast.length === 1;
-  const byChance = cast.filter((id) => id !== 'imp' && !picked.includes(id)).length;
+  const untouched = cast.every((id) => id === always);
+  const byChance = cast.filter((id) => id !== always && !picked.includes(id)).length;
   const runsDry = playable && drawRunsDry(count, cast, drawPool());
-  const notes = runsDry ? ['Too few characters may be picked at random to fill this table. Turn on more dice, or pick the rest yourself.', ...check.issues] : check.issues;
+  const notes = [
+    ...(problem ? [problem] : []),
+    ...(runsDry ? ['Too few characters may be picked at random to fill this table. Turn on more dice, or pick the rest yourself.'] : []),
+    // Before anything has been picked, that goes without saying.
+    ...check.issues.filter((issue) => !(untouched && issue === 'There is no Demon.')),
+  ];
 
   const draw = (stay: readonly RoleId[]) => act('Draw characters', (g) => fillBag(g, drawPool(), enabledRoles(), secureRng, stay));
   const toGrimoire = () => {
@@ -46,16 +57,17 @@ export function CharactersPage() {
     toGrimoire();
   };
   // Left out of the draw and not in the game either, so players need not read about them.
-  const unused = ROLES.map((r) => r.id).filter((id) => leftOut.includes(id) && !cast.includes(id));
+  const unused = list.filter((id) => leftOut.includes(id) && !cast.includes(id));
   const listed = unused.filter((id) => enabled.includes(id));
   const without = everyone.filter((s) => s.role === null).length;
   const extra = cast.length - count;
 
   return (
     <div className="page grain">
-      <PageTitle lines={['Pick the', 'characters']} note={`Step 1 of 4 · ${cast.length} of ${count} picked`}>
+      <PageTitle lines={['Pick the', 'characters']} note={`Step 1 of 4 · ${count > 0 ? `${cast.length} of ${count} picked` : 'no players yet'}`}>
         <IconButton icon="undo" caption="Undo" label={lastChange ? `Undo: ${lastChange}` : 'Nothing to undo'} disabled={!lastChange} onClick={undo} />
       </PageTitle>
+      <PresetBar />
       <p>
         Tap the characters you want in this game, or let the button below pick them for you. The <Icon name="dice" label="dice" className="inline-icon" /> on a character
         only says whether it may be picked at random.
@@ -67,35 +79,37 @@ export function CharactersPage() {
             {picked.length > 0 ? `Pick the other ${byChance} again` : 'Pick others'}
           </Pill>
         )}
-        <Pill icon="close" onClick={() => act('Clear the bag', clearBag)} disabled={untouched}>
+        <Pill icon="close" onClick={() => act('Clear the bag', (g) => clearBag(g, inPreset))} disabled={untouched}>
           Clear
         </Pill>
       </div>
 
       {TEAMS.map((team) => {
-        const roles = ROLES.filter((r) => r.team === team);
-        const dice = roles.filter((r) => drawable(r.id)).length;
+        const roles = list.filter((id) => teamOf(id) === team);
+        if (roles.length === 0) return null;
+        const dice = roles.filter(drawable).length;
         return (
           <section key={team} className="roster" data-team={team}>
             <header>
-              <h2 className="caps tint">{TEAM_LABEL[team].many}</h2>
+              <h2 className="caps tint">{teamTitle(team, roles.length)}</h2>
               <p className="micro" data-off={check.counts[team] > check.expected[team] ? '' : undefined}>
                 {check.counts[team]} <span className="dim">of {check.expected[team]}</span>
               </p>
               {team !== 'demon' && (
-                <span className="roster__all" role="group" aria-label={`Picked at random, ${TEAM_LABEL[team].many}`}>
+                <span className="roster__all" role="group" aria-label={`Picked at random, ${teamTitle(team, roles.length)}`}>
                   <Icon name="dice" />
-                  <button type="button" className="micro" disabled={dice === roles.length} onClick={() => allowRoles(roles.map((r) => r.id), true)}>
+                  <button type="button" className="micro" disabled={dice === roles.length} onClick={() => allowRoles(roles, true)}>
                     All
                   </button>
-                  <button type="button" className="micro" disabled={dice === 0} onClick={() => allowRoles(roles.map((r) => r.id), false)}>
+                  <button type="button" className="micro" disabled={dice === 0} onClick={() => allowRoles(roles, false)}>
                     None
                   </button>
                 </span>
               )}
             </header>
             <ul>
-              {roles.map(({ id, name }) => {
+              {roles.map((id) => {
+                const name = roleName(id);
                 const isIn = cast.includes(id);
                 const byHand = picked.includes(id);
                 const may = drawable(id);
@@ -106,18 +120,18 @@ export function CharactersPage() {
                       className="roster__pick"
                       aria-pressed={isIn}
                       aria-label={`${name}, ${isIn ? (byHand ? 'in the game, picked by you' : 'in the game') : 'not in the game'}`}
-                      disabled={id === 'imp'}
+                      disabled={id === always}
                       onClick={() => {
                         if (!isIn) listRole(id);
-                        act(isIn ? `Take out the ${name}` : `Put in the ${name}`, (g) => toggleInBag(g, id));
+                        act(isIn ? `Take out the ${name}` : `Put in the ${name}`, (g) => toggleInBag(g, id, inPreset));
                       }}
                     >
                       <RoleIcon role={id} line={4} />
                       <span className="caps">{name}</span>
-                      {isIn && (byHand || id === 'imp') && <Icon name="check" className="roster__check" />}
+                      {isIn && (byHand || id === always) && <Icon name="check" className="roster__check" />}
                       {!enabled.includes(id) && <small className="micro">Not in the guide</small>}
                     </button>
-                    {id !== 'imp' && (
+                    {id !== always && (
                       <button
                         type="button"
                         className="roster__dice"

@@ -3,16 +3,16 @@ import { execute } from '../../src/game/day';
 import { TOKEN_LABEL, killSeat } from '../../src/game/effects';
 import { createGame, dealBag, newSeat, startNight } from '../../src/game/game';
 import { slidesOf, wakesUp, type Chair, type Play, type Slide, type WakeScene } from '../../src/game/lessons';
-import { blankAnswer, cardsFor, nightSteps } from '../../src/game/night';
+import { blankAnswer, cardsFor, commitStep, nightSteps } from '../../src/game/night';
 import { defaultControls, toPracticeState, toPublicState, type PublicState } from '../../src/game/publicState';
 import { seededRng } from '../../src/game/random';
-import { ROLES, isEvilTeam, teamOf } from '../../src/game/roles';
+import { ROLES, editionOf, isEvilTeam, teamOf } from '../../src/game/roles';
 import { livingNeighbors, players } from '../../src/game/seating';
 import { generateBag } from '../../src/game/setup';
 import { ROLE_IDS, type Game, type RoleId } from '../../src/game/types';
 import { ALL } from './helpers';
 
-const start: Play = { picks: [], seed: 1, actor: null, round: 0, yes: null, number: null };
+const start: Play = { picks: [], seed: 1, actor: null, round: 0, yes: null, number: null, guess: null, pass: false };
 const PEOPLE = ['Vera', 'Wim', 'Xena', 'Yara', 'Zoe', 'Otto', 'Paul', 'Rosa', 'Sam', 'Tess', 'Uma', 'Nils', 'Mia', 'Leo', 'Kim'];
 const chairs = (count: number): Chair[] => PEOPLE.slice(0, count).map((name, i) => ({ id: `p${i}`, name, empty: false }));
 const extras = { guide: 'https://example.org/', tips: true, tracks: null, now: 0, tokenLabel: (k: string) => TOKEN_LABEL[k as 'poisoned'] };
@@ -26,7 +26,7 @@ const WOKEN = ROLE_IDS.filter(wakesUp);
 describe('practice nights', () => {
   it('exist for everybody who is ever woken, at every size of table', () => {
     for (const { id, wakes } of ROLES) if (wakes !== 'never') expect([id, wakesUp(id)]).toEqual([id, true]);
-    expect(ROLE_IDS.filter((id) => !wakesUp(id))).toEqual(['virgin', 'slayer', 'soldier', 'mayor', 'recluse', 'saint']);
+    expect(ROLE_IDS.filter((id) => !wakesUp(id))).toEqual(['virgin', 'slayer', 'soldier', 'mayor', 'recluse', 'saint', 'gossip', 'minstrel', 'tealady', 'pacifist', 'fool', 'tinker', 'moonchild']);
     for (const role of WOKEN)
       for (let count = 5; count <= 15; count++)
         for (const seed of [1, 2, 3]) {
@@ -70,28 +70,35 @@ describe('practice nights', () => {
     const picture = (state: PublicState) => ({ ...state, practice: null, music: null });
     for (const role of WOKEN)
       for (const count of [7, 11]) {
-        const picks = role === 'fortuneteller' ? ['p2', 'p4'] : ['p3'];
+        const picks = ['fortuneteller', 'chambermaid', 'innkeeper', 'shabaloth'].includes(role) ? ['p2', 'p4'] : ['p3'];
         const slides = night(role, { picks, seed: 5 }, chairs(count));
         for (const { scene } of slides) {
           const { game, card } = scene;
           // A real game, dealt by hand to the same people and played up to this night by the storyteller's own functions.
           const real = createGame(slides[0]!.scene.game.seats.map(({ id, name, role: is, believes, told }) => ({ ...newSeat('player', name), id, role: is, believes, told })));
-          startNight(real, ALL, seededRng(1));
+          const all = new Set<RoleId>(editionOf(role).roles);
+          startNight(real, all, seededRng(1));
           if (game.cycle === 2) {
             real.stage = 'day';
             const executed = game.day.execution?.seat;
-            if (executed) execute(real, executed, 'vote');
-            startNight(real, ALL, seededRng(1));
+            if (executed) execute(real, executed, 'vote', false);
+            startNight(real, all, seededRng(1));
             for (const id of game.night.deaths) killSeat(real, id);
+            for (const key of game.night.done) {
+              // The Demon attacks the Goon.
+              real.night.answers[key] = { ...game.night.answers[key]! };
+              commitStep(real, nightSteps(real).find((s) => s.key === key)!);
+            }
           }
           real.bluffs = [...game.bluffs];
+          if (game.delusion) real.delusion = game.delusion;
           const step = nightSteps(real).find((s) => s.seats.includes('p0') && (card ? cardsFor(real, s, blankAnswer()).length > 0 || s.type === 'role' : true));
           expect([role, step !== undefined]).toEqual([role, true]);
           expect(picture(toPracticeState(game, card, defaultControls(), extras))).toEqual(picture({ ...toPublicState(real, defaultControls(), { ...extras, card, joinUrl: null, lesson: null }), ...(card?.kind === 'grimoire' ? { grimoire: toPracticeState(game, card, defaultControls(), extras).grimoire } : {}) }));
           // Questions and introductions are word for word the ones of the real night.
-          const words = nightSteps(real).filter((s) => s.seats.includes('p0')).flatMap((s) => cardsFor(real, s, undefined));
-          if (card && (card.kind === 'choose' || card.kind === 'roles' || (card.kind === 'seats' && !card.role) || (card.kind === 'role' && card.own)))
-            expect(words).toContainEqual(card.kind === 'choose' ? { kind: 'choose', lead: card.lead, count: card.count, blocked: card.blocked } : card);
+          const words = nightSteps(real).filter((s) => s.seats.includes('p0')).flatMap((s) => cardsFor(real, s, undefined, all));
+          if (card && (card.kind === 'choose' || (card.kind === 'roles' && role !== 'godfather') || (card.kind === 'seats' && !card.role) || (card.kind === 'role' && card.own)))
+            expect(words).toContainEqual(card.kind === 'choose' ? { kind: 'choose', lead: card.lead, count: card.count, blocked: card.blocked, ...(card.optional ? { optional: true } : {}) } : card);
         }
       }
   });

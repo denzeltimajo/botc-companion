@@ -12,6 +12,11 @@ export type ShowCard =
   | { kind: 'seats'; lead: string; seats: string[]; role?: RoleId }
   | { kind: 'number'; n: number; note: string }
   | { kind: 'yesno'; yes: boolean; note: string; seats?: string[] }
-  /** `picked` is who the storyteller has tapped so far, so the player can check it on the public screen. */
-  | { kind: 'choose'; lead: string; count: number; blocked: string[]; picked?: string[] }
+  /**
+   * `picked` is who the storyteller has tapped so far, so the player can check it on the public screen. An optional one can be
+   * answered with a shake of the head, and `pass` says that it was.
+   */
+  | { kind: 'choose'; lead: string; count: number; blocked: string[]; picked?: string[]; optional?: true; pass?: true }
+  /** The player names a character, by pointing at it or tapping it. `who` is the player it is about. */
+  | { kind: 'guess'; lead: string; roles: RoleId[]; who?: string; picked?: RoleId | null; optional?: true; pass?: true }
   | { kind: 'grimoire' };

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import { setControls, setSettings, useGame, useSettings } from '../../app/store';
+import { setControls, setSettings, useGame, usePreset, useSettings } from '../../app/store';
 import { nearestFraction, ringPoint, screenFraction, wrap } from '../../game/ring';
+import { ROLE_IDS, TB_IDS } from '../../game/types';
 import { CODE_LENGTH, cleanCode } from '../../net/protocol';
 import type { LinkStatus } from '../../net/screenLink';
 import { Cta, IconButton, Pill, Segments, Sheet, Switch } from '../../ui/Controls';
@@ -27,6 +28,9 @@ export function ScreenPage() {
   const controls = useSettings((s) => s.controls);
   const showOn = useSettings((s) => s.showOn);
   const asked = useSettings((s) => s.asked);
+  // It was opened before the app got more characters. Those it does not know would be missing from its cards.
+  const { roles } = usePreset();
+  const outdated = info !== null && roles.some((id) => ROLE_IDS.indexOf(id) >= (info.characters ?? TB_IDS.length));
   const connected = status === 'linked' || status === 'retrying' || (status === 'offline' && info !== null);
 
   return (
@@ -49,6 +53,7 @@ export function ScreenPage() {
               </Pill>
             </div>
           )}
+          {outdated && <p className="issues">The page on the screen is an older version of the app, and cannot draw every character of your preset. Reload it there.</p>}
           <section className="block">
             <h2 className="micro dim">On screen now</h2>
             <Segments

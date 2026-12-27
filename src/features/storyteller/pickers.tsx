@@ -3,8 +3,9 @@ import { setBelief, setBluff, setHerring } from '../../game/game';
 import { hintSeat, setHintNone, setHintPlayer, setHintRole } from '../../game/hints';
 import { secureRng } from '../../game/random';
 import { PAIRS } from '../../game/readings';
-import { alignmentOf, roleName, teamOf } from '../../game/roles';
-import { players, seatById, seatName } from '../../game/seating';
+import { isDemon, roleName, teamOf } from '../../game/roles';
+import { grandchildren, grandmother, lunaticSeat, setDelusion, setGrandchild, setGrandchildRole } from '../../game/plans';
+import { isGood, players, seatById, seatName } from '../../game/seating';
 import { bluffChoices } from '../../game/setup';
 import type { PairRole, RoleId } from '../../game/types';
 import { Pill, Sheet } from '../../ui/Controls';
@@ -12,26 +13,30 @@ import { RoleIcon } from '../../ui/Icon';
 import { RolePicker } from './RolePicker';
 import { identity } from './marks';
 
-/** Which Townsfolk the Drunk believes they are. There is only one of each, so none that somebody really is. */
+/**
+ * Which Townsfolk the Drunk believes they are. There is only one of each, so none that somebody really is. For a Lunatic, it is
+ * any Demon.
+ */
 export function BeliefPicker({ id, onClose }: { id: string; onClose: () => void }) {
   const game = useGame((g) => g);
+  const lunatic = seatById(game, id)?.role === 'lunatic';
   const now = seatById(game, id)?.believes ?? null;
   const held = players(game).map((s) => s.role);
   return (
     <RolePicker
       title={`${seatName(game, id)} thinks they are the…`}
       value={now}
-      options={(role) => role === now || (teamOf(role) === 'townsfolk' && !held.includes(role))}
-      note={(role) => (game.stage === 'setup' && game.bluffs.includes(role) ? 'Now one of the Demon’s three' : null)}
+      options={(role) => role === now || (lunatic ? isDemon(role) : teamOf(role) === 'townsfolk' && !held.includes(role))}
+      note={(role) => (lunatic && held.includes(role) ? 'The real one' : game.stage === 'setup' && game.bluffs.includes(role) ? 'Now one of the Demon’s three' : null)}
       onClose={onClose}
       onPick={(role) => {
         // They will look it up, and must find it.
         listRole(role);
-        act('Change what the Drunk thinks', (g) => setBelief(g, id, role, enabledRoles(), secureRng));
+        act(`Change what the ${lunatic ? 'Lunatic' : 'Drunk'} thinks`, (g) => setBelief(g, id, role, enabledRoles(), secureRng));
         onClose();
       }}
     >
-      <p className="fine dim picker__hint">Every Townsfolk that nobody really is.</p>
+      <p className="fine dim picker__hint">{lunatic ? 'Any Demon. If it is the one in the game, they keep believing it for longer.' : 'Every Townsfolk that nobody really is.'}</p>
     </RolePicker>
   );
 }
@@ -61,7 +66,7 @@ export function BluffPicker({ index, onClose }: { index: number; onClose: () => 
 /** Who always looks like the Demon to the Fortune Teller. */
 export function HerringPicker({ onClose }: { onClose: () => void }) {
   const game = useGame((g) => g);
-  const good = players(game).filter((s) => s.role && alignmentOf(s.role) === 'good');
+  const good = players(game).filter(isGood);
   return (
     <Sheet title="The red herring" onClose={onClose}>
       <p className="fine dim picker__hint">Any good player, even the Fortune Teller. They are never told.</p>
@@ -163,6 +168,107 @@ export function HintPlayerPicker({ which, index, onClose }: { which: PairRole; i
               </button>
             </li>
           ))}
+        </ul>
+      </section>
+    </Sheet>
+  );
+}
+
+/** Whose Grandmother it is. */
+export function GrandchildPicker({ onClose }: { onClose: () => void }) {
+  const game = useGame((g) => g);
+  return (
+    <SeatPicker
+      title="The grandchild"
+      hint={grandmother(game)?.role === 'drunk' ? 'They are the Drunk, so it can be anybody.' : 'Any good player. They are not told.'}
+      ids={grandchildren(game).map((s) => s.id)}
+      value={game.grandchild?.seat ?? null}
+      onClose={onClose}
+      onPick={(id) => {
+        act('Change the grandchild', (g) => setGrandchild(g, id, enabledRoles(), secureRng));
+        onClose();
+      }}
+    />
+  );
+}
+
+/** Which character a Drunk who thinks they are the Grandmother is shown. */
+export function GrandchildRolePicker({ onClose }: { onClose: () => void }) {
+  const game = useGame((g) => g);
+  return (
+    <RolePicker
+      title="Their grandchild is the…"
+      value={game.grandchild?.role ?? null}
+      options={(role) => teamOf(role) === 'townsfolk' || teamOf(role) === 'outsider'}
+      onClose={onClose}
+      onPick={(role) => {
+        act('Change what they learn', (g) => setGrandchildRole(g, role));
+        onClose();
+      }}
+    />
+  );
+}
+
+/** One of the players a Lunatic takes for their Minions. */
+export function FakeMinionPicker({ index, onClose }: { index: number; onClose: () => void }) {
+  const game = useGame((g) => g);
+  const self = lunaticSeat(game)?.id;
+  return (
+    <SeatPicker
+      title="Their Minion"
+      hint="Anybody at all, even the real Demon."
+      ids={players(game).flatMap((s) => (s.id === self ? [] : [s.id]))}
+      value={game.delusion?.minions[index] ?? null}
+      onClose={onClose}
+      onPick={(id) => {
+        act('Change what the Lunatic is told', (g) => setDelusion(g, 'minions', index, id));
+        onClose();
+      }}
+    />
+  );
+}
+
+/** One of the three characters a Lunatic thinks they could claim. */
+export function FakeBluffPicker({ index, onClose }: { index: number; onClose: () => void }) {
+  const game = useGame((g) => g);
+  const held = players(game).map((s) => s.role);
+  return (
+    <RolePicker
+      title="Safe to claim, they think"
+      value={game.delusion?.bluffs[index] ?? null}
+      options={(role) => ['townsfolk', 'outsider'].includes(teamOf(role)) && role !== 'drunk' && role !== 'lunatic'}
+      note={(role) => (held.includes(role) ? 'Somebody has it' : game.bluffs.includes(role) ? 'One of the Demon’s three' : null)}
+      onClose={onClose}
+      onPick={(role) => {
+        act('Change what the Lunatic is told', (g) => setDelusion(g, 'bluffs', index, role));
+        onClose();
+      }}
+    >
+      <p className="fine dim picker__hint">Any good character. If somebody has it, the Lunatic finds out sooner.</p>
+    </RolePicker>
+  );
+}
+
+/** One of the players, with who they are. */
+function SeatPicker(props: { title: string; hint: string; ids: string[]; value: string | null; onPick: (id: string) => void; onClose: () => void }) {
+  const game = useGame((g) => g);
+  return (
+    <Sheet title={props.title} onClose={props.onClose}>
+      <p className="fine dim picker__hint">{props.hint}</p>
+      <section className="picker">
+        <ul>
+          {props.ids.map((id) => {
+            const seat = seatById(game, id)!;
+            return (
+              <li key={id}>
+                <button type="button" data-team={seat.role ? teamOf(seat.role) : undefined} aria-pressed={props.value === id} onClick={() => props.onPick(id)}>
+                  {seat.role && <RoleIcon role={seat.role} line={4.4} />}
+                  <span className="caps">{seatName(game, id)}</span>
+                  <small>{identity(seat)}</small>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </section>
     </Sheet>

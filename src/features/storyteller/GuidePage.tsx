@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { setControls, setSettings, toggleRole, useSettings } from '../../app/store';
+import { guideConfig, listRoles, setControls, setSettings, usePreset, useSettings } from '../../app/store';
 import { guideUrl } from '../../game/guideLink';
-import { ROLES, TEAMS, TEAM_LABEL } from '../../game/roles';
-import { ROLE_IDS } from '../../game/types';
+import { TEAMS, isDemon, roleName, teamOf, teamTitle } from '../../game/roles';
 import { Cta, IconButton, Pill, Switch } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { QrCode } from '../../ui/QrCode';
 import { PageTitle } from './PageTitle';
+import { PresetBar } from './Presets';
 import { linkStore } from './session';
 import { openTutorials } from './Tutorials';
 
@@ -23,7 +23,8 @@ export function GuidePage() {
   const linked = linkStore.use((l) => l.status === 'linked');
   const [full, setFull] = useState(false);
   const [copied, setCopied] = useState(false);
-  const url = guideUrl({ roles: enabled, tips }, location);
+  const { roles: list } = usePreset();
+  const url = guideUrl(guideConfig(), location);
 
   const copy = async () => {
     try {
@@ -37,7 +38,7 @@ export function GuidePage() {
 
   return (
     <div className="page grain">
-      <PageTitle lines={['Players’', 'guide']} note={`${enabled.length} of ${ROLE_IDS.length} listed`} />
+      <PageTitle lines={['Players’', 'guide']} note={`${enabled.length} of ${list.length} listed`} />
 
       <button type="button" className="qr-card" data-theme="day" onClick={() => setFull(true)}>
         <QrCode value={url} label="QR code for the players’ character guide" />
@@ -89,29 +90,33 @@ export function GuidePage() {
         See their own character again
       </Switch>
 
+      <h2 className="micro dim guide-list">Characters in the guide</h2>
+      <PresetBar />
       {TEAMS.map((team) => {
-        const roles = ROLES.filter((r) => r.team === team);
-        const on = roles.filter((r) => enabled.includes(r.id)).length;
+        const roles = list.filter((id) => teamOf(id) === team);
+        if (roles.length === 0) return null;
+        const on = roles.filter((id) => enabled.includes(id)).length;
         return (
           <section key={team} className="switches">
             <h2 className="micro">
-              <span>{TEAM_LABEL[team].many}</span>
+              <span>{teamTitle(team, roles.length)}</span>
               <span className="dim">
                 {on} / {roles.length}
               </span>
             </h2>
-            {roles.map((role) => (
-              <Switch key={role.id} checked={enabled.includes(role.id)} disabled={role.id === 'imp'} onChange={() => toggleRole(role.id)}>
+            {roles.map((id) => (
+              // One Demon has to stay, or there would be no game.
+              <Switch key={id} checked={enabled.includes(id)} disabled={isDemon(id) && on === 1 && enabled.includes(id)} onChange={(shown) => listRoles([id], shown)}>
                 <span className="switches__role">
-                  <RoleIcon role={role.id} line={4.2} tint />
-                  <span className="caps">{role.name}</span>
+                  <RoleIcon role={id} line={4.2} tint />
+                  <span className="caps">{roleName(id)}</span>
                 </span>
               </Switch>
             ))}
           </section>
         );
       })}
-      <p className="fine dim">Switched-off characters disappear from the guide and are never drawn for a new game.</p>
+      <p className="fine dim">Players do not see a character that is switched off here, and it is never drawn for a new game. It stays in your preset.</p>
 
       {full &&
         createPortal(

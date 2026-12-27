@@ -1,12 +1,14 @@
 import { checkWin, emptyDay, execute } from './day';
-import { clearTokens, killSeat, log, placeToken } from './effects';
+import { clearTokens, feign, killSeat, log, placeToken, wouldFeign } from './effects';
 import { skipNote } from './coach';
 import { settleHints } from './hints';
 import { autoAnswer, commitStep, nightSteps, stepName, type Step } from './night';
+import { pickDelusion, settlePlans } from './plans';
+import { isDemon } from './roles';
 import { BLUFF_COUNT, dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
-import { actingRole, seatById, seatName, players } from './seating';
+import { actingRole, inSeatOrder, isAlive, isGood, isMistaken, seatById, seatName, players } from './seating';
 import { shuffle, uid, type Rng } from './random';
-import type { Game, NightState, RoleId, Seat, Win } from './types';
+import type { Execution, Game, NightState, RoleId, Seat, Token, Win } from './types';
 
 export const MAX_SEATS = 20;
 
@@ -94,6 +96,7 @@ export function shuffleSeats(game: Game, rng: Rng): void {
 
 function takeBack(seat: Seat): void {
   Object.assign(seat, { role: null, believes: null, told: null, given: false, tokens: [] });
+  delete seat.turned;
 }
 
 /** Once everyone has a character, those are the game. Anything left over goes back in the box. */
@@ -113,26 +116,53 @@ export function takeAllBack(game: Game): void {
   for (const seat of players(game)) takeBack(seat);
 }
 
+/** The Demon, if the list has only one. Then it is always in the game, because there is no game without a Demon. */
+export const onlyDemon = (listed: ReadonlySet<RoleId>): RoleId | null => {
+  const demons = [...listed].filter(isDemon);
+  return demons.length === 1 ? demons[0]! : null;
+};
+
 /** Puts a character in the game, or takes it out again. Players who hold something else are not touched. */
-export function toggleInBag(game: Game, role: RoleId): void {
-  // There is always a Demon.
-  if (!game.bag.includes('imp')) game.bag.push('imp');
-  if (role === 'imp') return;
-  if (!game.bag.includes(role)) {
-    game.bag.push(role);
-    game.picked.push(role);
-    return;
-  }
-  game.bag = game.bag.filter((id) => id !== role);
-  game.picked = game.picked.filter((id) => id !== role);
-  for (const seat of players(game)) if (seat.role === role) takeBack(seat);
+export function toggleInBag(game: Game, role: RoleId, listed: ReadonlySet<RoleId>): void {
+  const always = onlyDemon(listed);
+  if (always && !game.bag.some(isDemon)) game.bag.push(always);
+  if (role === always && game.bag.includes(role)) return;
+  if (game.bag.includes(role)) return takeOut(game, [role]);
+  // Normally there is one Demon, so another one takes its place.
+  if (isDemon(role)) takeOut(game, game.bag.filter(isDemon));
+  game.bag.push(role);
+  game.picked.push(role);
 }
 
-/** Empties the bag down to the Demon. */
-export function clearBag(game: Game): void {
-  game.bag = ['imp'];
+/** Whoever held one of these has nothing now. */
+export function takeOut(game: Game, roles: readonly RoleId[]): void {
+  game.bag = game.bag.filter((id) => !roles.includes(id));
+  game.picked = game.picked.filter((id) => !roles.includes(id));
+  for (const seat of players(game)) if (seat.role && roles.includes(seat.role)) takeBack(seat);
+}
+
+/** Empties the bag, except for a Demon who is always in it. */
+export function clearBag(game: Game, listed: ReadonlySet<RoleId>): void {
+  const always = onlyDemon(listed);
+  game.bag = always ? [always] : [];
   game.picked = [];
   takeAllBack(game);
+}
+
+/** Another list of characters is used from now on. Whatever is not on it goes back in the box. */
+export function followList(game: Game, listed: ReadonlySet<RoleId>, enabled: ReadonlySet<RoleId>, rng: Rng): void {
+  if (game.stage !== 'setup') return;
+  const gone = [...new Set([...game.bag, ...players(game).flatMap((s) => (s.role ? [s.role] : []))])].filter((id) => !listed.has(id));
+  if (gone.length > 0) {
+    game.mayLook = false;
+    takeOut(game, gone);
+  }
+  if (game.bag.length === 0) return;
+  const always = onlyDemon(listed);
+  if (always && !game.bag.some(isDemon)) game.bag.push(always);
+  for (const seat of players(game)) if (seat.believes && !listed.has(seat.believes)) seat.believes = null;
+  game.bluffs = game.bluffs.filter((id) => listed.has(id));
+  if (players(game).some((s) => s.role !== null)) settleSecrets(game, enabled, rng);
 }
 
 /**
@@ -168,11 +198,16 @@ export function dealBag(game: Game, pool: ReadonlySet<RoleId>, enabled: Readonly
   dealRest(game, pool, enabled, rng, belief);
 }
 
-/** Drunk's belief, red herring, Demon bluffs, and what those who are shown two players will see. Keeps choices that are still valid. `belief` is for a Drunk who has none yet. */
+/**
+ * Everything the storyteller decides: who a Drunk or a Lunatic thinks they are, the red herring, what the Demon may claim, and
+ * what some learn on the first night. Keeps choices that are still valid. `belief` is for a Drunk who has none yet.
+ */
 export function settleSecrets(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng, belief: RoleId | null = null): void {
   const everyone = players(game);
   for (const seat of everyone) {
-    if (seat.role !== 'drunk') seat.believes = null;
+    if (seat.role === 'lunatic') {
+      if (!isDemon(seat.believes)) seat.believes = pickDelusion(game, enabled, rng);
+    } else if (seat.role !== 'drunk') seat.believes = null;
     else {
       seat.believes ??= belief;
       if (!seat.believes || everyone.some((s) => s.role === seat.believes)) seat.believes = pickBelief(game, enabled, rng);
@@ -181,7 +216,7 @@ export function settleSecrets(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng
 
   const hasTeller = everyone.some((s) => s.role === 'fortuneteller');
   const herring = everyone.find((s) => s.tokens.some((t) => t.kind === 'herring'));
-  const herringValid = herring?.role != null && !['poisoner', 'spy', 'scarletwoman', 'baron', 'imp'].includes(herring.role);
+  const herringValid = herring !== undefined && isGood(herring);
   if (!hasTeller || !herringValid) {
     clearTokens(game, (t) => t.kind === 'herring');
     if (hasTeller) setHerring(game, pickHerring(game, rng));
@@ -189,6 +224,7 @@ export function settleSecrets(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng
 
   settleBluffs(game, enabled, rng);
   settleHints(game, enabled, rng);
+  settlePlans(game, enabled, rng);
 }
 
 /** Three characters that really are not in play. Only what is no longer true is replaced, in its place, so the storyteller's own choices stay. */
@@ -200,7 +236,7 @@ function settleBluffs(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): void 
   game.bluffs = Array.from({ length: BLUFF_COUNT }, (_, i) => good[i] ?? others.shift()!);
 }
 
-/** The storyteller decides what the Drunk believes. If that was one of the Demon's three, another one takes its place there. */
+/** The storyteller decides who a Drunk or a Lunatic thinks they are. If that was one of the Demon's three, another one takes its place there. */
 export function setBelief(game: Game, seatId: string, role: RoleId, enabled: ReadonlySet<RoleId>, rng: Rng): void {
   const seat = seatById(game, seatId);
   if (!seat) return;
@@ -209,6 +245,7 @@ export function setBelief(game: Game, seatId: string, role: RoleId, enabled: Rea
   if (game.stage !== 'setup') return;
   settleBluffs(game, enabled, rng);
   settleHints(game, enabled, rng);
+  settlePlans(game, enabled, rng);
 }
 
 /** One of the three characters the Demon may claim. If it is among them already, the two trade places. */
@@ -239,30 +276,35 @@ export function assignRole(game: Game, seatId: string, role: RoleId | null, enab
     if (holder && !seat.role) takeBack(holder);
     else if (holder) {
       holder.role = seat.role;
-      if (holder.role !== 'drunk') holder.believes = null;
+      if (!isMistaken(holder)) holder.believes = null;
+      delete holder.turned;
     }
   }
   seat.role = role;
-  if (role !== 'drunk') seat.believes = null;
+  // Who they thought they were, and whose side they had changed to, goes with the old character.
+  seat.believes = null;
+  delete seat.turned;
   if (game.stage === 'setup') {
     if (role) seat.given = true;
     else takeBack(seat);
     if (role && !game.bag.includes(role)) game.bag.push(role);
     tidyBag(game);
     settleSecrets(game, enabled, rng, belief);
-  } else if (role === 'drunk' && !seat.believes) {
-    seat.believes = pickBelief(game, enabled, rng);
-  }
+  } else if (role === 'drunk') seat.believes = pickBelief(game, enabled, rng);
+  else if (role === 'lunatic') seat.believes = pickDelusion(game, enabled, rng);
 }
 
 // Phases ----------------------------------------------------------------------------------------
 
+/** What only lasted until dusk. The Pukka's poison stays until it kills. */
+const isOver = (token: Token, night: number): boolean =>
+  token.until !== undefined ? token.until <= night : (token.kind === 'poisoned' && token.source !== 'pukka') || token.kind === 'master' || token.kind === 'protected' || token.kind === 'safe';
+
 export function startNight(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): void {
   if (game.stage === 'setup') settleSecrets(game, enabled, rng);
-  // Poison and the Butler's choice last until dusk.
-  clearTokens(game, (t) => t.kind === 'poisoned' || t.kind === 'master' || t.kind === 'protected');
   game.stage = 'night';
   game.cycle += 1;
+  clearTokens(game, (t) => isOver(t, game.cycle));
   game.night = emptyNight();
   if (game.cycle > 1) game.day.vote = null;
 }
@@ -292,13 +334,13 @@ export function goToStep(game: Game, key: string, enabled: ReadonlySet<RoleId>, 
 }
 
 /**
- * A Ravenkeeper who died tonight without being woken for it, because the death was decided after their turn had gone by. The
- * Mayor may have died first, for example, and the storyteller moved that death over to them.
+ * Somebody whose turn has gone by, but who has to be woken after all. A Ravenkeeper, if the storyteller moved a death over to
+ * them later on. Or whoever has become the Demon, because the Demon died after their own turn.
  */
 export function overdueStep(game: Game, step: Step = currentStep(game)): Step | undefined {
   const steps = nightSteps(game);
   const at = steps.findIndex((s) => s.key === step.key);
-  return steps.slice(0, Math.max(0, at)).find((s) => s.type === 'role' && s.role === 'ravenkeeper' && !game.night.done.includes(s.key));
+  return steps.slice(0, Math.max(0, at)).find((s) => ((s.type === 'role' && s.role === 'ravenkeeper') || s.type === 'become') && !game.night.done.includes(s.key));
 }
 
 /** What comes after a step: whoever has been missed, and then the next one that still needs doing. */
@@ -345,7 +387,9 @@ export function unskipStep(game: Game, key: string): void {
 
 /** Someone dies by the storyteller's hand. A Ravenkeeper is woken right away if their turn has already gone by. */
 export function dieByHand(game: Game, seatId: string, enabled: ReadonlySet<RoleId>, rng: Rng): void {
-  killSeat(game, seatId);
+  const seat = seatById(game, seatId);
+  if (seat && wouldFeign(game, seat, 'ability')) feign(game, seatId);
+  else killSeat(game, seatId);
   const missed = game.stage === 'night' ? overdueStep(game) : undefined;
   if (missed) goToStep(game, missed.key, enabled, rng);
 }
@@ -391,15 +435,21 @@ export function previousStep(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng)
 
 /** Dawn. The town is awake, but does not know who died until `announceDeaths`. */
 export function startDay(game: Game): void {
-  clearTokens(game, (t) => t.kind === 'protected' || t.kind === 'executed');
+  clearTokens(game, (t) => ['protected', 'safe', 'executed', 'gossiped', 'cursed'].includes(t.kind));
   game.stage = 'day';
   game.day = emptyDay();
-  const deaths = game.night.deaths;
-  log(game, deaths.length === 0 ? 'Nobody died in the night.' : `Died in the night: ${deaths.map((id) => seatName(game, id)).join(', ')}.`);
+  // In seat order, because the order in which they died would say who did it.
+  game.night.deaths = inSeatOrder(game, game.night.deaths);
+  const { deaths, revived = [] } = game.night;
+  const list = (ids: readonly string[]) => ids.map((id) => seatName(game, id)).join(', ');
+  log(game, deaths.length === 0 ? 'Nobody died in the night.' : `Died in the night: ${list(deaths)}.`);
+  const back = revived.filter((id) => seatById(game, id)?.alive);
+  game.night.revived = inSeatOrder(game, back);
+  if (back.length > 0) log(game, `Alive again: ${list(game.night.revived)}.`);
 }
 
 export function announceDeaths(game: Game): void {
-  for (const seat of game.seats) seat.shownDead = !seat.alive;
+  for (const seat of game.seats) seat.shownDead = !isAlive(seat);
   game.day.morning = 'news';
 }
 
@@ -408,9 +458,9 @@ export function openDay(game: Game): void {
   game.day.morning = 'open';
 }
 
-/** Closes the day's executions with today's result, or with nobody. */
-export function closeDay(game: Game, seatId: string | null): void {
-  if (!game.day.execution) execute(game, seatId, seatId ? 'vote' : 'none');
+/** Closes the day's executions with today's result, or with nobody. `lives` is for the storyteller to say, and otherwise up to the rules. */
+export function closeDay(game: Game, seatId: string | null, lives?: boolean): void {
+  if (!game.day.execution) execute(game, seatId, (seatId ? 'vote' : 'none') satisfies Execution['cause'], lives);
   game.win = checkWin(game, { dayOver: true });
 }
 

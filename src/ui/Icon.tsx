@@ -38,7 +38,7 @@ function Drawing({ id, className, line, label, team, 'data-down': down }: Props 
 export type IconName =
   | 'arrow' | 'arrow-corner' | 'arrow-down' | 'arrow-left' | 'arrow-up' | 'bell' | 'blade' | 'bow'
   | 'check' | 'chevron' | 'close' | 'copy' | 'dawn' | 'dead' | 'dice' | 'dizzy' | 'door' | 'drop' | 'expand' | 'eye'
-  | 'eye-closed' | 'fish' | 'flip' | 'gap' | 'ghost' | 'grip' | 'hand' | 'help' | 'home' | 'list' | 'lock' | 'mafia' | 'minus' | 'moon'
+  | 'eye-closed' | 'fish' | 'flip' | 'gap' | 'ghost' | 'grip' | 'hand' | 'help' | 'home' | 'import' | 'list' | 'lock' | 'mafia' | 'minus' | 'moon'
   | 'music' | 'mute' | 'note' | 'pause' | 'pencil' | 'phone' | 'pin' | 'play' | 'players' | 'plus' | 'point' | 'qr'
   | 'reveal' | 'ring' | 'screen' | 'search' | 'share' | 'shield' | 'slides' | 'speech' | 'spent' | 'stop' | 'sun'
   | 'timer' | 'token' | 'tower' | 'trash' | 'turn' | 'undo' | 'voice' | 'volume' | 'wolf';

@@ -3,9 +3,10 @@ import { act, drawPool, enabledRoles, gameStore, replaceGame, setControls, undo,
 import { useHeld } from '../../app/hooks';
 import { hasNominated, onTheBlock, tallyOf, votesNeeded, votesToBlock, wasNominated } from '../../game/day';
 import { createGame, currentStep, dealBag, dealRest, rematch, startNight } from '../../game/game';
-import { choiceOf, nightSteps, pairTeamOf, progress } from '../../game/night';
+import { choiceOf, decisionOf, nightSteps, pairTeamOf, progress } from '../../game/night';
 import { secureRng } from '../../game/random';
-import { alivePlayers, knowsCharacter, players, seatById, seatName } from '../../game/seating';
+import { isDemon } from '../../game/roles';
+import { isGood, knowsCharacter, players, seatById, seatName, survivors } from '../../game/seating';
 import { MIN_PLAYERS, drawRunsDry } from '../../game/setup';
 import type { Game } from '../../game/types';
 import { Cta, IconButton, Pill, Switch } from '../../ui/Controls';
@@ -51,9 +52,9 @@ export function GrimoirePage() {
 
   const tapByNight = (id: string): boolean => {
     if (!step || !answer || stepDone || !revealed) return false;
-    const choice = choiceOf(step);
-    if (choice) {
-      if (choice.notSelf && step.seats.includes(id)) return true;
+    const choice = choiceOf(game, step);
+    if (choice && choice.count > 0) {
+      if (choice.blocked.includes(id)) return true;
       const had = answer.targets.includes(id);
       pickTargets(step, had ? answer.targets.filter((t) => t !== id) : [...answer.targets, id].slice(-choice.count));
       return true;
@@ -62,6 +63,17 @@ export function GrimoirePage() {
       const had = answer.targets.includes(id);
       const targets = had ? answer.targets.filter((t) => t !== id) : [...answer.targets, id].slice(-2);
       editAnswer(step, { targets, none: false }, false, `Choose ${seatName(game, id)}`);
+      return true;
+    }
+    if (step.role === 'grandmother') {
+      const seat = seatById(game, id);
+      if (seat && !step.seats.includes(id) && (isGood(seat) || step.impaired)) editAnswer(step, { targets: [id] }, true, `Choose ${seatName(game, id)}`);
+      return true;
+    }
+    // Nobody is awake, and the storyteller decides who it is.
+    const decision = choice ? null : decisionOf(game, step, answer);
+    if (decision?.options.includes(id)) {
+      editAnswer(step, { pick: answer.pick === id && decision.nobody ? null : id }, false, `Choose ${seatName(game, id)}`);
       return true;
     }
     return false;
@@ -82,7 +94,7 @@ export function GrimoirePage() {
     }
     if (step) {
       // Covered, only whose turn it is. Who they chose would say which character they are.
-      return { awake: step.seats.includes(id), target: revealed && (answer?.targets.includes(id) ?? false) };
+      return { awake: step.seats.includes(id) && !step.quiet, target: revealed && (answer?.targets.includes(id) || (step.quiet && answer?.pick === id) || false) };
     }
     const today = byDay ? { nominated: hasNominated(game, id), accused: wasNominated(game, id) } : {};
     if (vote)
@@ -97,9 +109,10 @@ export function GrimoirePage() {
       return {
         ...today,
         target: task.by === id,
-        muted: task.by ? wasNominated(game, id) : !seatById(game, id)?.alive || hasNominated(game, id),
+        muted: task.by ? wasNominated(game, id) : seatById(game, id)?.shownDead || hasNominated(game, id),
       };
-    if (task.kind === 'shot') return { target: task.by === id || task.target === id };
+    if (task.kind === 'shot' || task.kind === 'curse') return { target: task.by === id || task.target === id };
+    if (task.kind === 'gossip') return { target: task.by === id };
     if (task.kind === 'ending') return { ...today, target: task.pick === id };
     return { ...today, target: byDay && !game.day.execution && block.seat === id };
   };
@@ -329,7 +342,7 @@ function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJo
     );
   }
 
-  if (lacking > 0 || !everyone.some((s) => s.role === 'imp'))
+  if (lacking > 0 || !everyone.some((s) => isDemon(s.role)))
     return (
       <div className="dock__panel">
         <Headline>
@@ -339,11 +352,11 @@ function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJo
             </>
           ) : (
             <>
-              Nobody is <em>the Imp</em>
+              Nobody is <em>the Demon</em>
             </>
           )}
         </Headline>
-        <p className="dim">{lacking > 0 ? `The game needs at least ${MIN_PLAYERS} players.` : 'There is no game without a Demon. Give somebody the Imp.'}</p>
+        <p className="dim">{lacking > 0 ? `The game needs at least ${MIN_PLAYERS} players.` : 'There is no game without a Demon. Give somebody one.'}</p>
         {lacking > 0 ? (
           <Cta onClick={() => tabStore.set('players')}>
             Add <em>players</em>
@@ -370,7 +383,7 @@ function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJo
           Step 3: <em>your choices</em>
         </Headline>
         <p>Nobody can look at their character yet.</p>
-        <p className="dim">Up to you: who a Drunk thinks they are, what the Demon may claim, and the red herring. The app has picked, and you can change it.</p>
+        <p className="dim">Up to you: what the Demon may claim, what some learn on the first night, and who somebody thinks they are. The app has picked, and you can change it.</p>
         <div className="actions">
           {who}
           {again}
@@ -462,7 +475,7 @@ function OverDock({ game }: { game: Game }) {
     <>
       <Headline big>{game.win?.team === 'evil' ? 'Evil wins' : 'Good wins'}</Headline>
       <p>
-        {game.win?.reason} {alivePlayers(game).length} of {players(game).length} survived.
+        {game.win?.reason} {survivors(game).length} of {players(game).length} survived.
       </p>
     </>
   );

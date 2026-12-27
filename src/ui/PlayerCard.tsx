@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { ShowCard } from '../game/cards';
-import { TEAM_LABEL, isEvilTeam, roleOf } from '../game/roles';
-import type { RoleId } from '../game/types';
+import { TEAMS, TEAM_LABEL, isEvilTeam, roleOf, teamOf } from '../game/roles';
+import type { Alignment, RoleId } from '../game/types';
 import { Icon, RoleIcon } from './Icon';
 import { SeatRing, roomFor } from './SeatRing';
 
@@ -14,6 +14,7 @@ export interface CardSeat {
   role?: RoleId | null;
   believes?: RoleId | null;
   tokens?: string[];
+  turned?: Alignment | undefined;
 }
 
 interface Props {
@@ -23,6 +24,9 @@ interface Props {
   /** Lets the player tap their choice. Without it they point, and the card shows who the storyteller has picked for them. */
   onPick?: (id: string) => void;
   picked?: readonly string[];
+  /** The same for a character. */
+  onGuess?: (role: RoleId) => void;
+  guess?: RoleId | null;
   /** A copy of the card on the public screen: it reads the same as there, and the storyteller taps for the player. */
   mirror?: boolean;
   /** Names on the ring scale up on a television. */
@@ -51,7 +55,7 @@ const nameOf = (seats: readonly CardSeat[], id: string): string => {
  * The dark card itself. Outlines on black only: no filled areas that would light up a face or a room. And one color for
  * everything, because blue or red would tell the neighbors which side someone is on before they could read a word.
  */
-export function PlayerCard({ card, seats, place, onPick, picked = [], mirror, large }: Props) {
+export function PlayerCard({ card, seats, place, onPick, picked = [], onGuess, guess = null, mirror, large }: Props) {
   const map = (marked: readonly string[], { blocked = [], pickable = false }: { blocked?: readonly string[]; pickable?: boolean } = {}) => (
     <div className="card__map">
       <SeatRing
@@ -171,15 +175,17 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], mirror, la
           </div>
         );
       const chosen = card.picked ?? [];
-      const complete = chosen.length >= card.count;
+      const complete = chosen.length >= card.count || card.pass === true;
       return (
         // Always two lines at the top, so the ring stays put while names come and go.
         <div className="card card--map" data-complete={complete ? '' : undefined}>
           <div className="card__head">
             <p className="caps card__lead">{complete ? 'Is this right?' : card.lead}</p>
             <p className="caps card__names" aria-live="polite">
-              {chosen.length === 0 ? (
-                <i>Point at {card.count === 2 ? 'them' : 'someone'}</i>
+              {card.pass ? (
+                <em>Nobody</em>
+              ) : chosen.length === 0 ? (
+                <i>{card.optional ? 'Or shake your head' : `Point at ${card.count > 1 ? 'them' : 'someone'}`}</i>
               ) : (
                 <>
                   <Names seats={seats} ids={chosen} join=" + " />
@@ -189,6 +195,69 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], mirror, la
             </p>
           </div>
           {map(chosen, { blocked: card.blocked, pickable: onPick !== undefined })}
+        </div>
+      );
+    }
+    case 'guess': {
+      const chosen = onGuess && !mirror ? guess : (card.picked ?? null);
+      const done = chosen !== null || card.pass === true;
+      const who = card.who ? nameOf(seats, card.who) : null;
+      return (
+        <div className="card card--guess" data-complete={done ? '' : undefined} style={castGrid(card.roles.length)}>
+          {onGuess && !mirror ? (
+            // One line that never changes, or the characters would move away from the finger. The button below says who it is.
+            <div className="card__head">
+              <p className="caps card__names">
+                {who ? (
+                  <>
+                    <em>{who}</em> is the…
+                  </>
+                ) : (
+                  card.lead
+                )}
+              </p>
+            </div>
+          ) : (
+            <div className="card__head">
+              <p className="caps card__lead">{done ? 'Is this right?' : card.lead}</p>
+              <p className="caps card__names" aria-live="polite">
+                {card.pass ? (
+                  <em>Not tonight</em>
+                ) : who || chosen ? (
+                  <>
+                    {who && <em>{who}</em>}
+                    {who && <i> is the </i>}
+                    {chosen ? <em>{roleOf(chosen).name}</em> : <i>…</i>}
+                  </>
+                ) : (
+                  <i>{card.optional ? 'Or shake your head' : 'Point at one'}</i>
+                )}
+              </p>
+            </div>
+          )}
+          {/* Together with their own kind, as on a character sheet, but without a word about it. */}
+          <ul className="card__cast">
+            {TEAMS.flatMap((team) => card.roles.filter((id) => teamOf(id) === team)).map((id) => {
+              const face = (
+                <>
+                  <RoleIcon role={id} line={large ? 3.4 : 4.4} />
+                  <span className="caps">{roleOf(id).name}</span>
+                </>
+              );
+              const state = { 'data-marked': id === chosen ? '' : undefined };
+              return (
+                <li key={id}>
+                  {onGuess ? (
+                    <button type="button" {...state} aria-pressed={id === chosen} onClick={() => onGuess(id)}>
+                      {face}
+                    </button>
+                  ) : (
+                    <span {...state}>{face}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       );
     }
@@ -212,6 +281,21 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], mirror, la
   }
 }
 
+/**
+ * The number of columns that leaves the most room for letters, for a space that is so many times as wide as it is high. The
+ * style sheet has the same two limits: Washerwoman has to fit across, and Devil’s Advocate on two lines below its picture.
+ */
+function columnsFor(count: number, shape: number): number {
+  const letters = (columns: number) => Math.min(shape / columns / 7.8, 0.195 / Math.ceil(count / columns));
+  return Array.from({ length: 14 }, (_, i) => i + 1).reduce((best, columns) => (letters(columns) > letters(best) ? columns : best));
+}
+
+/** For the characters on the public screen, lying down and standing up. */
+const castGrid = (count: number): CSSProperties => {
+  const [wide, tall] = [columnsFor(count, 2.7), columnsFor(count, 0.72)];
+  return { '--wide': wide, '--wide-rows': Math.ceil(count / wide), '--tall': tall, '--tall-rows': Math.ceil(count / tall) } as CSSProperties;
+};
+
 /** Smaller type for a long name on the public screen, so that it can be read to its end. */
 export const fitWhole = (name: string): CSSProperties => ({ '--fit': Math.max(0.6, Math.min(1, 8.4 / Math.max(1, name.length))) }) as CSSProperties;
 
@@ -229,8 +313,8 @@ export function Side({ role }: { role: RoleId }) {
 }
 
 /** What is written below a name in the Grimoire: the character, who the Drunk thinks they are, and any reminders. */
-const underName = ({ role, believes, tokens }: CardSeat): [string, string] => [
-  `${role ? roleOf(role).name : ''}${believes ? ` (${roleOf(believes).name})` : ''}`,
+const underName = ({ role, believes, tokens, turned }: CardSeat): [string, string] => [
+  `${role ? roleOf(role).name : ''}${believes ? ` (${roleOf(believes).name})` : ''}${turned ? `, ${turned}` : ''}`,
   tokens?.length ? ` · ${tokens.join(', ')}` : '',
 ];
 

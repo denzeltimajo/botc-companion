@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { act, drawPool, enabledRoles, gameStore, listRole, useGame } from '../../app/store';
-import { assignRole, dealRest, takeAllBack } from '../../game/game';
+import { act, drawPool, enabledRoles, gameStore, listRole, useGame, usePreset } from '../../app/store';
+import { assignRole, dealRest, onlyDemon, takeAllBack } from '../../game/game';
 import { secureRng } from '../../game/random';
-import { roleName, teamOf } from '../../game/roles';
-import { players, seatName } from '../../game/seating';
+import { isDemon, roleName, teamOf } from '../../game/roles';
+import { isMistaken, players, seatName } from '../../game/seating';
 import { drawRunsDry } from '../../game/setup';
 import { ROLE_IDS, type RoleId } from '../../game/types';
 import { Cta, HoldButton, IconButton, Pill } from '../../ui/Controls';
@@ -26,6 +26,7 @@ export function AssignSheet({ onClose, unlocked = false }: { onClose: (finished:
   const [picking, setPicking] = useState<'role' | 'belief' | null>(null);
   const [open, setOpen] = useState(() => unlocked || openStore.get() || everyone.every((s) => s.role === null));
   const row = useRef<HTMLLIElement>(null);
+  const always = onlyDemon(new Set(usePreset().roles));
   const seat = everyone.find((s) => s.id === at) ?? everyone[0];
 
   useEffect(() => {
@@ -43,7 +44,7 @@ export function AssignSheet({ onClose, unlocked = false }: { onClose: (finished:
 
   const name = seatName(game, seat.id);
   const holder = (role: RoleId) => everyone.find((s) => s.role === role && s.id !== seat.id);
-  const cast = ROLE_IDS.filter((id) => id === 'imp' || game.bag.includes(id));
+  const cast = ROLE_IDS.filter((id) => game.bag.includes(id) || (id === always && !game.bag.some(isDemon)));
   const left = cast.filter((id) => !everyone.some((s) => s.role === id));
   const missing = everyone.filter((s) => s.role === null).length;
   // Someone who has a character already can also trade with the others.
@@ -121,7 +122,7 @@ export function AssignSheet({ onClose, unlocked = false }: { onClose: (finished:
         <h3 className="caps">
           {name} <em>is the{seat.role ? ` ${roleName(seat.role)}` : ''}</em>
         </h3>
-        {seat.role === 'drunk' && (
+        {isMistaken(seat) && (
           <div className="line">
             <span className="micro dim">Thinks they are</span>
             <RoleChip role={seat.believes} onClick={() => setPicking('belief')} />
@@ -178,6 +179,7 @@ export function AssignSheet({ onClose, unlocked = false }: { onClose: (finished:
         <RolePicker
           title={`${name} is the…`}
           value={seat.role}
+          more
           note={(role) => (holder(role) ? seatName(game, holder(role)!.id) : null)}
           onClose={() => setPicking(null)}
           onPick={(role) => {

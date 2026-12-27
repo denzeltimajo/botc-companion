@@ -1,13 +1,14 @@
-import { act, asideStore, createStore, enabledRoles, gameStore, realGame, setSettings, settingsStore, showingStore, type MusicLink, type Showing } from '../../app/store';
+import { act, asideStore, createStore, enabledRoles, gameStore, guideConfig, realGame, setSettings, settingsStore, showingStore, type MusicLink, type Showing } from '../../app/store';
 import type { ShowCard } from '../../game/cards';
 import { TOKEN_LABEL } from '../../game/effects';
 import { guideUrl } from '../../game/guideLink';
 import { currentStep, finishStep } from '../../game/game';
-import { blankAnswer, cardsFor, fillAnswer, type Step } from '../../game/night';
+import { blankAnswer, cardsFor, fillAnswer, nightSteps, type Step } from '../../game/night';
 import { toPracticeState, toPublicState } from '../../game/publicState';
 import { secureRng } from '../../game/random';
 import { seatName } from '../../game/seating';
-import type { Answer, TokenKind } from '../../game/types';
+import { roleName } from '../../game/roles';
+import type { Answer, RoleId, TokenKind } from '../../game/types';
 import { tidyTitle } from '../../game/youtube';
 import type { ScreenInfo } from '../../net/protocol';
 import { ScreenLink, type LinkSnapshot } from '../../net/screenLink';
@@ -27,10 +28,7 @@ export const tonightStore = createStore(false);
 
 // The players' guide ----------------------------------------------------------------------------
 
-function currentGuideUrl(): string {
-  const { enabled, tips } = settingsStore.get();
-  return guideUrl({ roles: enabled, tips }, location);
-}
+const currentGuideUrl = (): string => guideUrl(guideConfig(), location);
 
 // The public screen -----------------------------------------------------------------------------
 
@@ -109,15 +107,23 @@ const usesScreen = (): boolean => settingsStore.get().showOn === 'screen' && scr
 
 type Part = NonNullable<Showing['part']>;
 
-const isQuestion = (card: ShowCard): boolean => card.kind === 'choose';
+/** The player has to point at somebody, or at a character. */
+export const isQuestion = (card: ShowCard): boolean => card.kind === 'choose' || card.kind === 'guess';
+
+const isAnswered = (card: ShowCard): boolean =>
+  card.kind === 'choose' ? card.pass === true || (card.picked?.length ?? 0) >= card.count : card.kind === 'guess' ? card.pass === true || card.picked != null : true;
 
 /** The cards of one part of a night step, worked out from the game as it is now. */
 function stepCards(step: Step, part: Part): ShowCard[] {
   const { game } = gameStore.get();
   const answer = game.night.answers[step.key];
-  return cardsFor(game, step, answer)
+  const passed = answer?.pass ? { pass: true as const } : {};
+  const who = answer?.targets[0];
+  return cardsFor(game, step, answer, enabledRoles())
     .filter((card) => isQuestion(card) === (part === 'question'))
-    .map((card) => (card.kind === 'choose' ? { ...card, picked: [...(answer?.targets ?? [])] } : card));
+    .map((card) =>
+      card.kind === 'choose' ? { ...card, picked: [...(answer?.targets ?? [])], ...passed } : card.kind === 'guess' ? { ...card, picked: answer?.role ?? null, ...(who ? { who } : {}), ...passed } : card,
+    );
 }
 
 /**
@@ -131,7 +137,10 @@ export function cardOnScreen(): ShowCard | null {
   const { game } = gameStore.get();
   if (showing.part === 'question' && game.stage === 'night') {
     const step = currentStep(game);
-    return step.key === showing.step ? (stepCards(step, 'question')[showing.index] ?? null) : null;
+    if (step.key !== showing.step) return null;
+    // The next question is up as soon as the one before it has been answered.
+    const questions = stepCards(step, 'question');
+    return questions.find((card) => !isAnswered(card)) ?? questions[questions.length - 1] ?? null;
   }
   return showing.cards[showing.index] ?? null;
 }
@@ -175,7 +184,12 @@ export function closeCard(): void {
 export function editAnswer(step: Step, patch: Partial<Answer>, refill: boolean, label = 'Change answer'): void {
   act(label, (game) => {
     const next = { ...(game.night.answers[step.key] ?? blankAnswer()), ...patch };
-    game.night.answers[step.key] = refill ? fillAnswer(game, step, next, enabledRoles(), secureRng) : next;
+    game.night.answers[step.key] = next;
+    if (!refill) return;
+    // Whoever chooses the Goon is drunk from that moment on, and no longer learns the truth.
+    const now = nightSteps(game).find((s) => s.key === step.key) ?? step;
+    if (now.impaired !== step.impaired) next.truthful = !now.impaired;
+    game.night.answers[step.key] = fillAnswer(game, now, next, enabledRoles(), secureRng);
   });
 }
 
@@ -185,12 +199,24 @@ export function editAnswer(step: Step, patch: Partial<Answer>, refill: boolean, 
  */
 export function pickTargets(step: Step, targets: string[]): void {
   const { game } = gameStore.get();
-  editAnswer(step, { targets }, true, targets.length > 0 ? `Choose ${targets.map((id) => seatName(game, id)).join(' and ')}` : 'Clear the choice');
+  editAnswer(step, { targets, pass: false }, true, targets.length > 0 ? `Choose ${targets.map((id) => seatName(game, id)).join(' and ')}` : 'Clear the choice');
+  if (usesScreen()) showStep(step, 'question');
+}
+
+/** The same for a character they point at. */
+export function pickGuess(step: Step, role: RoleId): void {
+  editAnswer(step, { role, pass: false }, true, `Choose the ${roleName(role)}`);
+  if (usesScreen()) showStep(step, 'question');
+}
+
+/** They shake their head: nobody tonight. */
+export function passTonight(step: Step): void {
+  editAnswer(step, { targets: [], role: null, pass: true }, true, 'Nobody tonight');
   if (usesScreen()) showStep(step, 'question');
 }
 
 /** A choice nobody made: drawn at random, or cleared again. Only touches the public screen if this player is already looking at it. */
-export function setTargets(step: Step, targets: string[], label: string): void {
-  editAnswer(step, { targets }, true, label);
+export function setTargets(step: Step, targets: string[], label: string, role: RoleId | null = null): void {
+  editAnswer(step, { targets, role, pass: false }, true, label);
   if (showingStore.get()?.on === 'screen' && showingStore.get()?.step === step.key) showStep(step, 'question');
 }

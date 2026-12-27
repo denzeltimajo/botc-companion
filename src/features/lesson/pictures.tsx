@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { PictureId } from '../../game/lessons';
-import { ROLES, TEAM_LABEL } from '../../game/roles';
-import type { RoleId, Team } from '../../game/types';
+import { TEAM_LABEL, teamOf } from '../../game/roles';
+import { TB_IDS, type RoleId, type Team } from '../../game/types';
 import { Icon, RoleIcon, type IconName } from '../../ui/Icon';
 import { Burst } from '../../ui/Type';
 
@@ -82,7 +82,7 @@ function Everyone() {
         <div className="faces">
           {Array.from({ length: 6 }, (_, i) => (
             <span key={i} className="faces__one" style={{ '--i': i } as React.CSSProperties}>
-              <span className="faces__side" key={roles?.[i] ?? '?'} data-team={roles ? ROLES.find((r) => r.id === roles[i])!.team : undefined}>
+              <span className="faces__side" key={roles?.[i] ?? '?'} data-team={roles ? teamOf(roles[i]!) : undefined}>
                 {roles ? <RoleIcon role={roles[i]!} line={4} /> : <b className="numeral">?</b>}
               </span>
             </span>
@@ -115,8 +115,9 @@ const Kind = ({ team }: { team: Team }) => (
       <em>{ABOUT[team]}</em>
     </p>
     <div className="kind__faces">
-      {ROLES.filter((r) => r.team === team).map((r, i) => (
-        <RoleIcon key={r.id} role={r.id} line={team === 'demon' ? 3 : 4.6} className={`kind__${i % 3}`} />
+      {/* An example is enough, and these are the ones that new players meet first. */}
+      {TB_IDS.filter((id) => teamOf(id) === team).map((id, i) => (
+        <RoleIcon key={id} role={id} line={team === 'demon' ? 3 : 4.6} className={`kind__${i % 3}`} />
       ))}
     </div>
   </div>

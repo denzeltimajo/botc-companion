@@ -2,12 +2,12 @@ import type { ShowCard } from '../cards';
 import { execute } from '../day';
 import { killSeat } from '../effects';
 import { createGame, newSeat, settleSecrets, startNight } from '../game';
-import { blankAnswer, cardsFor, choiceOf, fillAnswer, nightSteps, randomTargets, type Step } from '../night';
+import { blankAnswer, cardsFor, choiceOf, commitStep, fillAnswer, nightSteps, randomTargets, type Step } from '../night';
 import { pick, seededRng, shuffle, type Rng } from '../random';
-import { roleName } from '../roles';
+import { editionOf, isDemon, roleName } from '../roles';
 import { players, seatById, seatName } from '../seating';
 import { EVIL_INFO_FROM, MAX_PLAYERS, MIN_PLAYERS, generateBag } from '../setup';
-import { ROLE_IDS, type Game, type RoleId } from '../types';
+import type { Game, RoleId } from '../types';
 import type { Chair, Play, Slide, WakeScene } from './scene';
 
 /**
@@ -16,7 +16,8 @@ import type { Chair, Play, Slide, WakeScene } from './scene';
  * ones that will come up later.
  */
 
-const ALL: ReadonlySet<RoleId> = new Set(ROLE_IDS);
+/** A character is practiced among those it was published with, which everybody at the table will see again. */
+const company = (role: RoleId): ReadonlySet<RoleId> => new Set(editionOf(role).roles);
 const NAMES = ['Ana', 'Ben', 'Cleo', 'Dana', 'Eli', 'Farah', 'Gus'];
 
 /** What the Drunk believes in, in a practice night. */
@@ -31,7 +32,7 @@ export function practiceTable(chairs: readonly Chair[]): readonly Chair[] {
 /** One time the storyteller wakes this character. */
 interface Wake {
   night: 1 | 2;
-  step: 'minions' | 'demon' | 'become' | 'role';
+  step: 'minions' | 'demon' | 'fooled' | 'become' | 'turned' | 'role';
 }
 const first = (...steps: Array<Wake['step']>): Wake[] => steps.map((step) => ({ night: 1, step }));
 const later = (...steps: Array<Wake['step']>): Wake[] => steps.map((step) => ({ night: 2, step }));
@@ -53,30 +54,53 @@ const WAKES: Partial<Record<RoleId, Wake[]>> = {
   scarletwoman: [...first('minions'), ...later('become')],
   baron: first('minions'),
   imp: [...first('demon'), ...later('role')],
+
+  grandmother: first('role'),
+  sailor: first('role'),
+  chambermaid: first('role'),
+  exorcist: later('role'),
+  innkeeper: later('role'),
+  gambler: later('role'),
+  courtier: first('role'),
+  professor: later('role'),
+  goon: later('turned'),
+  lunatic: [...first('fooled'), ...later('role')],
+  godfather: [...first('minions', 'role'), ...later('role')],
+  devilsadvocate: first('minions', 'role'),
+  assassin: [...first('minions'), ...later('role')],
+  mastermind: first('minions'),
+  zombuul: [...first('demon'), ...later('role')],
+  pukka: first('demon', 'role'),
+  shabaloth: [...first('demon'), ...later('role')],
+  po: [...first('demon'), ...later('role')],
 };
 
 /** Characters the storyteller wakes at some point, for any reason. */
 export const wakesUp = (role: RoleId): boolean => role in WAKES;
 
+/** Who has to be there as well, so that there is something to see. A Baron brings the Librarian an Outsider. */
+const WITH: Partial<Record<RoleId, RoleId[]>> = { librarian: ['baron'], godfather: ['moonchild'], professor: ['chambermaid'] };
+
 /** Everybody gets a character at random, except whoever plays the one being practiced. */
 function deal(role: RoleId, play: Play, chairs: readonly Chair[]): { game: Game; actor: string } {
   const rng = seededRng(play.seed);
+  const all = company(role);
   const game = createGame(chairs.map(({ id, name, empty }) => ({ ...newSeat(empty ? 'empty' : 'player', name), id })));
   const everyone = players(game);
   const actor = everyone.find((s) => s.id === play.actor) ?? everyone[0]!;
   // Everybody needs somebody to find: the Librarian an Outsider, which a Baron brings, and the others a Townsfolk, which the
   // Baron would take away from a small table. Nobody else holds what the Drunk believes in.
-  const pool = new Set(ROLE_IDS.filter((id) => id !== 'drunk' && id !== 'baron' && (role !== 'drunk' || id !== BELIEF)));
-  const chosen: RoleId[] = role === 'librarian' ? [role, 'baron'] : [role];
+  const pool = new Set([...all].filter((id) => id !== 'drunk' && id !== 'baron' && (role !== 'drunk' || id !== BELIEF)));
+  const chosen: RoleId[] = [role, ...(WITH[role] ?? [])];
   const bag = shuffle(
-    generateBag(everyone.length, pool, rng, { chosen, believable: ALL }).filter((id) => id !== role),
+    generateBag(everyone.length, pool, rng, { chosen, believable: all }).filter((id) => id !== role),
     rng,
   );
   for (const seat of everyone) seat.role = seat === actor ? role : bag.shift()!;
   if (role === 'drunk') actor.believes = BELIEF;
   // A small table can see how the evil team meets as well, even though the storyteller decides whether it will.
   game.tellEvil = true;
-  settleSecrets(game, ALL, rng);
+  settleSecrets(game, all, rng);
   for (const seat of everyone) seat.told = seat.believes ?? seat.role;
   return { game, actor: actor.id };
 }
@@ -86,11 +110,22 @@ function secondNight(role: RoleId, actor: string, night: Game, rng: Rng): Game {
   const game = structuredClone(night);
   game.stage = 'day';
   const others = players(game).filter((s) => s.id !== actor);
+  const holder = (id: RoleId) => others.find((s) => s.role === id)!.id;
   // Nobody whose execution would end the game.
   if (role === 'undertaker') execute(game, pick(others.filter((s) => s.role !== 'imp' && s.role !== 'saint'), rng)!.id, 'vote');
-  if (role === 'scarletwoman') execute(game, others.find((s) => s.role === 'imp')!.id, 'vote');
-  startNight(game, ALL, rng);
+  if (role === 'scarletwoman') execute(game, holder('imp'), 'vote');
+  if (role === 'godfather') execute(game, holder('moonchild'), 'vote', false);
+  if (role === 'professor') execute(game, holder('chambermaid'), 'vote', false);
+  startNight(game, company(role), rng);
   if (role === 'ravenkeeper') killSeat(game, actor);
+  if (role === 'goon') {
+    // The Demon is the first to choose them, or whoever wakes before.
+    const demon = nightSteps(game).find((s) => s.type === 'role' && isDemon(s.role));
+    if (demon) {
+      game.night.answers[demon.key] = { ...blankAnswer(), targets: [actor] };
+      commitStep(game, demon);
+    }
+  }
   return game;
 }
 
@@ -100,6 +135,9 @@ function wordsFor(role: RoleId, step: Step, card: ShowCard): string {
   if (step.type === 'demon')
     return card.kind === 'roles' ? 'Nobody has these three characters. The Demon can safely pretend to be one of them.' : 'On the first night I wake the Demon and show them who their Minions are.';
   if (step.type === 'become') return 'The Demon was executed, so the Scarlet Woman takes over. That night I wake them and show them this.';
+  if (step.type === 'fooled')
+    return card.kind === 'roles' ? 'And three characters they could pretend to be. A Lunatic sees exactly what a Demon sees.' : 'The Lunatic thinks they are the Demon, so I wake them like one. These players are not really their Minions.';
+  if (step.type === 'turned') return 'Tonight the Demon was the first to choose the Goon. The Goon survives, but is evil now, so I wake them and show them this.';
   if (card.kind === 'choose')
     return {
       fortuneteller: 'Open your eyes and point at two players. You may even point at yourself. I tap them, and the screen marks them.',
@@ -108,7 +146,26 @@ function wordsFor(role: RoleId, step: Step, card: ShowCard): string {
       butler: 'Open your eyes and point at the player who will be your master tomorrow. It cannot be yourself.',
       poisoner: 'Open your eyes and point at the player you want to poison. Their ability stops working until tomorrow evening.',
       imp: 'From the second night on, open your eyes and point at the player you want to kill.',
+
+      sailor: 'Open your eyes and point at a living player. One of you two will be drunk until tomorrow evening, and I decide who.',
+      chambermaid: 'Open your eyes and point at two living players. I tap them, and then show you how many of them were awake tonight.',
+      exorcist: 'Open your eyes and point at a player. If it is the Demon, they do nothing tonight. Tomorrow you have to choose somebody else.',
+      innkeeper: 'Open your eyes and point at two players. Neither can die tonight, but one of them will be drunk.',
+      gambler: 'Open your eyes and point at a player. After that you point at the character you think they are.',
+      professor: 'Open your eyes and point at somebody who is dead, or shake your head if you would rather wait. You can do this once.',
+      lunatic: 'Every night the Lunatic is asked whom they want to kill. The real Demon is shown whom they chose, and nothing else happens.',
+      godfather: 'Today an Outsider was executed. That is why I wake the Godfather, who points at a player to kill.',
+      devilsadvocate: 'Open your eyes and point at the player who will survive if they are executed tomorrow.',
+      assassin: 'Open your eyes and point at the player you want to kill, or shake your head to wait. You can do this once, and nothing protects them.',
+      zombuul: 'Nobody died today, so I wake the Zombuul. Open your eyes and point at the player you want to kill.',
+      pukka: 'Open your eyes and point at a player. They are poisoned from now on, and tomorrow night they die.',
+      shabaloth: 'From the second night on, open your eyes and point at two players you want to kill.',
+      po: 'Open your eyes and point at a player you want to kill. Or shake your head, and tomorrow you choose three.',
     }[role as 'imp'];
+  if (card.kind === 'guess')
+    return role === 'courtier'
+      ? 'Open your eyes and point at a character, or shake your head to wait. Whoever has it will be drunk for three nights and days.'
+      : 'Now point at the character you think they are. If you are wrong, you die tonight. I will not tell you.';
   switch (role) {
     case 'washerwoman':
     case 'librarian':
@@ -126,6 +183,12 @@ function wordsFor(role: RoleId, step: Step, card: ShowCard): string {
       return card.kind === 'role' ? 'Open your eyes. This is the character of the player who was executed today.' : '';
     case 'ravenkeeper':
       return 'This is the character of the player you pointed at. You may tell everyone in the morning.';
+    case 'grandmother':
+      return 'Open your eyes. This player is your grandchild, and this is who they are. If the Demon kills them, you die as well.';
+    case 'chambermaid':
+      return 'This is how many of the two were woken tonight because of their own character. You are not told which.';
+    case 'godfather':
+      return 'Open your eyes. These are the Outsiders in this game. You are not told who has them.';
     case 'spy':
       return 'Open your eyes. This is the Grimoire, and it shows who everybody is. Take your time. For this practice all characters are made up.';
     default:
@@ -139,7 +202,7 @@ export function wakeSlides(role: RoleId, play: Play, chairs: readonly Chair[]): 
   if (!wakes) return [];
   const rng = seededRng(play.seed * 31 + play.round);
   const { game: table, actor } = deal(role, play, practiceTable(chairs));
-  startNight(table, ALL, rng);
+  startNight(table, company(role), rng);
   const nights: Record<Wake['night'], Game> = { 1: table, 2: wakes.some((w) => w.night === 2) ? secondNight(role, actor, table, rng) : table };
 
   const small = players(table).length < EVIL_INFO_FROM;
@@ -161,15 +224,16 @@ export function wakeSlides(role: RoleId, play: Play, chairs: readonly Chair[]): 
     const cards = cardsOf(game, step, play, rng);
     cards.forEach((card, c) => {
       const last = c === cards.length - 1;
-      const asks = card.kind === 'choose';
+      const asks = card.kind === 'choose' || card.kind === 'guess';
       const tune = asks || step.type !== 'role' ? undefined : tuneOf(role, card);
       slides.push({
         id: `wake-${slides.length}`,
         title: asks ? `The screen asks ${name}` : `The screen shows ${name}`,
-        say: `${wordsFor(role, step, card)}${small && (step.type === 'minions' || step.type === 'demon') && c === 0 ? ' With fewer than seven players that only happens if I decide so.' : ''}`,
-        next: asks ? (last ? 'Back to sleep' : 'Show result') : last ? 'Back to sleep' : 'Next',
+        say: `${wordsFor(role, step, card)}${small && (step.type === 'minions' || step.type === 'demon' || step.type === 'fooled') && c === 0 ? ' With fewer than seven players that only happens if I decide so.' : ''}`,
+        next: last ? 'Back to sleep' : !asks || cards[c + 1]!.kind === 'guess' ? 'Next' : 'Show result',
         scene: { kind: 'wake', role, game, actor, card, ...(tune ? { tune } : {}) },
-        ...(asks ? { pick: { count: card.count as 1 | 2, blocked: card.blocked, hint: `Tap who ${name} points at` } } : {}),
+        ...(card.kind === 'choose' ? { pick: { count: card.count as 1 | 2 | 3, blocked: card.blocked, hint: `Tap who ${name} points at`, ...(card.optional ? { optional: true as const } : {}) } } : {}),
+        ...(card.kind === 'guess' ? { pick: { count: 1 as const, blocked: [], hint: `Tap the character ${name} points at`, roles: card.roles, ...(card.optional ? { optional: true as const } : {}) } } : {}),
       });
     });
   });
@@ -181,26 +245,35 @@ function opening(role: RoleId, game: Game, actor: string): string {
   const name = seatName(game, actor);
   if (role === 'undertaker') return `Today ${seatName(game, game.day.execution?.seat)} was executed. Now it is night. Everyone, close your eyes.`;
   if (role === 'ravenkeeper') return `Everyone, close your eyes. Tonight the Demon kills ${name}, who is the Ravenkeeper.`;
+  if (role === 'professor') return `Today ${seatName(game, game.day.execution?.seat)} was executed. Now it is night. Everyone, close your eyes.`;
+  if (role === 'goon') return `Everyone, close your eyes. Tonight the Demon is the first to choose ${name}, who is the Goon.`;
   return 'It is night. Everyone, close your eyes. Nobody says a word.';
 }
 
 /** The cards of a real night, with the storyteller's own choices on them. */
 function cardsOf(game: Game, step: Step, play: Play, rng: Rng): ShowCard[] {
   if (step.type !== 'role') return cardsFor(game, step, undefined);
-  const choice = choiceOf(step);
+  const choice = choiceOf(game, step);
+  const role = step.role!;
+  const all = company(role);
   // As long as nobody has pointed, the answer behind the question is about somebody at random.
-  const targets = !choice ? [] : play.picks.length >= choice.count ? play.picks.slice(0, choice.count) : randomTargets(game, step, rng);
-  const answer = fillAnswer(game, step, { ...blankAnswer(), truthful: !step.impaired, registers: { recluse: false, spy: false }, targets }, ALL, rng);
+  const targets = !choice || choice.count === 0 ? [] : play.pass ? [] : play.picks.length >= choice.count ? play.picks.slice(0, choice.count) : randomTargets(game, step, rng);
+  const answer = fillAnswer(game, step, { ...blankAnswer(), truthful: !step.impaired, registers: { recluse: false, spy: false }, targets }, all, rng);
+  if (choice?.guess) answer.role = play.guess;
   if (play.yes !== null && answer.yes !== null) answer.yes = play.yes;
   if (play.number !== null && answer.number !== null) answer.number = play.number;
-  return cardsFor(game, step, answer).map((card) => (card.kind === 'choose' ? { ...card, picked: [...play.picks] } : card));
+  const passed = play.pass ? { pass: true as const } : {};
+  return cardsFor(game, step, answer, all).map((card) =>
+    card.kind === 'choose' ? { ...card, picked: [...play.picks], ...passed } : card.kind === 'guess' ? { ...card, picked: play.guess, ...(targets[0] ? { who: targets[0] } : {}), ...passed } : card,
+  );
 }
 
 function tuneOf(role: RoleId, card: ShowCard): WakeScene['tune'] {
   if (card.kind === 'yesno') return { kind: 'yes', yes: card.yes };
   if (role === 'librarian') return { kind: 'other' };
+  if (role === 'godfather') return undefined;
   if (card.kind === 'number') return { kind: 'number', n: card.n, max: role === 'chef' ? 3 : 2 };
-  return role === 'washerwoman' || role === 'investigator' || role === 'undertaker' ? { kind: 'other' } : undefined;
+  return role === 'washerwoman' || role === 'investigator' || role === 'undertaker' || role === 'grandmother' ? { kind: 'other' } : undefined;
 }
 
 /** Everybody who can be tapped at the practice table. */

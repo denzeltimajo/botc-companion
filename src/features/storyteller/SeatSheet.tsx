@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { act, enabledRoles, listRole, useGame } from '../../app/store';
+import { act, enabledRoles, listRole, useGame, usePreset } from '../../app/store';
 import { meaningOf } from '../../game/coach';
-import { TOKEN_LABEL, placeToken, reviveSeat } from '../../game/effects';
+import { TOKEN_LABEL, feign, killSeat, placeToken, reviveSeat } from '../../game/effects';
 import { assignRole, dieByHand, markTold, setHerring } from '../../game/game';
 import { secureRng } from '../../game/random';
 import { roleName } from '../../game/roles';
-import { players, seatById, seatName } from '../../game/seating';
+import { actingRole, holds, isAlive, isMistaken, players, seatById, seatName, sideOf } from '../../game/seating';
 import type { RoleId, TokenKind } from '../../game/types';
 import { HoldButton, IconButton, Pill, Segments, Sheet, Switch } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
@@ -15,7 +15,8 @@ import { BeliefPicker } from './pickers';
 import { MarkIcon, RoleChip, markTitle } from './marks';
 import { showCards } from './session';
 
-const ADDABLE: Array<{ kind: TokenKind; source: RoleId }> = [
+/** `nights` is how long it lasts, for signs that do not come off by themselves in the evening. */
+const ADDABLE: Array<{ kind: TokenKind; source: RoleId; nights?: number }> = [
   { kind: 'poisoned', source: 'poisoner' },
   { kind: 'protected', source: 'monk' },
   { kind: 'herring', source: 'fortuneteller' },
@@ -23,6 +24,23 @@ const ADDABLE: Array<{ kind: TokenKind; source: RoleId }> = [
   { kind: 'spent', source: 'virgin' },
   { kind: 'spent', source: 'slayer' },
   { kind: 'newdemon', source: 'scarletwoman' },
+
+  { kind: 'poisoned', source: 'pukka' },
+  { kind: 'drunk', source: 'sailor', nights: 1 },
+  { kind: 'drunk', source: 'innkeeper', nights: 1 },
+  { kind: 'drunk', source: 'courtier', nights: 3 },
+  { kind: 'drunk', source: 'goon', nights: 1 },
+  { kind: 'drunk', source: 'minstrel', nights: 2 },
+  { kind: 'safe', source: 'innkeeper' },
+  { kind: 'exorcised', source: 'exorcist', nights: 1 },
+  { kind: 'pardoned', source: 'devilsadvocate', nights: 1 },
+  { kind: 'grandchild', source: 'grandmother' },
+  { kind: 'gossiped', source: 'gossip' },
+  { kind: 'cursed', source: 'moonchild' },
+  { kind: 'spent', source: 'courtier' },
+  { kind: 'spent', source: 'professor' },
+  { kind: 'spent', source: 'fool' },
+  { kind: 'spent', source: 'assassin' },
 ];
 
 /** Everything about one player. The private half stays shut by day until it is held open. */
@@ -33,6 +51,7 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
   const [picking, setPicking] = useState<'role' | 'belief' | null>(null);
   const [about, setAbout] = useState(false);
   const [note, setNote] = useState('');
+  const { roles: list } = usePreset();
   // Someone without a character has nothing to hide, which keeps recording a hand-drawn bag quick.
   const [blank] = useState(seat?.role == null);
   if (!seat) return null;
@@ -47,6 +66,7 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
       <RolePicker
         title={`${name} is the…`}
         value={seat.role}
+        more
         note={(role) => (holder(role) ? seatName(game, holder(role)!.id) : null)}
         onClose={() => setPicking(null)}
         onPick={(role) => {
@@ -59,7 +79,17 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
   if (picking === 'belief') return <BeliefPicker id={id} onClose={() => setPicking(null)} />;
 
   // By day, what the town has been told. An unannounced death must not show here either.
-  const alive = open ? seat.alive : !seat.shownDead;
+  const alive = open ? isAlive(seat) : !seat.shownDead;
+  // A Zombuul can also be somewhere in between.
+  const life = open && seat.feigns ? 'undead' : alive ? 'alive' : 'dead';
+  const die = (g: typeof game, as: string) => {
+    if (as === 'alive') reviveSeat(g, id);
+    else if (as === 'undead') {
+      if (!seat.alive) reviveSeat(g, id);
+      feign(g, id);
+    } else if (seat.role === 'zombuul') killSeat(g, id);
+    else dieByHand(g, id, enabledRoles(), secureRng);
+  };
 
   return (
     <Sheet title={name} onClose={onClose} theme={theme}>
@@ -67,14 +97,13 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
         <section className="stack">
           <Segments
             label="Alive or dead"
-            value={alive ? 'alive' : 'dead'}
+            value={life}
             options={[
               { value: 'alive', label: 'Alive' },
+              ...(open && seat.role === 'zombuul' ? [{ value: 'undead', label: 'Seems dead' }] : []),
               { value: 'dead', label: 'Dead' },
             ]}
-            onChange={(value) =>
-              act(value === 'dead' ? `${name} dies` : `${name} lives`, (g) => (value === 'dead' ? dieByHand(g, id, enabledRoles(), secureRng) : reviveSeat(g, id)))
-            }
+            onChange={(value) => act(value === 'alive' ? `${name} lives` : `${name} dies`, (g) => die(g, value))}
           />
           {!alive && (
             <Switch
@@ -100,7 +129,7 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
               <Pill
                 icon="phone"
                 onClick={() => {
-                  const shown = seat.role === 'drunk' ? seat.believes : seat.role;
+                  const shown = actingRole(seat);
                   if (shown) showCards([{ kind: 'role', lead: 'You are the', role: shown, own: true }], { viewer: id });
                   act(null, (g) => markTold(g, id));
                   onClose();
@@ -115,11 +144,27 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
               <Icon name="help" /> <span>What the {roleName(seat.role)} does</span>
             </button>
           )}
-          {seat.role === 'drunk' && (
+          {isMistaken(seat) && (
             <div className="line">
               <span className="micro dim">Thinks they are</span>
               <RoleChip role={seat.believes} onClick={() => setPicking('belief')} />
             </div>
+          )}
+
+          {seat.role === 'goon' && (
+            <Switch
+              checked={sideOf(seat) === 'evil'}
+              onChange={(on) =>
+                act(on ? 'The Goon is evil' : 'The Goon is good', (g) => {
+                  const goon = seatById(g, id)!;
+                  if (on) goon.turned = 'evil';
+                  else delete goon.turned;
+                })
+              }
+              note="Whose side they are on now. The app changes it when somebody chooses them."
+            >
+              On the evil side
+            </Switch>
           )}
 
           {seat.tokens.length > 0 && <h3 className="micro dim">Signs</h3>}
@@ -131,7 +176,7 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
                     <MarkIcon token={token} />
                     <span>
                       {markTitle(token)}
-                      <small>{meaningOf(token)}</small>
+                      <small>{meaningOf(token, holds(game, token))}</small>
                     </span>
                   </span>
                   <IconButton
@@ -150,15 +195,15 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
           )}
           <p className="micro dim">Add a sign</p>
           <div className="names">
-            {ADDABLE.map(({ kind, source }) => (
+            {ADDABLE.filter(({ source }) => list.includes(source) || players(game).some((s) => s.role === source)).map(({ kind, source, nights }) => (
               <Pill
                 key={`${kind}${source}`}
                 onClick={() =>
-                  act(`Add ${TOKEN_LABEL[kind].toLowerCase()}`, (g) => (kind === 'herring' ? setHerring(g, id) : placeToken(g, id, kind, source)))
+                  act(`Add ${TOKEN_LABEL[kind].toLowerCase()}`, (g) => (kind === 'herring' ? setHerring(g, id) : placeToken(g, id, kind, source, nights ? { until: g.cycle + nights } : {})))
                 }
               >
                 <MarkIcon token={{ kind, source }} /> {TOKEN_LABEL[kind]}
-                {kind === 'spent' && ` · ${roleName(source)}`}
+                {(kind === 'spent' || kind === 'drunk') && ` · ${roleName(source)}`}
               </Pill>
             ))}
           </div>

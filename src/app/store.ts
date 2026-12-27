@@ -1,10 +1,15 @@
 import { produce, setAutoFreeze } from 'immer';
 import { useSyncExternalStore } from 'react';
 import type { ShowCard } from '../game/cards';
-import { createGame, keepTold } from '../game/game';
+import { createGame, followList, keepTold } from '../game/game';
+import type { GuideConfig } from '../game/guideLink';
 import { savedMusic, savedVolumes } from '../game/music';
+import { DEFAULT_PRESET, OFFICIAL, freeName, inOrder, isOfficial, sameRoles, type Preset } from '../game/presets';
+import { PRACTICE_LIST } from '../game/practice';
 import { defaultControls, type ScreenControls } from '../game/publicState';
-import { ROLE_IDS, type Game, type RoleId } from '../game/types';
+import { secureRng, uid } from '../game/random';
+import { isDemon, isRole } from '../game/roles';
+import type { Game, RoleId } from '../game/types';
 import { videoOf } from '../game/youtube';
 
 setAutoFreeze(true);
@@ -160,7 +165,11 @@ export interface MusicLink {
 }
 
 export interface Settings {
-  /** Characters in this game as far as the players know: the ones listed in their guide. */
+  /** Which set of characters is used. Everything about characters is about these, and leaves out all others. */
+  preset: string;
+  /** The storyteller's own sets. The ones that come with the app are not in here. */
+  presets: Preset[];
+  /** Characters in this game as far as the players know: the ones of the set that are listed in their guide. */
   enabled: RoleId[];
   /** Characters the storyteller has quietly left out of the random draw. Players still see them in the guide. */
   leftOut: RoleId[];
@@ -190,7 +199,9 @@ export interface Settings {
 const SETTINGS_KEY = 'belfry.settings';
 
 const defaultSettings = (): Settings => ({
-  enabled: [...ROLE_IDS],
+  preset: DEFAULT_PRESET.id,
+  presets: [],
+  enabled: [...DEFAULT_PRESET.roles],
   leftOut: [],
   tips: true,
   lookAgain: true,
@@ -205,15 +216,32 @@ const defaultSettings = (): Settings => ({
   toured: false,
 });
 
+/** Characters may have been renamed or added since it was saved. */
+function savedPreset(value: unknown): Preset[] {
+  if (!isObject(value) || typeof value.id !== 'string' || typeof value.name !== 'string' || !Array.isArray(value.roles) || isOfficial(value.id)) return [];
+  return [{ ...(value as unknown as Preset), roles: inOrder(value.roles.filter(isRole)) }];
+}
+
+const onList = (list: readonly RoleId[], saved: unknown): RoleId[] => (Array.isArray(saved) ? list.filter((id) => saved.includes(id)) : [...list]);
+
+/** There is no game without a Demon, so at least one stays, whatever is switched off. */
+const keepDemon = (list: readonly RoleId[], chosen: readonly RoleId[]): RoleId[] => (chosen.some(isDemon) ? [...chosen] : inOrder([...chosen, ...list.filter(isDemon)]));
+
 function loadSettings(): Settings {
   const base = defaultSettings();
   const saved = read(SETTINGS_KEY, (v): v is Partial<Settings> => isObject(v));
   if (!saved) return base;
+  const presets = Array.isArray(saved.presets) ? saved.presets.flatMap(savedPreset) : base.presets;
+  // Older versions only had Trouble Brewing, and did not say so.
+  const { id: preset, roles } = [...OFFICIAL, ...presets].find((p) => p.id === saved.preset) ?? DEFAULT_PRESET;
+  const leftOut = Array.isArray(saved.leftOut) ? onList(roles, saved.leftOut) : base.leftOut;
   return {
     ...base,
     ...saved,
-    enabled: Array.isArray(saved.enabled) ? ROLE_IDS.filter((id) => saved.enabled!.includes(id) || id === 'imp') : base.enabled,
-    leftOut: Array.isArray(saved.leftOut) ? ROLE_IDS.filter((id) => saved.leftOut!.includes(id) && id !== 'imp') : base.leftOut,
+    preset,
+    presets,
+    enabled: keepDemon(roles, onList(roles, saved.enabled)),
+    leftOut: roles.filter(isDemon).every((id) => leftOut.includes(id)) ? leftOut.filter((id) => !isDemon(id)) : leftOut,
     links: Array.isArray(saved.links) ? saved.links.filter((l) => isObject(l) && typeof l.id === 'string' && typeof l.name === 'string' && videoOf(l.id) !== null) : base.links,
     controls: { ...base.controls, ...saved.controls, music: savedMusic(saved.controls), volumes: savedVolumes(saved.controls), timer: null },
   };
@@ -233,19 +261,24 @@ export function setControls(patch: Partial<ScreenControls>): void {
 export const useSettings = <S>(select: (settings: Settings) => S): S => settingsStore.use(select);
 
 let enabledCache: { list: RoleId[]; set: ReadonlySet<RoleId> } | null = null;
-/** The enabled characters as a set. Stable while the list does not change. */
+/** The characters in the players' guide as a set. Stable while the list does not change. */
 export function enabledRoles(): ReadonlySet<RoleId> {
+  // The invented table has characters of its own.
+  if (asideStore.get()) return PRACTICE_LIST;
   const list = settingsStore.get().enabled;
   if (enabledCache?.list !== list) enabledCache = { list, set: new Set(list) };
   return enabledCache!.set;
 }
 
-export function toggleRole(id: RoleId): void {
-  // There is only one Demon, so it cannot be switched off.
-  if (id === 'imp') return;
-  const { enabled } = settingsStore.get();
-  setSettings({ enabled: ROLE_IDS.filter((r) => (r === id ? !enabled.includes(r) : enabled.includes(r))) });
+/** What the players' guide is about, for its link. A set of the storyteller's own has a name of its own. */
+export function guideConfig(): GuideConfig {
+  const { enabled, tips } = settingsStore.get();
+  const { id, name } = currentPreset();
+  return { roles: enabled, tips, ...(isOfficial(id) ? {} : { name }) };
 }
+
+/** Whether taking these away would leave no Demon among the others. */
+const lastDemon = (list: readonly RoleId[], ids: readonly RoleId[]): boolean => !list.some((id) => isDemon(id) && !ids.includes(id));
 
 /** Characters the random draw may use. */
 export function drawPool(): ReadonlySet<RoleId> {
@@ -256,13 +289,85 @@ export function drawPool(): ReadonlySet<RoleId> {
 /** Lets characters into the random draw, or leaves them out. Letting in one that is switched off in the guide switches it on. */
 export function allowRoles(ids: readonly RoleId[], allowed: boolean): void {
   const { enabled, leftOut } = settingsStore.get();
-  // There is only one Demon, so it is always in.
-  const changes = (id: RoleId) => ids.includes(id) && id !== 'imp';
-  setSettings({
-    leftOut: ROLE_IDS.filter((id) => (changes(id) ? !allowed : leftOut.includes(id))),
-    enabled: allowed ? ROLE_IDS.filter((id) => enabled.includes(id) || changes(id)) : enabled,
-  });
+  const list = currentPreset().roles;
+  if (allowed) setSettings({ leftOut: leftOut.filter((id) => !ids.includes(id)), enabled: list.filter((id) => enabled.includes(id) || ids.includes(id)) });
+  else if (!ids.some(isDemon) || !lastDemon([...drawPool()], ids)) setSettings({ leftOut: list.filter((id) => leftOut.includes(id) || ids.includes(id)) });
 }
+
+/** Shows characters in the players' guide, or takes them out of it. */
+export function listRoles(ids: readonly RoleId[], listed: boolean): void {
+  const { enabled } = settingsStore.get();
+  if (!listed && ids.some(isDemon) && lastDemon(enabled, ids)) return;
+  const next = currentPreset().roles.filter((r) => (ids.includes(r) ? listed : enabled.includes(r)));
+  if (next.length !== enabled.length) setSettings({ enabled: next });
+}
+
+/** Lists a character that is about to be in the game. One that is not in the set at all is added to it. */
+export function listRole(id: RoleId): void {
+  if (!currentPreset().roles.includes(id)) changePreset([id], true);
+  listRoles([id], true);
+}
+
+// Sets of characters ----------------------------------------------------------------------------
+
+export const allPresets = ({ presets }: Pick<Settings, 'presets'> = settingsStore.get()): Preset[] => [...OFFICIAL, ...presets];
+/** The set in use. */
+export const currentPreset = (settings: Settings = settingsStore.get()): Preset => allPresets(settings).find((p) => p.id === settings.preset) ?? DEFAULT_PRESET;
+export const usePreset = (): Preset => settingsStore.use(currentPreset);
+
+/** The table that is being set up goes along with it. */
+const follow = (): void => actReal((game) => followList(game, new Set(currentPreset().roles), enabledRoles(), secureRng));
+
+/** Plays with another set. It starts out with everything in the guide and everything in the draw. */
+export function choosePreset(id: string): void {
+  const next = allPresets().find((p) => p.id === id);
+  if (!next || next === currentPreset()) return;
+  setSettings({ preset: id, enabled: [...next.roles], leftOut: [] });
+  follow();
+}
+
+/** Adds one of the storyteller's own. In the middle of a game it can only be put with the others. */
+export function addPreset(preset: Omit<Preset, 'id'>, use = true): Preset {
+  const { presets } = settingsStore.get();
+  const added = { ...preset, id: uid(), name: freeName(preset.name, presets) };
+  setSettings({ presets: [...presets, added] });
+  if (use) choosePreset(added.id);
+  return added;
+}
+
+/**
+ * Adds characters to the set in use, or takes them out. Those that come with the app never change: the first change makes a
+ * copy, which belongs to the storyteller. There is nothing to save, and changing everything back removes the copy again.
+ */
+export function changePreset(ids: readonly RoleId[], on: boolean): void {
+  const { presets, enabled, leftOut } = settingsStore.get();
+  const now = currentPreset();
+  const roles = inOrder(on ? [...now.roles, ...ids] : now.roles.filter((id) => !ids.includes(id)));
+  if (sameRoles(roles, now.roles)) return;
+  const origin = OFFICIAL.find((p) => p.id === now.from);
+  let next: Pick<Settings, 'preset' | 'presets'>;
+  if (isOfficial(now.id)) {
+    const copy: Preset = { id: uid(), name: freeName(`My ${now.name}`, presets), roles, from: now.id };
+    next = { preset: copy.id, presets: [...presets, copy] };
+  } else if (origin && sameRoles(origin.roles, roles)) next = { preset: origin.id, presets: presets.filter((p) => p.id !== now.id) };
+  else next = { preset: now.id, presets: presets.map((p) => (p.id === now.id ? { ...p, roles } : p)) };
+  setSettings({ ...next, enabled: keepDemon(roles, roles.filter((id) => enabled.includes(id) || (on && ids.includes(id)))), leftOut: roles.filter((id) => leftOut.includes(id)) });
+  follow();
+}
+
+export function renamePreset(id: string, name: string): void {
+  const { presets } = settingsStore.get();
+  // With a name of its own it is no longer just a changed copy.
+  setSettings({ presets: presets.map(({ from, ...p }) => (p.id === id ? { ...p, name: freeName(name, presets, id) } : { ...p, ...(from ? { from } : {}) })) });
+}
+
+export function removePreset(id: string): void {
+  const now = currentPreset();
+  if (now.id === id) choosePreset(now.from ?? DEFAULT_PRESET.id);
+  setSettings({ presets: settingsStore.get().presets.filter((p) => p.id !== id) });
+}
+
+// Music -----------------------------------------------------------------------------------------
 
 /** Adds a link to the list of music. */
 export function addLink(id: string, name: string): void {
@@ -277,17 +382,6 @@ export function removeLink(id: string): void {
   const { night, day } = controls.music;
   setSettings({ links: links.filter((l) => l.id !== id), controls: { ...controls, music: { night: night === id ? own.night : night, day: day === id ? own.day : day } } });
 }
-
-/** Shows characters in the players' guide, or takes them out of it. */
-export function listRoles(ids: readonly RoleId[], listed: boolean): void {
-  const { enabled } = settingsStore.get();
-  // There is only one Demon, so it is always listed.
-  const next = ROLE_IDS.filter((r) => (ids.includes(r) && r !== 'imp' ? listed : enabled.includes(r)));
-  if (next.length !== enabled.length) setSettings({ enabled: next });
-}
-
-/** Lists a character that is about to be in the game. */
-export const listRole = (id: RoleId): void => listRoles([id], true);
 
 // What is on screen right now -------------------------------------------------------------------
 

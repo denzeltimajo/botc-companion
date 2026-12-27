@@ -1,6 +1,7 @@
 import type { WakeScene } from '../../game/lessons';
 import { teamOf } from '../../game/roles';
 import { seatName } from '../../game/seating';
+import type { RoleId } from '../../game/types';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { PlayerCard } from '../../ui/PlayerCard';
 import { SeatRing } from '../../ui/SeatRing';
@@ -13,12 +14,14 @@ interface Props {
   /** Everybody has gone back to sleep for good, so there is nobody left to choose. */
   over: boolean;
   onTap: (id: string) => void;
+  /** The same for a character that somebody names. */
+  onGuess: (role: RoleId) => void;
   /** A copy of the public screen for the storyteller to tap on. Otherwise the player is looking at this very phone. */
   mirror: boolean;
 }
 
 /** A practice night on the storyteller's phone. The public screen shows the same night with its own, real screens. */
-export function WakeView({ scene, turn, over, onTap, mirror }: Props) {
+export function WakeView({ scene, turn, over, onTap, onGuess, mirror }: Props) {
   const { game, card, actor, role } = scene;
   const place = (i: number, n: number) => i / n + turn;
 
@@ -58,7 +61,7 @@ export function WakeView({ scene, turn, over, onTap, mirror }: Props) {
 
   return (
     <div className="wake" data-theme="night">
-      <PlayerCard card={card} seats={cardSeats(game, card.kind === 'grimoire')} place={place} mirror={mirror} {...(card.kind === 'choose' ? { onPick: onTap, picked: card.picked ?? [] } : {})} />
+      <PlayerCard card={card} seats={cardSeats(game, card.kind === 'grimoire')} place={place} mirror={mirror} {...(card.kind === 'choose' ? { onPick: onTap, picked: card.picked ?? [] } : card.kind === 'guess' ? { onGuess, guess: card.picked ?? null } : {})} />
     </div>
   );
 }

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useThemeColor } from '../../app/hooks';
-import { decodeGuide } from '../../game/guideLink';
-import { FIRST_NIGHT_ORDER, OTHER_NIGHT_ORDER, ROLES, TEAMS, TEAM_LABEL, roleName } from '../../game/roles';
+import { decodeGuide, guideTitle } from '../../game/guideLink';
+import { FIRST_NIGHT_ORDER, OTHER_NIGHT_ORDER, type Slot } from '../../game/order';
+import { EDITIONS, ROLES, TEAMS, actsAt, isRole, roleName, roleOf, teamTitle } from '../../game/roles';
 import { MAX_PLAYERS, MIN_PLAYERS, baseCounts } from '../../game/setup';
 import { isStatus, statusesWith } from '../../game/statuses';
-import { ROLE_IDS, type RoleId } from '../../game/types';
+import { TB_IDS, type RoleId } from '../../game/types';
 import { Pill } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { Burst } from '../../ui/Type';
@@ -37,8 +38,12 @@ export interface GuideReader {
 
 /** The page behind the QR code. What it lists, and whether it gives advice, comes entirely from the link. */
 export function Guide({ code, you }: { code: string; you?: GuideReader }) {
-  const { roles: listed, tips } = useMemo(() => decodeGuide(code) ?? { roles: [...ROLE_IDS], tips: true }, [code]);
+  const config = useMemo(() => decodeGuide(code) ?? { roles: [...TB_IDS], tips: true }, [code]);
+  const { roles: listed, tips } = config;
+  const title = guideTitle(config);
   const roles = ROLES.filter((r) => listed.includes(r.id));
+  // Everything that was published together, so there is nothing to count.
+  const whole = EDITIONS.some((e) => e.roles.length === listed.length && e.roles.every((id) => listed.includes(id)));
   const statuses = statusesWith(listed);
   const [open, setOpen] = useState<ReadonlySet<EntryId>>(new Set());
   const { pins, toggle: togglePin, clear } = usePins();
@@ -72,24 +77,28 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
       row?.querySelector<HTMLElement>('h3 button')?.focus({ preventScroll: true });
     });
   };
-  const inGuide = (id: EntryId) => (isStatus(id) ? statuses.some((s) => s.id === id) : listed.includes(id));
+  const inGuide = (id: EntryId) => (isStatus(id) ? statuses.includes(id) : listed.includes(id));
   const row = (id: EntryId) => (
-    <Row key={id} id={id} tips={tips} open={open.has(id)} pinned={pins.includes(id)} onToggle={() => toggle(id)} onClose={() => close(id)} onPin={() => togglePin(id)} onShow={show} />
+    <Row key={id} id={id} listed={listed} tips={tips} open={open.has(id)} pinned={pins.includes(id)} onToggle={() => toggle(id)} onClose={() => close(id)} onPin={() => togglePin(id)} onShow={show} />
   );
-  const night = (order: RoleId[]) => order.filter((id) => listed.includes(id) && id !== 'scarletwoman');
+  const night = (order: readonly Slot[], which: 'first' | 'others') => order.filter((id): id is RoleId => isRole(id) && listed.includes(id) && actsAt(roleOf(id), which));
+  const shifts = [
+    listed.includes('baron') && 'With a Baron in play there are two more Outsiders and two fewer Townsfolk.',
+    listed.includes('godfather') && 'With a Godfather in play there is one Outsider more or one fewer, and one Townsfolk fewer or more.',
+  ].filter((text): text is string => text !== false);
 
   return (
     <main className="guide grain">
-      <Pins ids={pins.filter(inGuide)} onUnpin={togglePin} onClear={clear} onShow={show} />
+      <Pins ids={pins.filter(inGuide)} listed={listed} onUnpin={togglePin} onClear={clear} onShow={show} />
 
       <header className="guide__top" ref={top}>
         <Burst className="guide__burst" rays={26} />
         <p className="micro guide__brand">
-          <Icon name="bell" /> Trouble Brewing
+          <Icon name="bell" /> {title}
         </p>
         <h1 className="display">Who could be here</h1>
         <p className="guide__intro">
-          {roles.length === ROLE_IDS.length ? 'Every character' : `The ${roles.length} characters`} that might be in tonight’s game. Not all of them will be. Tap one to
+          {whole ? 'Every character' : `The ${roles.length} characters`} that might be in tonight’s game. Not all of them will be. Tap one to
           read more, or <Icon name="pin" label="pin" className="inline-icon" /> it to keep it on top of the screen.
         </p>
         <p className="fine dim">Others can see your screen, so never pin only your own character.</p>
@@ -119,7 +128,7 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
           return (
             <section key={team} data-team={team}>
               <h2 className="caps tint">
-                {TEAM_LABEL[team].many} <span className="numeral">{group.length}</span>
+                {teamTitle(team, group.length)} <span className="numeral">{group.length}</span>
               </h2>
               {group.map((role) => row(role.id))}
             </section>
@@ -130,7 +139,7 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
             <h2 className="caps">
               Status <span className="numeral">{statuses.length}</span>
             </h2>
-            {statuses.map((status) => row(status.id))}
+            {statuses.map(row)}
           </section>
         )}
       </div>
@@ -153,7 +162,7 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
               <th scope="col">Players</th>
               {TEAMS.map((team) => (
                 <th key={team} scope="col">
-                  {TEAM_LABEL[team].many}
+                  {teamTitle(team, 1)}
                 </th>
               ))}
             </tr>
@@ -172,15 +181,19 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
             })}
           </tbody>
         </table>
-        {listed.includes('baron') && <p className="guide__fine">With a Baron in play there are two more Outsiders and two fewer Townsfolk.</p>}
+        {shifts.map((text) => (
+          <p key={text} className="guide__fine">
+            {text}
+          </p>
+        ))}
       </Fold>
 
       <Fold title="Order of the night">
         <div className="guide__nights">
           {(
             [
-              ['First night', night(FIRST_NIGHT_ORDER)],
-              ['Other nights', night(OTHER_NIGHT_ORDER)],
+              ['First night', night(FIRST_NIGHT_ORDER, 'first')],
+              ['Other nights', night(OTHER_NIGHT_ORDER, 'others')],
             ] as const
           ).map(([label, order]) => (
             <div key={label}>
@@ -198,11 +211,10 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
       </Fold>
 
       <footer className="guide__foot">
-        <RoleIcon role="imp" />
+        <RoleIcon role={[...roles].reverse().find((r) => r.team === 'demon')?.id ?? 'imp'} />
         <p>
-          An unofficial, free fan guide to Trouble Brewing, a script for Blood on the Clocktower. Not made or endorsed by The Pandemonium
-          Institute. Written in our own words, so check the <a href="https://wiki.bloodontheclocktower.com/Trouble_Brewing">official wiki</a>{' '}
-          for exact rulings.
+          An unofficial, free fan guide to characters from Blood on the Clocktower. Not made or endorsed by The Pandemonium Institute. Written in our own
+          words, so check the <a href="https://wiki.bloodontheclocktower.com/">official wiki</a> for exact rulings.
         </p>
       </footer>
       {below && (

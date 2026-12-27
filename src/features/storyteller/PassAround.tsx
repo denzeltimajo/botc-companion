@@ -4,7 +4,7 @@ import { act, useGame } from '../../app/store';
 import { useHeld } from '../../app/hooks';
 import { markTold } from '../../game/game';
 import { roleOf } from '../../game/roles';
-import { players, seatName } from '../../game/seating';
+import { actingRole, players, seatName } from '../../game/seating';
 import { Cta, IconButton } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { Side, fitName } from '../../ui/PlayerCard';
@@ -34,8 +34,8 @@ function Round({ onClose }: { onClose: () => void }) {
       </div>
     );
 
-  // A Drunk is shown the character they will believe in.
-  const role = roleOf(seat.role === 'drunk' ? (seat.believes ?? 'drunk') : seat.role!);
+  // A Drunk or a Lunatic is shown the character they will believe in.
+  const role = roleOf(actingRole(seat) ?? seat.role!);
   return (
     <div className="overlay pass">
       <header className="pass__top micro dim">

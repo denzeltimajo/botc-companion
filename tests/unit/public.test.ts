@@ -17,7 +17,7 @@ import {
   startDay,
   startNight,
 } from '../../src/game/game';
-import { decodeGuide, encodeGuide, guideUrl } from '../../src/game/guideLink';
+import { GUIDE_NAME, decodeGuide, encodeGuide, guideTitle, guideUrl } from '../../src/game/guideLink';
 import { fillAnswer } from '../../src/game/night';
 import type { ShowCard } from '../../src/game/cards';
 import type { Lesson } from '../../src/game/lessons';
@@ -27,7 +27,7 @@ import { ROLES } from '../../src/game/roles';
 import { nearestFraction, ringPoint, screenFraction } from '../../src/game/ring';
 import { alivePlayers } from '../../src/game/seating';
 import { generateBag } from '../../src/game/setup';
-import { ROLE_IDS, type Game, type RoleId } from '../../src/game/types';
+import { BMR_IDS, ROLE_IDS, TB_IDS, type Game, type RoleId } from '../../src/game/types';
 import { ALL, seat, table } from './helpers';
 
 const guide = 'https://example.github.io/botc-companion/#/guide/1abc';
@@ -208,15 +208,30 @@ describe('guide link', () => {
   it('round-trips every combination that matters', () => {
     for (let seed = 0; seed < 500; seed++) {
       const rng = seededRng(seed);
-      const roles = ROLE_IDS.filter(() => rng() < 0.6) as RoleId[];
+      const roles = (seed % 2 ? ROLE_IDS : TB_IDS).filter(() => rng() < 0.6) as RoleId[];
       const tips = rng() < 0.5;
-      expect(decodeGuide(encodeGuide({ roles, tips }))).toEqual({ roles, tips });
+      const name = ['', 'Friday night', 'Ça & l’été 50% / .', 'x'.repeat(80)][seed % 4]!;
+      const read = decodeGuide(encodeGuide({ roles, tips, ...(name ? { name } : {}) }));
+      expect(read).toEqual({ roles, tips, ...(name ? { name: name.slice(0, GUIDE_NAME).trim() } : {}) });
     }
-    expect(decodeGuide(encodeGuide({ roles: [...ROLE_IDS], tips: true }))!.roles).toHaveLength(22);
+    expect(decodeGuide(encodeGuide({ roles: [...ROLE_IDS], tips: true }))!.roles).toHaveLength(ROLE_IDS.length);
+  });
+
+  it('still reads the codes of older versions, and writes them for Trouble Brewing', () => {
+    // Taken from the app before there was anything but Trouble Brewing.
+    expect(decodeGuide('14zsow')).toBeNull();
+    expect(decodeGuide('14zsov')).toEqual({ roles: [...TB_IDS], tips: true });
+    expect(encodeGuide({ roles: [...TB_IDS], tips: true })).toBe('14zsov');
+    expect(encodeGuide({ roles: [...BMR_IDS], tips: true })).toMatch(/^2[0-9a-z]{1,12}$/);
+  });
+
+  it('says what the characters are called', () => {
+    const title = (roles: readonly RoleId[], name?: string) => guideTitle({ roles: [...roles], ...(name ? { name } : {}) });
+    expect([title(TB_IDS), title(TB_IDS.slice(3)), title(BMR_IDS), title(ROLE_IDS), title(TB_IDS, 'Beginners')]).toEqual(['Trouble Brewing', 'Trouble Brewing', 'Bad Moon Rising', 'Tonight’s characters', 'Beginners']);
   });
 
   it('rejects anything else', () => {
-    for (const bad of ['', '1', '2abc', 'hello world', '1zzzzzzzzz', '1zzzzzz', '1-5']) expect(decodeGuide(bad)).toBeNull();
+    for (const bad of ['', '1', '2', '3abc', 'hello world', '1zzzzzzzzz', '1zzzzzz', '1-5', '14zsov.name', '2-5']) expect(decodeGuide(bad)).toBeNull();
   });
 
   it('changes when a role or the tips switch changes', () => {
@@ -226,7 +241,7 @@ describe('guide link', () => {
   });
 
   it('produces a QR code that a real reader decodes', () => {
-    const url = guideUrl({ roles: [...ROLE_IDS], tips: true }, { origin: 'https://someone.github.io', pathname: '/botc-companion/index.html' });
+    const url = guideUrl({ roles: [...TB_IDS], tips: true }, { origin: 'https://someone.github.io', pathname: '/botc-companion/index.html' });
     expect(url).toMatch(/^https:\/\/someone\.github\.io\/botc-companion\/#\/guide\/1/);
     const { data, size } = encode(url, { ecc: 'M', border: 4 });
     const scale = 6;

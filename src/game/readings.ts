@@ -1,6 +1,6 @@
 import { chance, pick, sample, type Rng } from './random';
-import { ROLES, isEvilTeam, teamOf } from './roles';
-import { isEvil, isPoisoned, livingNeighbors, players, seatById } from './seating';
+import { ROLES, isDemon, isEvilTeam, teamOf } from './roles';
+import { isEvil, isImpaired, livingNeighbors, players, seatById } from './seating';
 import { rolesInPlay } from './setup';
 import type { Game, PairRole, Registers, RoleId, Seat, Team } from './types';
 
@@ -9,11 +9,11 @@ import type { Game, PairRole, Registers, RoleId, Seat, Team } from './types';
 export const rollRegisters = (rng: Rng): Registers => ({ recluse: chance(0.5, rng), spy: chance(0.5, rng) });
 
 /** The Recluse and the Spy only misregister while their own ability works. */
-export const mayMisregister = (seat: Seat, role: 'recluse' | 'spy'): boolean => seat.role === role && !isPoisoned(seat);
+export const mayMisregister = (game: Game, seat: Seat, role: 'recluse' | 'spy'): boolean => seat.role === role && !isImpaired(game, seat);
 
-export function readsEvil(seat: Seat, registers: Registers): boolean {
-  if (mayMisregister(seat, 'recluse')) return registers.recluse;
-  if (mayMisregister(seat, 'spy')) return !registers.spy;
+export function readsEvil(game: Game, seat: Seat, registers: Registers): boolean {
+  if (mayMisregister(game, seat, 'recluse')) return registers.recluse;
+  if (mayMisregister(game, seat, 'spy')) return !registers.spy;
   return isEvil(seat);
 }
 
@@ -22,20 +22,20 @@ export function chefPairs(game: Game, registers: Registers): Array<[Seat, Seat]>
   const ring = players(game);
   return ring
     .map((seat, i): [Seat, Seat] => [seat, ring[(i + 1) % ring.length]!])
-    .filter((pair) => pair.every((seat) => readsEvil(seat, registers)));
+    .filter((pair) => pair.every((seat) => readsEvil(game, seat, registers)));
 }
 
 export const chefCount = (game: Game, registers: Registers): number => chefPairs(game, registers).length;
 
 export const empathCount = (game: Game, self: string, registers: Registers): number =>
-  livingNeighbors(game, self).filter((seat) => readsEvil(seat, registers)).length;
+  livingNeighbors(game, self).filter((seat) => readsEvil(game, seat, registers)).length;
 
 export const demonAmong = (game: Game, targets: readonly string[], registers: Registers): boolean =>
   targets.some((id) => {
     const seat = seatById(game, id);
     if (!seat) return false;
-    if (seat.role === 'imp' || seat.tokens.some((t) => t.kind === 'herring')) return true;
-    return mayMisregister(seat, 'recluse') && registers.recluse;
+    if (isDemon(seat.role) || seat.tokens.some((t) => t.kind === 'herring')) return true;
+    return mayMisregister(game, seat, 'recluse') && registers.recluse;
   });
 
 const enabledIn = (enabled: ReadonlySet<RoleId>, test: (team: Team) => boolean): RoleId[] =>
@@ -58,8 +58,8 @@ export function shownRole(
 ): RoleId | null {
   const seat = seatById(game, target);
   if (!seat?.role) return null;
-  if (mayMisregister(seat, 'recluse') && registers.recluse) return impostorRole(game, enabledIn(enabled, isEvilTeam), rng) ?? 'imp';
-  if (mayMisregister(seat, 'spy') && registers.spy)
+  if (mayMisregister(game, seat, 'recluse') && registers.recluse) return impostorRole(game, enabledIn(enabled, isEvilTeam), rng) ?? seat.role;
+  if (mayMisregister(game, seat, 'spy') && registers.spy)
     return impostorRole(game, enabledIn(enabled, (t) => !isEvilTeam(t)).filter((id) => id !== 'drunk'), rng) ?? seat.role;
   return seat.role;
 }
@@ -88,8 +88,8 @@ export function truePair(
   const others = players(game).filter((s) => s.id !== self && s.role !== null);
   const matches = others.filter((seat) => {
     if (teamOf(seat.role!) === team) return true;
-    if (team === 'minion') return mayMisregister(seat, 'recluse') && registers.recluse;
-    return mayMisregister(seat, 'spy') && registers.spy;
+    if (team === 'minion') return mayMisregister(game, seat, 'recluse') && registers.recluse;
+    return mayMisregister(game, seat, 'spy') && registers.spy;
   });
   const match = pick(matches, rng);
   if (!match) return { role: null, targets: [], none: team === 'outsider' };

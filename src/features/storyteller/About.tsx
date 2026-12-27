@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { MEETING, RUN, meaningOf, signsOn, tonight } from '../../game/coach';
 import { TEAM_LABEL, alignmentOf, roleName, roleOf, wakesLabel } from '../../game/roles';
-import { players, seatById, seatName } from '../../game/seating';
+import { aliveDemon, isAlive, isMistaken, players, seatById, seatName } from '../../game/seating';
 import type { Game, RoleId } from '../../game/types';
 import { Sheet } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
@@ -13,9 +13,10 @@ export type Topic = { kind: 'role'; role: RoleId; seat?: string } | { kind: 'min
 /** Everything the storyteller has to know about a character, without leaving the page they are on. */
 export function AboutSheet({ game, topic, onClose, theme }: { game: Game; topic: Topic; onClose: () => void; theme?: 'night' | 'day' }) {
   const meeting = topic.kind === 'role' ? null : topic.kind;
-  const role = topic.kind === 'role' ? roleOf(topic.role) : roleOf('imp');
+  const role = topic.kind === 'role' ? roleOf(topic.role) : roleOf(aliveDemon(game)?.role ?? 'imp');
   const seat = topic.kind === 'role' ? seatById(game, topic.seat) : undefined;
-  const drunk = seat?.role === 'drunk' && role.id !== 'drunk';
+  // Read up as whoever they think they are, there is more to it.
+  const mistaken = seat && isMistaken(seat) && role.id !== seat.role ? seat.role : null;
 
   return (
     <Sheet title={meeting === 'minions' ? 'Minions' : meeting === 'demon' ? 'Demon' : role.name} onClose={onClose} {...(theme ? { theme } : {})}>
@@ -31,10 +32,12 @@ export function AboutSheet({ game, topic, onClose, theme }: { game: Game; topic:
         )}
         <h3 className="micro dim">What you do</h3>
         <Points lines={meeting ? MEETING[meeting] : RUN[role.id]} />
-        {drunk && (
+        {seat && mistaken && (
           <>
-            <h3 className="micro dim">But {seatName(game, seat.id)} is the Drunk</h3>
-            <Points lines={RUN.drunk} />
+            <h3 className="micro dim">
+              But {seatName(game, seat.id)} is the {roleName(mistaken)}
+            </h3>
+            <Points lines={RUN[mistaken]} />
           </>
         )}
         {!meeting && (
@@ -83,33 +86,33 @@ export function TonightSheet({ game, now, onClose }: { game: Game; now: string; 
 /** The small signs at the players' ovals, in words. */
 export function Signs({ game }: { game: Game }): ReactNode {
   const signs = signsOn(game);
-  const drunk = players(game).find((s) => s.role === 'drunk' && s.believes);
-  const voters = players(game).filter((s) => !s.alive && s.ghostVote);
-  if (signs.length === 0 && !drunk && voters.length === 0) return null;
+  const mistaken = players(game).filter((s) => isMistaken(s) && s.believes);
+  const voters = players(game).filter((s) => !isAlive(s) && s.ghostVote);
+  if (signs.length === 0 && mistaken.length === 0 && voters.length === 0) return null;
   return (
     <section className="signlist">
       <h2 className="micro dim">Signs on the table</h2>
       <ul>
-        {drunk && (
-          <li>
+        {mistaken.map((seat) => (
+          <li key={seat.id}>
             <span className="mark mark--belief">
-              <RoleIcon role={drunk.believes!} line={7} />
+              <RoleIcon role={seat.believes!} line={7} />
             </span>
             <p>
-              <b>{seatName(game, drunk.id)}</b> believes they are the {roleName(drunk.believes!)}. <span className="dim">They are the Drunk.</span>
+              <b>{seatName(game, seat.id)}</b> believes they are the {roleName(seat.believes!)}. <span className="dim">They are the {roleName(seat.role!)}.</span>
             </p>
           </li>
-        )}
-        {signs.map(({ token, who }) => (
+        ))}
+        {signs.map(({ token, who, works }) => (
           <li key={token.id}>
-            <span className="mark" data-kind={token.kind} data-void={token.void ? '' : undefined}>
+            <span className="mark" data-kind={token.kind} data-void={works ? undefined : ''}>
               <MarkIcon token={token} />
             </span>
             <p>
               <b>
                 {who}: {markTitle(token)}.
               </b>{' '}
-              <span className="dim">{meaningOf(token)}</span>
+              <span className="dim">{meaningOf(token, works)}</span>
             </p>
           </li>
         ))}

@@ -23,11 +23,15 @@ export interface Slide {
 }
 
 export interface Pick {
-  count: 1 | 2;
+  count: 1 | 2 | 3;
   /** Cannot be chosen here. */
   blocked: string[];
   /** What the storyteller has to do. */
   hint: string;
+  /** A character has to be named, and not a player. These are the ones to choose from. */
+  roles?: RoleId[];
+  /** They may shake their head instead. */
+  optional?: true;
 }
 
 export type Scene =
@@ -117,6 +121,10 @@ export interface Play {
   /** An answer the storyteller has chosen to show instead. */
   yes: boolean | null;
   number: number | null;
+  /** The character somebody has named. */
+  guess: RoleId | null;
+  /** They have shaken their head. */
+  pass: boolean;
 }
 
 /** Somebody at the table: where they sit and what they are called. A practice night never gets to know more than that. */

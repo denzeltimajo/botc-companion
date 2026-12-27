@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useGame } from '../../app/store';
-import { TEAMS, TEAM_LABEL, teamOf } from '../../game/roles';
-import { players, seatName } from '../../game/seating';
+import { TEAMS, teamOf, teamTitle } from '../../game/roles';
+import { isAlive, players, seatName } from '../../game/seating';
 import { HoldButton } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { AboutSheet, Signs, topicOf, type Topic } from './About';
@@ -33,10 +33,10 @@ export function SecretsPage() {
         if (held.length === 0) return null;
         return (
           <section key={team} className="inplay" data-team={team}>
-            <h2 className="micro dim">{TEAM_LABEL[team].many}</h2>
+            <h2 className="micro dim">{teamTitle(team, held.length)}</h2>
             <ul className="ledger">
               {held.map((seat) => (
-                <li key={seat.id} data-dead={seat.alive ? undefined : ''}>
+                <li key={seat.id} data-dead={isAlive(seat) ? undefined : ''}>
                   <button type="button" aria-label={`${seatName(game, seat.id)}, ${identity(seat)}: what this character does`} onClick={() => setAbout(topicOf(seat.role!, seat.id))}>
                     <span className="inplay__role">
                       <RoleIcon role={seat.role!} line={4.4} tint />

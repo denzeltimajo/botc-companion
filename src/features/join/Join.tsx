@@ -99,7 +99,7 @@ function Frame({ children, online = true }: { children: ReactNode; online?: bool
   return (
     <main className="join-page grain">
       <p className="micro join-page__brand">
-        <Icon name="bell" /> Trouble Brewing
+        <Icon name="bell" /> Sentry Bell
         {!online && (
           <span className="join-page__line" role="status">
             Reconnecting

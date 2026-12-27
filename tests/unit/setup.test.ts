@@ -3,14 +3,15 @@ import { assignRole, dealBag, dealRest, fillBag, handPicked, keepTold, markTold,
 import { seededRng, type Rng } from '../../src/game/random';
 import { ROLES, alignmentOf, teamOf } from '../../src/game/roles';
 import { baseCounts, bluffPool, checkBag, countTeams, drawRunsDry, expectedCounts, generateBag, rolesInPlay } from '../../src/game/setup';
-import { ROLE_IDS, type Game, type RoleId } from '../../src/game/types';
+import { BMR_IDS, TB_IDS, type Game, type RoleId } from '../../src/game/types';
 import { createGame, newSeat } from '../../src/game/game';
 import { ALL, seat, table } from './helpers';
 
 describe('roles', () => {
-  it('covers the 22 Trouble Brewing characters', () => {
-    expect(ROLES).toHaveLength(22);
-    expect(countTeams(ROLE_IDS)).toEqual({ townsfolk: 13, outsider: 4, minion: 4, demon: 1 });
+  it('covers all 22 characters of Trouble Brewing and all 25 of Bad Moon Rising', () => {
+    expect(ROLES.map((r) => r.id)).toEqual([...TB_IDS, ...BMR_IDS]);
+    expect(countTeams(TB_IDS)).toEqual({ townsfolk: 13, outsider: 4, minion: 4, demon: 1 });
+    expect(countTeams(BMR_IDS)).toEqual({ townsfolk: 13, outsider: 4, minion: 4, demon: 4 });
   });
 
   it('gives every character a description and tips', () => {
@@ -64,7 +65,7 @@ describe('generateBag', () => {
 });
 
 describe('drawing around what was picked by hand', () => {
-  const some = (rng: Rng, share: number) => ROLE_IDS.filter((id) => id === 'imp' || rng() < share);
+  const some = (rng: Rng, share: number) => TB_IDS.filter((id) => id === 'imp' || rng() < share);
 
   it('never draws a character that a draw may not use, and says when it runs dry', () => {
     for (let seed = 0; seed < 600; seed++) {
@@ -146,18 +147,18 @@ describe('the bag and the people at the table', () => {
 
   it('puts in and takes out exactly the character that was tapped', () => {
     const { game } = setup();
-    for (const id of ['chef', 'spy', 'imp', 'saint'] as const) toggleInBag(game, id);
+    for (const id of ['chef', 'spy', 'imp', 'saint'] as const) toggleInBag(game, id, ALL);
     expect(new Set(game.bag)).toEqual(new Set(['imp', 'chef', 'spy', 'saint']));
     expect(game.picked).toEqual(['chef', 'spy', 'saint']);
-    toggleInBag(game, 'spy');
+    toggleInBag(game, 'spy', ALL);
     expect(new Set(game.bag)).toEqual(new Set(['imp', 'chef', 'saint']));
     expect(game.picked).toEqual(['chef', 'saint']);
   });
 
   it('redraws everything except the picks', () => {
     const { game, rng } = setup(9);
-    toggleInBag(game, 'spy');
-    toggleInBag(game, 'drunk');
+    toggleInBag(game, 'spy', ALL);
+    toggleInBag(game, 'drunk', ALL);
     const seen = new Set<string>();
     for (let i = 0; i < 40; i++) {
       fillBag(game, ALL, ALL, rng, game.picked);
@@ -176,7 +177,7 @@ describe('the bag and the people at the table', () => {
     const before = held(game);
     const at = before.findIndex((id) => teamOf(id!) === 'townsfolk');
     markTold(game, `s${at}`);
-    toggleInBag(game, before[at]!);
+    toggleInBag(game, before[at]!, ALL);
     expect(held(game)).toEqual(before.map((id, i) => (i === at ? null : id)));
     expect(game.seats[at]).toMatchObject({ told: null, tokens: [] });
   });
@@ -241,7 +242,7 @@ describe('the bag and the people at the table', () => {
 
   it('keeps a hand-given mark with the player it was made for', () => {
     const { game, rng } = setup(5);
-    (['chef', 'empath', 'monk', 'spy', 'imp'] as const).forEach((id) => toggleInBag(game, id));
+    (['chef', 'empath', 'monk', 'spy', 'imp'] as const).forEach((id) => toggleInBag(game, id, ALL));
     dealRest(game, ALL, ALL, rng);
     const [a, b] = [game.seats[0]!, game.seats[1]!];
     assignRole(game, 's0', b.role, ALL, rng);

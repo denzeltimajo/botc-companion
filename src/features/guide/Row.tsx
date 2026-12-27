@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { ROLES, TEAM_LABEL, roleOf, wakesLabel, type Role } from '../../game/roles';
-import { STATUSES, isStatus, statusFrom, statusOf, type Status, type StatusId } from '../../game/statuses';
+import { ROLES, TEAMS, TEAM_LABEL, roleOf, wakesLabel, type Role } from '../../game/roles';
+import { STATUS_IDS, isStatus, statusFrom, statusOf, type Status, type StatusId } from '../../game/statuses';
+import type { RoleId } from '../../game/types';
 import { Icon, RoleIcon, type IconName } from '../../ui/Icon';
 import { ExampleBox } from './ExampleBox';
 import type { EntryId } from './usePins';
@@ -10,24 +11,28 @@ const SIGN: Record<StatusId, IconName> = { 'is-poisoned': 'drop', 'is-drunk': 'd
 export const EntryIcon = ({ id, line, tint = false }: { id: EntryId; line: number; tint?: boolean }) =>
   isStatus(id) ? <Icon name={SIGN[id]} line={line * 1.3} /> : <RoleIcon role={id} line={line} tint={tint} />;
 
+/** The characters of a guide from the first Townsfolk down to the Demon, whichever set they come from. */
+export const inTeams = (listed: readonly RoleId[]): RoleId[] => TEAMS.flatMap((team) => ROLES.filter((r) => r.team === team && listed.includes(r.id)).map((r) => r.id));
+
 /**
  * Paper tinted by team, each character a shade darker than the last, from the first Townsfolk down to the Demon. A status
  * belongs to no team, so its paper has no color.
  */
-export function paper(id: EntryId) {
-  if (isStatus(id)) return { 'data-status': '', 'data-theme': 'day' as const, style: { '--shade': `${93 - STATUSES.indexOf(statusOf(id)) * 5}%` } as CSSProperties };
-  const role = roleOf(id);
+export function paper(id: EntryId, listed: readonly RoleId[]) {
+  if (isStatus(id)) return { 'data-status': '', 'data-theme': 'day' as const, style: { '--shade': `${93 - STATUS_IDS.indexOf(id) * 5}%` } as CSSProperties };
+  const { team } = roleOf(id);
+  const all = inTeams(listed);
   return {
-    'data-team': role.team,
-    'data-theme': role.team === 'demon' ? ('night' as const) : ('day' as const),
-    style: { '--shade': `${(95 - (ROLES.indexOf(role) / (ROLES.length - 1)) * 16).toFixed(1)}%` } as CSSProperties,
+    'data-team': team,
+    'data-theme': team === 'demon' ? ('night' as const) : ('day' as const),
+    style: { '--shade': `${(95 - (Math.max(0, all.indexOf(id)) / Math.max(1, all.length - 1)) * 16).toFixed(1)}%` } as CSSProperties,
   };
 }
 
 /** The part of a row that is always there: what it is, its name, and what it does in one or two sentences. */
-function headOf(id: EntryId): { kind: string; name: string; called: string; text: string } {
+function headOf(id: EntryId, listed: readonly RoleId[]): { kind: string; name: string; called: string; text: string } {
   if (isStatus(id)) {
-    const { name, meaning } = statusOf(id);
+    const { name, meaning } = statusOf(id, listed);
     return { kind: 'Status', name, called: `the status ${name}`, text: meaning };
   }
   const { name, team, ability } = roleOf(id);
@@ -38,9 +43,9 @@ function headOf(id: EntryId): { kind: string; name: string; called: string; text
  * Icon, type, name and ability, side by side as far as the screen allows. A tap anywhere counts. The name is a button
  * as well, for keyboards and screen readers.
  */
-export function Head(props: { id: EntryId; pinned: boolean; onPin: () => void; onTap: () => void; open?: boolean }) {
-  const { id, pinned, onPin, onTap, open } = props;
-  const { kind, name, called, text } = headOf(id);
+export function Head(props: { id: EntryId; listed: readonly RoleId[]; pinned: boolean; onPin: () => void; onTap: () => void; open?: boolean }) {
+  const { id, listed, pinned, onPin, onTap, open } = props;
+  const { kind, name, called, text } = headOf(id, listed);
   return (
     <div className="role__row" onClick={onTap}>
       <EntryIcon id={id} line={4.2} />
@@ -72,6 +77,8 @@ export function Head(props: { id: EntryId; pinned: boolean; onPin: () => void; o
 
 interface RowProps {
   id: EntryId;
+  /** Everything there is in this guide. */
+  listed: readonly RoleId[];
   tips: boolean;
   open: boolean;
   pinned: boolean;
@@ -83,13 +90,13 @@ interface RowProps {
 }
 
 /** One character or status in the list. Everything beyond the first sentences folds out underneath. */
-export function Row({ id, tips, open, pinned, onToggle, onClose, onPin, onShow }: RowProps) {
+export function Row({ id, listed, tips, open, pinned, onToggle, onClose, onPin, onShow }: RowProps) {
   return (
-    <article id={`role-${id}`} className="role" {...paper(id)}>
-      <Head id={id} pinned={pinned} onPin={onPin} onTap={onToggle} open={open} />
+    <article id={`role-${id}`} className="role" {...paper(id, listed)}>
+      <Head id={id} listed={listed} pinned={pinned} onPin={onPin} onTap={onToggle} open={open} />
       {open && (
         <div className="role__more" id={`more-${id}`}>
-          {isStatus(id) ? <AboutStatus status={statusOf(id)} tips={tips} /> : <AboutRole role={roleOf(id)} tips={tips} onShow={onShow} />}
+          {isStatus(id) ? <AboutStatus status={statusOf(id, listed)} tips={tips} /> : <AboutRole role={roleOf(id)} tips={tips} onShow={onShow} />}
           <button type="button" className="micro link" onClick={onClose}>
             Close <Icon name="arrow-up" />
           </button>
@@ -112,12 +119,12 @@ function AboutRole({ role, tips, onShow }: { role: Role; tips: boolean; onShow: 
       ))}
       {status && (
         <button type="button" className="micro link" onClick={() => onShow(status.id)}>
-          <EntryIcon id={status.id} line={5} /> {status.effect.title} <Icon name="arrow-down" />
+          <EntryIcon id={status.id} line={5} /> {status.title} <Icon name="arrow-down" />
         </button>
       )}
       {tips && (
         <>
-          <List title={role.id === 'drunk' ? 'If it might be you' : `Playing the ${role.name}`} items={role.tips.play} />
+          <List title={role.id === 'drunk' || role.id === 'lunatic' ? 'If it might be you' : `Playing the ${role.name}`} items={role.tips.play} />
           {role.tips.bluff && <List title="Pretending to be one" items={role.tips.bluff} />}
           <List title={good ? 'When someone claims it' : 'Playing against one'} items={role.tips.facing} />
           <ExampleBox role={role.id} />

@@ -1,31 +1,50 @@
-import { ROLE_IDS, type RoleId } from './types';
+import { EDITIONS } from './roles';
+import { ROLE_IDS, TB_IDS, type RoleId } from './types';
 
 /** What the players' guide shows. The whole setting travels inside the link, so no server is needed. */
 export interface GuideConfig {
   roles: RoleId[];
   tips: boolean;
+  /** What the storyteller calls this set of characters, if it is one of their own. */
+  name?: string;
 }
 
-const VERSION = '1';
+/** Long names would make the code hard to scan. */
+export const GUIDE_NAME = 24;
 
-/** Packs the role switches and the tips switch into a few characters, which keeps the QR code coarse and easy to scan. */
-export function encodeGuide(config: GuideConfig): string {
-  let mask = 0;
-  ROLE_IDS.forEach((id, i) => {
-    if (config.roles.includes(id)) mask += 2 ** i;
-  });
-  return VERSION + (mask * 2 + (config.tips ? 1 : 0)).toString(36);
+/** What to call the characters in the guide if they have no name of their own. */
+export const guideTitle = ({ roles, name }: Pick<GuideConfig, 'roles' | 'name'>): string =>
+  name || EDITIONS.find((e) => roles.every((id) => e.roles.includes(id)))?.name || 'Tonight’s characters';
+
+/**
+ * Packs the switches into a few characters, which keeps the QR code coarse and easy to scan. The first version only knows the
+ * characters of Trouble Brewing. It is still used for them, so older copies of the app understand it, too.
+ */
+export function encodeGuide({ roles, tips, name }: GuideConfig): string {
+  const mask = ROLE_IDS.reduce((sum, id, i) => (roles.includes(id) ? sum + (1n << BigInt(i)) : sum), 0n);
+  const packed = (mask * 2n + (tips ? 1n : 0n)).toString(36);
+  const label = name?.trim().slice(0, GUIDE_NAME).trim();
+  if (!label && mask < 1n << BigInt(TB_IDS.length)) return `1${packed}`;
+  return `2${packed}${label ? `.${encodeURIComponent(label).replace(/%20/g, '+')}` : ''}`;
 }
+
+const unpack = (text: string): bigint => [...text].reduce((sum, c) => sum * 36n + BigInt(Number.parseInt(c, 36)), 0n);
 
 export function decodeGuide(code: string): GuideConfig | null {
-  if (!/^1[0-9a-z]{1,6}$/.test(code)) return null;
-  const value = Number.parseInt(code.slice(1), 36);
-  const mask = Math.floor(value / 2);
-  if (!Number.isSafeInteger(value) || mask >= 2 ** ROLE_IDS.length) return null;
-  return {
-    roles: ROLE_IDS.filter((_, i) => Math.floor(mask / 2 ** i) % 2 === 1),
-    tips: value % 2 === 1,
-  };
+  const [, version, packed, label] = /^([12])([0-9a-z]{1,60})(?:\.(.*))?$/.exec(code) ?? [];
+  if (!version || !packed || (version === '1' && label !== undefined)) return null;
+  const value = unpack(packed);
+  const mask = value >> 1n;
+  // Characters that only a newer copy of the app knows are left out.
+  if (version === '1' && mask >= 1n << BigInt(TB_IDS.length)) return null;
+  const roles = ROLE_IDS.filter((_, i) => (mask >> BigInt(i)) & 1n);
+  let name = '';
+  try {
+    name = decodeURIComponent((label ?? '').replace(/\+/g, ' ')).trim().slice(0, GUIDE_NAME);
+  } catch {
+    // Somebody has changed the link by hand.
+  }
+  return { roles, tips: (value & 1n) === 1n, ...(name ? { name } : {}) };
 }
 
 interface Page {

@@ -1,6 +1,6 @@
 import { createGame, newSeat } from '../game';
 import { teamOf } from '../roles';
-import { seatById } from '../seating';
+import { isAlive, seatById } from '../seating';
 import type { Game, RoleId } from '../types';
 import type { Link, Middle, Person, Scene, Sign, TableView } from './scene';
 
@@ -60,7 +60,7 @@ export function look(game: Game, view: Look): TableView {
       face: as[seat.id] ?? (shown ? seat.role : null),
       ...(view.teams && seat.role ? { team: teamOf(seat.role) } : {}),
       ...(sky === 'night' && view.awake ? { eyes: has(view.awake) ? 'open' : 'closed' } : {}),
-      ...(seat.alive ? {} : { dead: true }),
+      ...(isAlive(seat) ? {} : { dead: true }),
       ...(has(view.lit) ? { lit: true } : {}),
       ...(has(view.weak) ? { weak: true } : {}),
       ...(badges[seat.id] ? { badge: badges[seat.id] } : {}),

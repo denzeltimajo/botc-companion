@@ -374,12 +374,21 @@
   font-size: min(calc(var(--u) * 13.5), calc(var(--cw) * 0.25), calc(var(--ch) * 0.42));
 }
 .hub .hub__name {
-  font-size: min(calc(var(--u) * 13), calc(var(--cw) * 0.22), calc(var(--ch) * 0.34));
+  /* A long name gets smaller letters rather than being cut in two. */
+  font-size: calc(min(calc(var(--u) * 13), calc(var(--cw) * 0.22), calc(var(--ch) * 0.34)) * var(--fit, 1));
   padding-bottom: 0.06em;
   overflow-wrap: anywhere;
 }
 .hub:not(.hub--vote) .hub__name {
-  font-size: min(calc(var(--u) * 15), calc(var(--cw) * 0.24), calc(var(--ch) * 0.42));
+  font-size: calc(min(calc(var(--u) * 15), calc(var(--cw) * 0.24), calc(var(--ch) * 0.42)) * var(--fit, 1));
+}
+/* Three or four names in one night. */
+.hub:not(.hub--vote) .hub__name[data-many] {
+  font-size: calc(min(calc(var(--u) * 8.4), calc(var(--cw) * 0.13), calc(var(--ch) * 0.2)) * var(--fit, 1));
+  line-height: 1.02;
+}
+.hub .hub__back {
+  margin-top: 0.25em;
 }
 .hub .caps {
   font-size: min(calc(var(--u) * 3.4), calc(var(--cw) * 0.075), calc(var(--ch) * 0.1));
@@ -628,6 +637,39 @@
 .screen .reveal small {
   width: var(--label);
   font-size: clamp(10px, calc(var(--t) * 0.155), 26px);
+}
+/* As many next to each other as a long name allows. Seen from a chair, so as large as they all fit. */
+.scene__card .card--guess {
+  --columns: var(--wide);
+  --tile-w: calc(var(--w) * 93 / var(--wide));
+  --tile-h: calc(var(--h) * 60 / var(--wide-rows));
+}
+.scene__card .card__cast {
+  overflow: hidden;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: calc(var(--h) * 0.9);
+}
+.scene__card .card__cast li > * {
+  gap: calc(var(--tile-h) * 0.05);
+  min-height: 0;
+  padding: 0;
+  border-width: var(--thin);
+  font-size: min(calc(var(--tile-w) / 7.8), calc(var(--tile-h) * 0.195));
+}
+.scene__card .card__cast .icon {
+  font-size: min(calc(var(--tile-w) * 0.46), calc(var(--tile-h) * 0.47));
+}
+.scene__card .card__cast [data-marked] {
+  background: color-mix(in srgb, currentColor 30%, #000);
+  box-shadow: 0 0 0 calc(var(--thin) * 2) currentColor;
+}
+@media (orientation: portrait) {
+  .scene__card .card--guess {
+    --columns: var(--tall);
+    --tile-w: calc(var(--w) * 90 / var(--tall));
+    --tile-h: calc(var(--h) * 72 / var(--tall-rows));
+  }
 }
 /* At night the picture is dim, so its lines have to be stronger than by day to be seen at all. */
 .scene__card .spot,

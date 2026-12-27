@@ -1,16 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { act, enabledRoles, useGame } from '../../app/store';
-import { explainHint } from '../../game/coach';
+import { explainGrandchild, explainHint } from '../../game/coach';
 import { setBelief, setHerring } from '../../game/game';
 import { PAIR_ROLES, hintSeat, rollHint, settleHints } from '../../game/hints';
-import { secureRng } from '../../game/random';
-import { roleName, teamOf } from '../../game/roles';
+import { grandmother, lunaticSeat, pickDelusion, rollDelusion, rollGrandchild, settlePlans } from '../../game/plans';
+import { pick, secureRng } from '../../game/random';
+import { isDemon, roleName, teamOf } from '../../game/roles';
 import { players, seatById, seatName } from '../../game/seating';
 import { EVIL_INFO_FROM, evilLearns, pickBelief, pickBluffs, pickHerring } from '../../game/setup';
 import type { Game, PairRole, RoleId } from '../../game/types';
 import { IconButton, Switch } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
-import { BeliefPicker, BluffPicker, HerringPicker, HintPlayerPicker, HintRolePicker } from './pickers';
+import { BeliefPicker, BluffPicker, FakeBluffPicker, FakeMinionPicker, GrandchildPicker, GrandchildRolePicker, HerringPicker, HintPlayerPicker, HintRolePicker } from './pickers';
 
 /** Decisions the rules leave to the storyteller. All made at random, all replaceable. */
 export function Secrets() {
@@ -21,16 +22,21 @@ export function Secrets() {
   const drunk = everyone.find((s) => s.role === 'drunk');
   const teller = everyone.find((s) => s.role === 'fortuneteller');
   const herring = everyone.find((s) => s.tokens.some((t) => t.kind === 'herring'));
-  // Whoever is the Imp later on may have been a Minion when these were shown.
-  const demon = game.stage === 'setup' ? everyone.find((s) => s.role === 'imp') : undefined;
+  // Whoever is the Demon later on may have been a Minion when these were shown.
+  const demon = game.stage === 'setup' ? everyone.find((s) => isDemon(s.role)) : undefined;
   const small = game.stage === 'setup' && everyone.length < EVIL_INFO_FROM;
   const done = () => setPicking(null);
 
   // A game that was dealt before this existed has none yet.
   const planned = PAIR_ROLES.filter((which) => game.stage === 'setup' && hintSeat(game, which));
-  const missing = planned.some((which) => !game.hints?.[which]);
+  const setup = game.stage === 'setup';
+  const missing = planned.some((which) => !game.hints?.[which]) || (setup && ((grandmother(game) && !game.grandchild) || (lunaticSeat(game) && !game.delusion)) ? true : false);
   useEffect(() => {
-    if (missing) act(null, (g) => settleHints(g, enabledRoles(), secureRng));
+    if (!missing) return;
+    act(null, (g) => {
+      settleHints(g, enabledRoles(), secureRng);
+      settlePlans(g, enabledRoles(), secureRng);
+    });
   }, [missing]);
 
   return (
@@ -65,11 +71,11 @@ export function Secrets() {
 
       {(small || evilLearns(game)) && (
         <Secret
-          role="imp"
+          role={demon?.role ?? everyone.find((s) => isDemon(s.role))?.role ?? 'imp'}
           title={
             demon ? (
               <>
-                {name(demon.id)} <em>is the Imp</em>
+                {name(demon.id)} <em>is the {roleName(demon.role!)}</em>
               </>
             ) : (
               <>
@@ -125,6 +131,8 @@ export function Secrets() {
       {planned.map((which) => (
         <HintSecret key={which} game={game} which={which} />
       ))}
+      {setup && <GrandmotherSecret game={game} />}
+      <LunaticSecret game={game} />
 
       {picking === 'belief' && drunk && <BeliefPicker id={drunk.id} onClose={done} />}
       {picking === 'herring' && <HerringPicker onClose={done} />}
@@ -181,6 +189,122 @@ function HintSecret({ game, which }: { game: Game; which: PairRole }) {
       </Secret>
       {picking === 'role' && <HintRolePicker which={which} onClose={done} />}
       {(picking === 0 || picking === 1) && <HintPlayerPicker which={which} index={picking} onClose={done} />}
+    </>
+  );
+}
+
+/** Whom the Grandmother is shown on the first night. */
+function GrandmotherSecret({ game }: { game: Game }) {
+  const [picking, setPicking] = useState<'seat' | 'role' | null>(null);
+  const self = grandmother(game);
+  const plan = game.grandchild;
+  const seat = seatById(game, plan?.seat);
+  if (!self || !plan || !seat) return null;
+  const drunk = self.role === 'drunk';
+  const reason = explainGrandchild(game);
+  return (
+    <>
+      <Secret
+        role="grandmother"
+        title={
+          <>
+            {seatName(game, self.id)} <em>{drunk ? 'thinks they are' : 'is'} the Grandmother</em>
+          </>
+        }
+        text="Learns who their grandchild is"
+      >
+        <Pick dice="Pick another grandchild at random" onDice={() => act('Change the grandchild', (g) => rollGrandchild(g, enabledRoles(), secureRng))}>
+          <div className="slots slots--hint">
+            <button type="button" className="slot" data-team={seat.role ? teamOf(seat.role) : undefined} onClick={() => setPicking('seat')}>
+              {seat.role && <RoleIcon role={seat.role} line={4.4} />}
+              <span className="caps">
+                {seatName(game, seat.id)}
+                <small>{seat.role ? roleName(seat.role) : ''}</small>
+              </span>
+              <Icon name="pencil" />
+            </button>
+            {/* The real one is always told the truth. */}
+            {drunk && (
+              <button type="button" className="slot" data-team={teamOf(plan.role)} onClick={() => setPicking('role')}>
+                <RoleIcon role={plan.role} line={4.4} />
+                <span className="caps">{roleName(plan.role)}</span>
+                <Icon name="pencil" />
+              </button>
+            )}
+          </div>
+        </Pick>
+        {reason && drunk && (
+          <p className="truth" data-false={reason.right ? undefined : ''}>
+            {reason.text}
+          </p>
+        )}
+      </Secret>
+      {picking === 'seat' && <GrandchildPicker onClose={() => setPicking(null)} />}
+      {picking === 'role' && <GrandchildRolePicker onClose={() => setPicking(null)} />}
+    </>
+  );
+}
+
+/** Which Demon the Lunatic thinks they are, and what they are told on the first night. */
+function LunaticSecret({ game }: { game: Game }) {
+  const [picking, setPicking] = useState<{ part: 'belief' | 'minions' | 'bluffs'; index: number } | null>(null);
+  const seat = lunaticSeat(game);
+  if (!seat) return null;
+  const setup = game.stage === 'setup';
+  const told = setup && evilLearns(game) ? game.delusion : undefined;
+  const others = [...enabledRoles()].filter((id) => isDemon(id) && id !== seat.believes);
+  const done = () => setPicking(null);
+  return (
+    <>
+      <Secret
+        role="lunatic"
+        title={
+          <>
+            {seatName(game, seat.id)} <em>is the Lunatic</em>
+          </>
+        }
+        text="Thinks they are the"
+      >
+        <Pick dice="Pick another Demon at random" onDice={() => act('Change what the Lunatic thinks', (g) => setBelief(g, seat.id, pick(others, secureRng) ?? pickDelusion(g, enabledRoles(), secureRng), enabledRoles(), secureRng))}>
+          <button type="button" className="slot" data-team="demon" onClick={() => setPicking({ part: 'belief', index: 0 })}>
+            <RoleIcon role={seat.believes ?? 'lunatic'} line={4.4} />
+            <span className="caps">{seat.believes ? roleName(seat.believes) : 'Choose'}</span>
+            <Icon name="pencil" />
+          </button>
+        </Pick>
+        {setup && seat.told !== null && seat.told === seat.believes && <p className="fine">{seatName(game, seat.id)} has seen this already. If you change it now, they notice.</p>}
+        {told && (
+          <>
+            <p>Who they take for their Minions</p>
+            <Pick dice="Pick others at random" onDice={() => act('Change what the Lunatic is told', (g) => rollDelusion(g, enabledRoles(), secureRng, 'minions'))}>
+              <div className="slots slots--hint">
+                {told.minions.map((id, index) => (
+                  <button key={index} type="button" className={`slot ${told.minions.length > 1 ? 'slot--half' : ''}`} onClick={() => setPicking({ part: 'minions', index })}>
+                    <span className="caps">
+                      {seatName(game, id)}
+                      <small>{seatById(game, id)?.role ? roleName(seatById(game, id)!.role!) : ''}</small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </Pick>
+            <p>What they think nobody has</p>
+            <Pick dice="Pick three others at random" onDice={() => act('Change what the Lunatic is told', (g) => rollDelusion(g, enabledRoles(), secureRng, 'bluffs'))}>
+              <div className="slots">
+                {told.bluffs.map((id, index) => (
+                  <button key={id} type="button" className="slot slot--tall" data-team={teamOf(id)} onClick={() => setPicking({ part: 'bluffs', index })}>
+                    <RoleIcon role={id} line={4.4} />
+                    <span className="caps">{roleName(id)}</span>
+                  </button>
+                ))}
+              </div>
+            </Pick>
+          </>
+        )}
+      </Secret>
+      {picking?.part === 'belief' && <BeliefPicker id={seat.id} onClose={done} />}
+      {picking?.part === 'minions' && <FakeMinionPicker index={picking.index} onClose={done} />}
+      {picking?.part === 'bluffs' && <FakeBluffPicker index={picking.index} onClose={done} />}
     </>
   );
 }

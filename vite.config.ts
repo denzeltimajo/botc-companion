@@ -31,6 +31,7 @@ function offline(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [react(), offline()],
-  build: { target: 'es2022' },
+  // React and every character with icon and rules in one file: 156 kB on the wire, and used offline from then on.
+  build: { target: 'es2022', chunkSizeWarningLimit: 700 },
   test: { include: ['tests/unit/**/*.test.ts'] },
 });

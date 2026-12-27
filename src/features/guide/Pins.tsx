@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { RoleId } from '../../game/types';
 import { Icon } from '../../ui/Icon';
 import { EntryIcon, Head, paper } from './Row';
 import type { EntryId } from './usePins';
@@ -7,7 +8,7 @@ import type { EntryId } from './usePins';
  * Characters and statuses a player wants to keep in sight. They stay on top of the screen wherever the page is scrolled to, and there
  * is no limit: they may cover all of it. More than one can be folded away for a moment to get at the list behind them.
  */
-export function Pins({ ids, onUnpin, onClear, onShow }: { ids: EntryId[]; onUnpin: (id: EntryId) => void; onClear: () => void; onShow: (id: EntryId) => void }) {
+export function Pins({ ids, listed, onUnpin, onClear, onShow }: { ids: EntryId[]; listed: readonly RoleId[]; onUnpin: (id: EntryId) => void; onClear: () => void; onShow: (id: EntryId) => void }) {
   const area = useRef<HTMLElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const height = useRef<number | null>(null);
@@ -65,8 +66,8 @@ export function Pins({ ids, onUnpin, onClear, onShow }: { ids: EntryId[]; onUnpi
       {!shut && (
         <ul ref={list}>
           {ids.map((id) => (
-            <li key={id} className="role" {...paper(id)}>
-              <Head id={id} pinned onPin={() => onUnpin(id)} onTap={() => onShow(id)} />
+            <li key={id} className="role" {...paper(id, listed)}>
+              <Head id={id} listed={listed} pinned onPin={() => onUnpin(id)} onTap={() => onShow(id)} />
             </li>
           ))}
         </ul>

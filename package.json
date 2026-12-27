@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Unofficial storyteller companion for Trouble Brewing: grimoire, night assistant, public screen and player role guide.",
+  "description": "Unofficial storyteller companion for Trouble Brewing, Bad Moon Rising and your own scripts: grimoire, night assistant, public screen and player role guide.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

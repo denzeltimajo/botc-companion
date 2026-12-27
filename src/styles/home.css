@@ -47,6 +47,11 @@
 .home__name > span:last-child {
   padding-left: 0.62em;
 }
+/* The preset in use. Names can be long, so their letters get smaller to fit: two lines on an upright screen, one on a wide one. */
+.home__script {
+  font-size: calc(1em * var(--fit, 1));
+  letter-spacing: -0.022em;
+}
 .home__burst {
   position: absolute;
   width: 1.7em;
@@ -146,6 +151,7 @@
   }
   .home__hero h1 > .home__script {
     justify-content: flex-end;
+    font-size: calc(1em * var(--fit-wide, 1));
   }
   .home__name > span:last-child {
     padding: 0;

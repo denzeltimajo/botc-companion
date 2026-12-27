@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { act, enabledRoles, gameStore, useGame } from '../../app/store';
+import { isDemon } from '../../game/roles';
 import { players } from '../../game/seating';
 import { checkBag } from '../../game/setup';
 import { Cta, IconButton, Pill } from '../../ui/Controls';
@@ -26,15 +27,26 @@ export function ChoicesSheet({ onClose }: { onClose: () => void }) {
     return () => document.removeEventListener('visibilitychange', shut);
   }, []);
 
+  /** This page appears right under the finger that has opened it, and some fingers tap twice. */
+  const tooSoon = (wait: number) => performance.now() - opened.current < wait;
   const letLook = () => {
-    // It appears right where the button before it was. A finger that taps twice must not skip the page.
-    if (performance.now() - opened.current < 500) return;
+    if (tooSoon(500)) return;
     act('Let everyone look', (g) => void (g.mayLook = true));
     onClose();
   };
 
   return createPortal(
-    <div className="overlay choices" role="dialog" aria-modal="true" aria-label="Your choices">
+    <div
+      className="overlay choices"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Your choices"
+      onClickCapture={(e) => {
+        if (!tooSoon(320)) return;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
       <header>
         <h2 className="display">Your choices</h2>
         <p className="micro dim">
@@ -78,7 +90,7 @@ export function ChoicesSheet({ onClose }: { onClose: () => void }) {
             setAssigning(false);
             // With somebody left out, or without a Demon, this is not the time to let anyone look. The grimoire says what is missing.
             const now = players(gameStore.get().game).map((s) => s.role);
-            if (now.includes(null) || !now.includes('imp')) onClose();
+            if (now.includes(null) || !now.some(isDemon)) onClose();
           }}
         />
       )}

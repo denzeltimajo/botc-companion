@@ -1,5 +1,6 @@
 import { tokenLabel } from '../../game/effects';
-import { roleName } from '../../game/roles';
+import { alignmentOf, roleName } from '../../game/roles';
+import { isMistaken } from '../../game/seating';
 import type { RoleId, Seat, Token, TokenKind } from '../../game/types';
 import { Icon, RoleIcon, type IconName } from '../../ui/Icon';
 
@@ -11,24 +12,30 @@ const MARK_ICON: Partial<Record<TokenKind, IconName>> = {
   executed: 'blade',
   spent: 'spent',
   custom: 'note',
+  drunk: 'dizzy',
+  safe: 'shield',
 };
 
-/** Reminder token drawing. The pair characters use their own icon, struck through for the decoy. */
+/** Reminder token drawing. Without one of its own, it is the character it comes from. For the pairs, struck through for the decoy. */
 export function MarkIcon({ token }: { token: Pick<Token, 'kind' | 'source'> }) {
   const icon = MARK_ICON[token.kind];
   if (icon) return <Icon name={icon} />;
-  if (token.kind === 'newdemon') return <RoleIcon role="imp" />;
+  if (token.kind === 'newdemon') return <Icon name="turn" />;
   return token.source ? <RoleIcon role={token.source} /> : <Icon name="token" />;
 }
 
 export const markTitle = (token: Token): string => {
-  const source = token.source && ['wrong', 'townsfolk', 'outsider', 'minion', 'spent'].includes(token.kind) ? ` (${roleName(token.source)})` : '';
+  const source = token.source && ['wrong', 'townsfolk', 'outsider', 'minion', 'spent', 'drunk', 'safe', 'pardoned'].includes(token.kind) ? ` (${roleName(token.source)})` : '';
   return `${tokenLabel(token)}${source}${token.void ? ', no effect' : ''}`;
 };
 
 /** Who a player really is, in a few words. */
-export const identity = (seat: Seat): string =>
-  !seat.role ? 'No character' : seat.role === 'drunk' && seat.believes ? `Drunk, thinks ${roleName(seat.believes)}` : roleName(seat.role);
+export const identity = (seat: Seat): string => {
+  if (!seat.role) return 'No character';
+  const name = roleName(seat.role);
+  if (isMistaken(seat) && seat.believes) return `${name}, thinks ${roleName(seat.believes)}`;
+  return seat.turned && seat.turned !== alignmentOf(seat.role) ? `${name}, now ${seat.turned}` : name;
+};
 
 export function RoleChip({ role, onClick, children }: { role: RoleId | null; onClick?: () => void; children?: React.ReactNode }) {
   const inner = (

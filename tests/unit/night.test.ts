@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { explain } from '../../src/game/coach';
-import { attackAsMade, cardsFor, fillAnswer, moveDeath, nightSteps, progress, relevantRegisters, type Step } from '../../src/game/night';
+import { mayorWasAttacked, cardsFor, fillAnswer, moveDeath, nightSteps, progress, relevantRegisters, type Step } from '../../src/game/night';
 import {
   assignRole,
   createGame,
@@ -577,7 +577,7 @@ describe('the Mayor’s death lands on the Ravenkeeper', () => {
     go('fortuneteller');
     goToStep(game, imp.key, ALL, rng);
     const answer = game.night.answers[imp.key]!;
-    expect(attackAsMade(game, imp, answer)).toMatchObject({ kind: 'mayor', candidates: expect.arrayContaining(['s1', 's3']) });
+    expect(mayorWasAttacked(game, imp, answer)).toEqual({ mayor: 's0', candidates: expect.arrayContaining(['s1', 's3']) });
     moveDeath(game, imp, 's1');
     expect([seat(game, 0).alive, seat(game, 1).alive, game.night.deaths]).toEqual([true, false, ['s1']]);
     expect(upcomingStep(game).role).toBe('ravenkeeper');

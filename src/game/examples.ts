@@ -10,7 +10,7 @@ export interface ExampleSeat {
   /** Chosen, shown, or what the number is about. */
   marked?: true;
   dead?: true;
-  badge?: 'shield' | 'drop' | 'blade' | 'hand';
+  badge?: 'shield' | 'drop' | 'blade' | 'hand' | 'dizzy';
 }
 
 /** One moment from a made-up game, to show how a character works in practice. Tests replay every one against the rules. */
@@ -282,6 +282,276 @@ export const EXAMPLES: Record<RoleId, Example> = {
     story: [
       'On the second night you choose Ana. In the morning the storyteller announces that Ana died.',
       'Later the town is about to catch you. That night you choose yourself. You die, your Minion Dana becomes the Imp, and the game goes on.',
+    ],
+  },
+
+  grandmother: {
+    seats: [
+      { name: 'You', role: 'grandmother' },
+      { name: 'Ana', role: 'gambler', marked: true },
+    ],
+    card: { kind: 'seats', lead: 'Your grandchild is the', role: 'gambler', seats: ['Ana'] },
+    story: [
+      'On the first night you learn that Ana is the Gambler. You tell Ana in private, and from then on you two can trust each other.',
+      'On the third night the Demon kills Ana, and you die in the same night. If the town had executed Ana instead, you would still be alive.',
+    ],
+  },
+  sailor: {
+    seats: [
+      { name: 'You', role: 'sailor' },
+      { name: 'Cleo', role: 'po', marked: true, badge: 'dizzy' },
+    ],
+    story: [
+      'At night you choose Cleo, and the storyteller decides that Cleo is the one who is drunk. Cleo is the Demon, so nobody dies that night.',
+      'The next night you choose Cleo again, but this time you are drunk yourself. If the Demon attacks you now, you die.',
+    ],
+  },
+  chambermaid: {
+    seats: [
+      { name: 'You', role: 'chambermaid' },
+      { name: 'Ana', role: 'innkeeper', marked: true },
+      { name: 'Ben', role: 'minstrel', marked: true },
+    ],
+    card: { kind: 'number', n: 1, note: 'of the two was woken tonight' },
+    story: [
+      'On the second night you choose Ana and Ben. Ana is the Innkeeper and was woken, and Ben is the Minstrel and was not. You see a 1, but not who it is about.',
+      'The next day Ben claims to be the Exorcist. An Exorcist would have been woken too, so you would have seen a 2. Something is wrong here.',
+    ],
+  },
+  exorcist: {
+    seats: [
+      { name: 'You', role: 'exorcist' },
+      { name: 'Cleo', role: 'shabaloth', marked: true },
+    ],
+    story: [
+      'On the third night you choose Cleo, who is the Demon. Cleo is woken, learns that you are the Exorcist, and goes back to sleep without attacking anybody.',
+      'In the morning nobody has died. You cannot choose Cleo two nights in a row, so the next night you have to choose somebody else.',
+    ],
+  },
+  innkeeper: {
+    seats: [
+      { name: 'You', role: 'innkeeper' },
+      { name: 'Ana', role: 'tealady', marked: true, badge: 'shield' },
+      { name: 'Ben', role: 'fool', marked: true, badge: 'dizzy' },
+    ],
+    story: [
+      'You choose Ana and Ben. The Demon attacks Ana, but Ana cannot die tonight. In the morning the storyteller announces that nobody died.',
+      'One of the two is drunk until the evening, and it is Ben, the Fool. When the town executes Ben that day, Ben dies. A sober Fool would have survived it.',
+    ],
+  },
+  gambler: {
+    seats: [
+      { name: 'You', role: 'gambler' },
+      { name: 'Dana', role: 'courtier', marked: true },
+      { name: 'Eli', role: 'assassin' },
+    ],
+    story: [
+      'Dana claims to be the Courtier. That night you point at Dana, and then at the Courtier. The next morning you are alive, so Dana told the truth.',
+      'The night after, you guess that Eli is the Professor. Eli is the Assassin, and in the morning you are dead. But now the town knows that Eli lied.',
+    ],
+  },
+  gossip: {
+    seats: [
+      { name: 'You', role: 'gossip' },
+      { name: 'Ben', role: 'assassin' },
+      { name: 'Ana', role: 'chambermaid', marked: true, dead: true },
+    ],
+    story: [
+      'You tell the whole table: “Ben is evil.” Ben is the Assassin, so it is true. That night Ana dies because of it, and the Demon kills somebody else.',
+      'The next day you say that Ana was evil. That is not true, so this time nobody dies because of you.',
+    ],
+  },
+  courtier: {
+    seats: [
+      { name: 'You', role: 'courtier' },
+      { name: 'Cleo', role: 'shabaloth', marked: true, badge: 'dizzy' },
+    ],
+    story: [
+      'On the second night you point at the Shabaloth. Cleo really is the Shabaloth, and is drunk now. For three nights Cleo’s attacks kill nobody.',
+      'You are not told whether it worked, but the quiet mornings speak for themselves. If you had chosen the Po, nothing would have changed, because nobody has it.',
+    ],
+  },
+  professor: {
+    seats: [
+      { name: 'You', role: 'professor' },
+      { name: 'Ana', role: 'chambermaid', marked: true },
+    ],
+    story: [
+      'Ana was killed on the second night. On the third night you point at Ana, who is the Chambermaid, a Townsfolk. In the morning Ana is alive again.',
+      'If Ana had been the Tinker, nothing would have happened, because the Tinker is an Outsider. Either way, you only have this one attempt.',
+    ],
+  },
+  minstrel: {
+    seats: [
+      { name: 'You', role: 'minstrel' },
+      { name: 'Dana', role: 'godfather', dead: true, badge: 'blade' },
+      { name: 'Cleo', role: 'po', marked: true, badge: 'dizzy' },
+    ],
+    story: [
+      'The town executes Dana, who is the Godfather, a Minion. Now everybody except you is drunk, and that includes Cleo, the Demon. Nobody dies that night.',
+      'Ana, the Chambermaid, is drunk as well and is shown a wrong number. On the evening of the next day they are all sober again.',
+    ],
+  },
+  tealady: {
+    seats: [
+      { name: 'Ana', role: 'gambler', marked: true, badge: 'shield' },
+      { name: 'You', role: 'tealady' },
+      { name: 'Ben', role: 'professor', marked: true, badge: 'shield' },
+    ],
+    row: true,
+    story: [
+      'Ana and Ben sit next to you, and both are good. The Demon attacks Ana at night, and the next day the town executes Ben. Both of them survive.',
+      'If Ben had been the Assassin, neither of them would have been safe, and Ana would have died in the night.',
+    ],
+  },
+  pacifist: {
+    seats: [
+      { name: 'You', role: 'pacifist' },
+      { name: 'Ana', role: 'courtier', marked: true, badge: 'blade' },
+    ],
+    story: [
+      'The town executes Ana, who is good. The storyteller says that Ana was executed, but lives. You tell everybody that you are the Pacifist, so Ana is probably good.',
+      'The next day the town executes Ben, who is good as well. This time the storyteller lets it happen, and Ben dies.',
+    ],
+  },
+  fool: {
+    seats: [
+      { name: 'You', role: 'fool', badge: 'shield' },
+      { name: 'Cleo', role: 'po' },
+    ],
+    story: [
+      'The Demon attacks you on the second night, and you survive. Nobody tells you, so you do not know that your ability is used up.',
+      'The next day you let the town execute you to prove who you are. This time you die, because it only works once.',
+    ],
+  },
+  goon: {
+    seats: [
+      { name: 'You', role: 'goon' },
+      { name: 'Cleo', role: 'zombuul', marked: true, badge: 'dizzy' },
+      { name: 'Ana', role: 'innkeeper' },
+    ],
+    story: [
+      'Cleo, the Demon, is the first to choose you tonight. You survive, because Cleo is drunk now. But you are evil from this moment on, and you are woken to be told.',
+      'The next night Ana, the Innkeeper, is the first to choose you. Now Ana is drunk, and you are good again.',
+    ],
+  },
+  lunatic: {
+    seats: [
+      { name: 'You', role: 'lunatic', believes: 'po' },
+      { name: 'Cleo', role: 'po' },
+      { name: 'Ana', role: 'gossip', marked: true, dead: true },
+    ],
+    story: [
+      'You are told that you are the Po, the Demon. On the second night you choose Ana, and in the morning Ana is dead. Everything seems to be right.',
+      'But the real Demon is Cleo, who was shown whom you chose, and attacked Ana as well. The next night Cleo attacks somebody else, and you begin to wonder.',
+    ],
+  },
+  tinker: {
+    seats: [
+      { name: 'You', role: 'tinker', dead: true },
+      { name: 'Cleo', role: 'pukka' },
+    ],
+    story: [
+      'On the third morning two players are dead. One of them was killed by the Demon. The other one is you, and there was no reason for it.',
+      'The town suspects an Assassin or a Gossip. You tell them that you were the Tinker, and that your death probably means nothing.',
+    ],
+  },
+  moonchild: {
+    seats: [
+      { name: 'You', role: 'moonchild', dead: true, badge: 'blade' },
+      { name: 'Ben', role: 'gambler', marked: true },
+      { name: 'Dana', role: 'godfather' },
+    ],
+    story: [
+      'The town executes you. Right away you say: “I am the Moonchild, and I choose Ben.” Ben is good, so Ben dies that night.',
+      'If you had chosen Dana, the Godfather, Dana would have been alive the next morning. That would have been a reason to suspect Dana.',
+    ],
+  },
+  godfather: {
+    seats: [
+      { name: 'You', role: 'godfather' },
+      { name: 'Ana', role: 'tinker', dead: true, badge: 'blade' },
+      { name: 'Ben', role: 'moonchild' },
+    ],
+    card: { kind: 'roles', lead: 'These Outsiders are in play', roles: ['tinker', 'moonchild'] },
+    story: [
+      'On the first night you are shown the Tinker and the Moonchild. Now you know that two players have them, but not who.',
+      'On the second day the town executes Ana, who is the Tinker. That night you are woken and choose a player, who dies in addition to the Demon’s victim.',
+    ],
+  },
+  devilsadvocate: {
+    seats: [
+      { name: 'You', role: 'devilsadvocate' },
+      { name: 'Cleo', role: 'shabaloth', marked: true, badge: 'shield' },
+    ],
+    story: [
+      'The town is after Cleo, your Demon, so at night you choose Cleo. The next day Cleo is executed, but lives, and claims to be the Sailor.',
+      'That night you may not choose Cleo again. If the town executes Cleo once more on the next day, Cleo dies.',
+    ],
+  },
+  assassin: {
+    seats: [
+      { name: 'You', role: 'assassin' },
+      { name: 'Ana', role: 'sailor', marked: true, dead: true },
+    ],
+    story: [
+      'Everybody believes that Ana is the Sailor and cannot die. On the fourth night you point at Ana, and in the morning Ana is dead.',
+      'From then on you sleep like everybody else. You had only this one attempt.',
+    ],
+  },
+  mastermind: {
+    seats: [
+      { name: 'You', role: 'mastermind' },
+      { name: 'Cleo', role: 'po', dead: true, badge: 'blade' },
+      { name: 'Ana', role: 'exorcist', marked: true },
+    ],
+    story: [
+      'The town executes Cleo, who is the Demon. The storyteller only says that the game goes on, and that night nobody dies.',
+      'The next day you talk the town into executing Ana. Ana is good, so evil wins. If nobody had been executed, good would have won.',
+    ],
+  },
+  zombuul: {
+    seats: [
+      { name: 'You', role: 'zombuul', dead: true, badge: 'blade' },
+      { name: 'Ana', role: 'gossip', marked: true, dead: true },
+    ],
+    story: [
+      'The town executes you on the first day. The storyteller says that you are dead, but you are still alive. The next day nobody is executed, so at night you kill Ana.',
+      'Nobody suspects you, because everybody takes you for dead. If the town executes you once more, you really die, and good wins.',
+    ],
+  },
+  pukka: {
+    seats: [
+      { name: 'You', role: 'pukka' },
+      { name: 'Ana', role: 'chambermaid', dead: true },
+      { name: 'Ben', role: 'gambler', marked: true, badge: 'drop' },
+    ],
+    story: [
+      'On the first night you choose Ana, who is poisoned from then on. On the second night you choose Ben. Now Ben is poisoned, and Ana dies.',
+      'Ana was the Chambermaid. The number Ana saw on the first night was wrong, and so was what Ana told the town.',
+    ],
+  },
+  shabaloth: {
+    seats: [
+      { name: 'You', role: 'shabaloth' },
+      { name: 'Ana', role: 'innkeeper', marked: true, dead: true },
+      { name: 'Ben', role: 'courtier', marked: true, dead: true },
+    ],
+    story: [
+      'On the second night you choose Ana and Ben, and both die. On the third night the storyteller lets Ben come back to life, and then you choose two more.',
+      'In the morning the town hears who has died, and that Ben is alive again. Now everybody wonders whether there is a Professor.',
+    ],
+  },
+  po: {
+    seats: [
+      { name: 'You', role: 'po' },
+      { name: 'Ana', role: 'gossip', marked: true, dead: true },
+      { name: 'Ben', role: 'gambler', marked: true, dead: true },
+      { name: 'Dana', role: 'minstrel', marked: true, dead: true },
+    ],
+    story: [
+      'On the second night you shake your head, and nobody dies. On the third night you have to choose three players: Ana, Ben and Dana. In the morning all three are dead.',
+      'The night after that you choose one player again, or shake your head once more.',
     ],
   },
 };

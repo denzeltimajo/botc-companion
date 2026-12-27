@@ -28,7 +28,7 @@ function truthOf(game: Game, which: PairRole, role: RoleId | null, targets: read
   if (!role) return players(game).some((s) => s.role !== null && teamOf(s.role) === team) ? 'false' : 'real';
   const shown = targets.map((id) => seatById(game, id)).filter((s): s is Seat => s !== undefined);
   if (shown.some((s) => s.role === role)) return 'real';
-  return role !== 'drunk' && shown.some((s) => mayMisregister(s, team === 'minion' ? 'recluse' : 'spy')) ? 'passes' : 'false';
+  return role !== 'drunk' && shown.some((s) => mayMisregister(game, s, team === 'minion' ? 'recluse' : 'spy')) ? 'passes' : 'false';
 }
 
 /** A Spy or a Recluse makes it true or false, whichever was meant. Otherwise there is only one answer. */

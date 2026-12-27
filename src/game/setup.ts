@@ -1,7 +1,7 @@
 import { pick, sample, shuffle, type Rng } from './random';
-import { ROLES, TEAM_LABEL, alignmentOf, roleName, teamOf } from './roles';
-import { players } from './seating';
-import { ROLE_IDS, type Game, type RoleId, type Team } from './types';
+import { EDITIONS, ROLES, TEAM_LABEL, alignmentOf, isDemon, roleName, teamOf } from './roles';
+import { isGood, players } from './seating';
+import { type Game, type RoleId, type Team } from './types';
 
 export const MIN_PLAYERS = 5;
 export const MAX_PLAYERS = 15;
@@ -30,14 +30,23 @@ export function baseCounts(playerCount: number): Counts {
   return { townsfolk: row[0], outsider: row[1], minion: row[2], demon: row[3] };
 }
 
-/** Table for this player count, with the Baron's two extra Outsiders applied when he is in the bag. */
+/** How a character changes the number of Outsiders. If there are several ways, any of them will do. */
+const OUTSIDERS: Partial<Record<RoleId, readonly number[]>> = { baron: [2], godfather: [-1, 1] };
+
+/** Every number of Outsiders that goes with these characters. */
+export function outsiderCounts(playerCount: number, bag: readonly RoleId[]): number[] {
+  const base = baseCounts(playerCount);
+  const all = bag.reduce<number[]>((counts, id) => (OUTSIDERS[id] ? counts.flatMap((n) => OUTSIDERS[id]!.map((by) => n + by)) : counts), [base.outsider]);
+  const possible = [...new Set(all)].filter((n) => n >= 0 && n <= base.outsider + base.townsfolk);
+  return possible.length > 0 ? possible.sort((a, b) => a - b) : [base.outsider];
+}
+
+/** Table for this player count, with everything these characters change about it. Of several ways, the one that is closest. */
 export function expectedCounts(playerCount: number, bag: readonly RoleId[]): Counts {
   const counts = baseCounts(playerCount);
-  if (bag.includes('baron')) {
-    counts.townsfolk -= 2;
-    counts.outsider += 2;
-  }
-  return counts;
+  const now = bag.filter((id) => teamOf(id) === 'outsider').length;
+  const wanted = outsiderCounts(playerCount, bag).reduce((best, n) => (Math.abs(n - now) <= Math.abs(best - now) ? n : best));
+  return { ...counts, townsfolk: counts.townsfolk - (wanted - counts.outsider), outsider: wanted };
 }
 
 export function countTeams(bag: readonly RoleId[]): Counts {
@@ -62,7 +71,8 @@ interface DrawOptions {
  */
 export function generateBag(playerCount: number, pool: ReadonlySet<RoleId>, rng: Rng, options: DrawOptions = {}): RoleId[] {
   const { chosen = [], believable = pool } = options;
-  const bag = [...new Set<RoleId>([...chosen, 'imp'])];
+  const bag = [...new Set<RoleId>(chosen)];
+  if (!bag.some(isDemon)) bag.push(drawDemon(pool, believable, rng));
   const have = (team: Team) => bag.filter((id) => teamOf(id) === team).length;
   const free = (team: Team) => poolOf(team, pool).filter((id) => !bag.includes(id));
   const drawUpTo = (wanted: number, team: Team, from = free(team)) => {
@@ -71,15 +81,14 @@ export function generateBag(playerCount: number, pool: ReadonlySet<RoleId>, rng:
   };
 
   const base = baseCounts(playerCount);
-  // Minions first, because a Baron changes how many Outsiders there should be. Only drawn when two more of them fit.
-  const baronFits = have('outsider') + free('outsider').length >= base.outsider + 2 && have('townsfolk') <= base.townsfolk - 2;
-  drawUpTo(
-    base.minion,
-    'minion',
-    free('minion').filter((id) => id !== 'baron' || baronFits),
-  );
+  // Minions first, because some change how many Outsiders there should be. Only drawn when that many of them can be found.
+  const reach = (n: number) => have('outsider') <= n && have('outsider') + free('outsider').length >= n && have('townsfolk') <= base.townsfolk + base.outsider - n;
+  const fits = (id: RoleId) => !OUTSIDERS[id] || outsiderCounts(playerCount, [id]).some(reach);
+  drawUpTo(base.minion, 'minion', free('minion').filter(fits));
   drawUpTo(base.minion, 'minion');
-  drawUpTo(expectedCounts(playerCount, bag).outsider, 'outsider');
+  const ways = outsiderCounts(playerCount, bag);
+  const open = ways.filter(reach);
+  drawUpTo(open.length > 1 ? pick(open, rng)! : (open[0] ?? expectedCounts(playerCount, bag).outsider), 'outsider');
   // Whoever is still missing becomes a Townsfolk, so nobody is left without a character.
   drawUpTo(playerCount, 'townsfolk');
 
@@ -89,6 +98,12 @@ export function generateBag(playerCount: number, pool: ReadonlySet<RoleId>, rng:
     if (other) bag[bag.indexOf('drunk')] = other;
   }
   return bag;
+}
+
+/** There is always a Demon, whatever may be drawn. */
+function drawDemon(pool: ReadonlySet<RoleId>, listed: ReadonlySet<RoleId>, rng: Rng): RoleId {
+  const options = [pool, listed, kin(listed)].map((set) => poolOf('demon', set)).find((list) => list.length > 0) ?? poolOf('demon', new Set(ROLES.map((r) => r.id)));
+  return options.length === 1 ? options[0]! : pick(options, rng)!;
 }
 
 /** The draw cannot finish this bag, because no Townsfolk are left that it may use. */
@@ -109,15 +124,16 @@ export function checkBag(playerCount: number, bag: readonly RoleId[], enabled: R
   const expected = expectedCounts(playerCount, bag);
   const issues: string[] = [];
   if (playerCount < MIN_PLAYERS) issues.push(`Add at least ${MIN_PLAYERS - playerCount} more to play. The game needs five.`);
-  if (playerCount > MAX_PLAYERS) issues.push(`Trouble Brewing seats up to ${MAX_PLAYERS} players without Travellers.`);
+  if (playerCount > MAX_PLAYERS) issues.push(`The game seats up to ${MAX_PLAYERS} players without Travellers.`);
   const extra = bag.length - playerCount;
   if (extra > 0) issues.push(`${extra} too many for this table. Tap ${extra === 1 ? 'one' : extra} to take ${extra === 1 ? 'it' : 'them'} out.`);
-  if (!bag.includes('imp')) issues.push('There is no Demon.');
+  if (counts.demon === 0) issues.push('There is no Demon.');
+  if (counts.demon > 1) issues.push(`There are ${counts.demon} Demons. Normally there is only one.`);
   if (bag.includes('drunk') && spareTownsfolk(bag, enabled).length === 0)
     issues.push('The Drunk needs a Townsfolk that is not in play to believe in.');
   for (const id of bag) if (!enabled.has(id)) issues.push(`${roleName(id)} is in the bag but switched off in the players’ guide.`);
   // The Demon learns three good characters nobody has. They work best if the players have heard of them.
-  const bluffs = ROLES.filter((r) => alignmentOf(r.id) === 'good' && r.id !== 'drunk' && enabled.has(r.id) && !bag.includes(r.id)).length;
+  const bluffs = [...enabled].filter((id) => canClaim(id) && !bag.includes(id)).length;
   if (playerCount >= EVIL_INFO_FROM && bluffs < BLUFF_COUNT)
     issues.push(
       `The players’ guide has ${bluffs === 0 ? 'no good character' : `only ${bluffs} good ${bluffs === 1 ? 'character' : 'characters'}`} left that nobody holds. The Demon is shown ${BLUFF_COUNT}, so some of them will not be in the guide. Show a few more there to avoid that.`,
@@ -136,7 +152,7 @@ const spareTownsfolk = (inPlay: readonly RoleId[], enabled: ReadonlySet<RoleId>)
 /** A Townsfolk nobody holds, for a Drunk to believe in. Falls back to switched-off ones, then to any. */
 export function pickBelief(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng, not?: RoleId | null): RoleId {
   const inPlay = rolesInPlay(game);
-  const all = ROLES.filter((r) => r.team === 'townsfolk').map((r) => r.id);
+  const all = poolOf('townsfolk', kin(enabled));
   const options = [
     spareTownsfolk(inPlay, enabled).filter((id) => id !== not),
     all.filter((id) => !inPlay.includes(id) && id !== not),
@@ -149,24 +165,31 @@ export function pickBelief(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng, n
 export const rolesInPlay = (game: Game): RoleId[] =>
   players(game).flatMap((s) => (s.role === null ? [] : [s.role]));
 
+/** Everything from the published sets that these characters come from. For whatever a short list cannot provide. */
+export const kin = (listed: ReadonlySet<RoleId>): ReadonlySet<RoleId> => {
+  const sets = EDITIONS.filter((e) => e.roles.some((id) => listed.has(id)));
+  return new Set((sets.length > 0 ? sets : EDITIONS).flatMap((e) => e.roles));
+};
+
+/** Good characters that somebody can say they are. Nobody knows that they are the Drunk or the Lunatic. */
+const canClaim = (id: RoleId): boolean => alignmentOf(id) === 'good' && id !== 'drunk' && id !== 'lunatic';
+
 /** Good characters that are safe for the Demon to claim: nobody holds them or believes they do. */
 export function bluffPool(game: Game, enabled: ReadonlySet<RoleId>): RoleId[] {
   const taken = new Set<RoleId>([...rolesInPlay(game), ...players(game).flatMap((s) => (s.believes ? [s.believes] : []))]);
-  return ROLES.filter((r) => alignmentOf(r.id) === 'good' && r.id !== 'drunk' && enabled.has(r.id) && !taken.has(r.id)).map(
-    (r) => r.id,
-  );
+  return ROLES.filter((r) => canClaim(r.id) && enabled.has(r.id) && !taken.has(r.id)).map((r) => r.id);
 }
 
 /** What the storyteller can choose from. Characters missing from the players' guide only come in when it has too few to offer. */
 export function bluffChoices(game: Game, enabled: ReadonlySet<RoleId>): RoleId[] {
   const listed = bluffPool(game, enabled);
-  return listed.length >= BLUFF_COUNT ? listed : bluffPool(game, new Set(ROLE_IDS));
+  return listed.length >= BLUFF_COUNT ? listed : bluffPool(game, kin(enabled));
 }
 
 /** Always three, whatever the players' guide lists. Characters the players have heard of come first. */
 export function pickBluffs(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): RoleId[] {
   const listed = sample(bluffPool(game, enabled), BLUFF_COUNT, rng);
-  const others = bluffPool(game, new Set(ROLE_IDS)).filter((id) => !listed.includes(id));
+  const others = bluffPool(game, kin(enabled)).filter((id) => !listed.includes(id));
   return [...listed, ...sample(others, BLUFF_COUNT - listed.length, rng)];
 }
 
@@ -175,7 +198,7 @@ export const evilLearns = (game: Game): boolean => players(game).length >= EVIL_
 
 /** One good player who will always look like the Demon to the Fortune Teller. */
 export const pickHerring = (game: Game, rng: Rng, not?: string | null): string | null => {
-  const good = players(game).filter((s) => s.role !== null && alignmentOf(s.role) === 'good');
+  const good = players(game).filter(isGood);
   const others = good.filter((s) => s.id !== not);
   return pick(others.length > 0 ? others : good, rng)?.id ?? null;
 };

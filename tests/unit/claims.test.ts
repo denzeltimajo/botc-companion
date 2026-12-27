@@ -5,7 +5,7 @@ import { seededRng } from '../../src/game/random';
 import { ROLES } from '../../src/game/roles';
 import { actingRole, knowsCharacter, players, seatById } from '../../src/game/seating';
 import { generateBag } from '../../src/game/setup';
-import { ROLE_IDS, type Game } from '../../src/game/types';
+import { TB_IDS, type Game } from '../../src/game/types';
 import { ALL, seat, table } from './helpers';
 
 const guide = { roles: ROLES.map((r) => r.id), tips: true };
@@ -287,8 +287,8 @@ describe('what reaches players’ phones', () => {
       for (let turn = 0; turn < 200; turn++) {
         const target = `s${Math.floor(rng() * count)}`;
         const roll = rng();
-        if (roll < 0.05) assignRole(game, target, rng() < 0.3 ? null : some(ROLE_IDS), ALL, rng);
-        else if (roll < 0.065) toggleInBag(game, some(ROLE_IDS));
+        if (roll < 0.05) assignRole(game, target, rng() < 0.3 ? null : some(TB_IDS), ALL, rng);
+        else if (roll < 0.065) toggleInBag(game, some(TB_IDS), ALL);
         else if (roll < 0.075) fillBag(game, ALL, ALL, rng, game.picked);
         else if (roll < 0.08) takeAllBack(game);
         else if (roll < 0.16) dealRest(game, ALL, ALL, rng);

@@ -3,7 +3,7 @@ import { DECKS, pictureSlides, slidesOf, wakesUp, type DeckId, type Play, type S
 import { isEvilTeam, roleOf, teamOf } from '../../src/game/roles';
 import { ROLE_IDS } from '../../src/game/types';
 
-const start: Play = { picks: [], seed: 1, actor: null, round: 0, yes: null, number: null };
+const start: Play = { picks: [], seed: 1, actor: null, round: 0, yes: null, number: null, guess: null, pass: false };
 const words = (text: string) => text.split(/\s+/).filter(Boolean);
 const views = (slide: Slide): TableView[] => (slide.scene.kind === 'table' ? slide.scene.views : []);
 const last = (slide: Slide): TableView => views(slide).at(-1)!;

@@ -8,7 +8,7 @@ import { blankAnswer, cardsFor, commitStep, fillAnswer, nightSteps } from '../..
 import { seededRng } from '../../src/game/random';
 import { chefCount, demonAmong, empathCount } from '../../src/game/readings';
 import { teamOf } from '../../src/game/roles';
-import { isPoisoned, players, seatById } from '../../src/game/seating';
+import { isImpaired, players, seatById } from '../../src/game/seating';
 import { baseCounts, expectedCounts } from '../../src/game/setup';
 import { ROLE_IDS, type Answer, type Game, type RoleId } from '../../src/game/types';
 import { ALL } from './helpers';
@@ -220,7 +220,7 @@ describe('examples in the players’ guide', () => {
     startNight(dusk, ALL, seededRng(1));
     const dead = poisoned('Ana');
     killSeat(dead, 'Eli');
-    for (const g of [dusk, dead]) expect(isPoisoned(seatById(g, 'Ana')!)).toBe(false);
+    for (const g of [dusk, dead]) expect(isImpaired(g, seatById(g, 'Ana')!)).toBe(false);
   });
 
   it('spy: sees the Grimoire, and Dana can be shown a 0', () => {

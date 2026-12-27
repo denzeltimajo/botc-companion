@@ -1,6 +1,6 @@
 import { execute } from '../day';
 import { killSeat } from '../effects';
-import { roleName, roleOf, teamOf, type Role } from '../roles';
+import { alignmentOf, roleName, roleOf, teamOf, type Role } from '../roles';
 import { alivePlayers } from '../seating';
 import type { RoleId } from '../types';
 import type { Slide } from './scene';
@@ -30,6 +30,32 @@ const SHORT: Record<RoleId, string> = {
   scarletwoman: 'Takes over when the Demon dies',
   baron: 'Brings two more Outsiders',
   imp: 'Kills one player every night',
+
+  grandmother: 'Knows one good player for certain',
+  sailor: 'Cannot die, unless they are drunk',
+  chambermaid: 'Counts who was awake',
+  exorcist: 'Can keep the Demon asleep',
+  innkeeper: 'Protects two, but one is drunk',
+  gambler: 'Guesses characters, or dies',
+  gossip: 'Tells the truth, and somebody dies',
+  courtier: 'Makes one character drunk',
+  professor: 'Brings back a dead Townsfolk',
+  minstrel: 'Dead Minion, everybody drunk',
+  tealady: 'Good neighbors cannot die',
+  pacifist: 'Good players may survive executions',
+  fool: 'Survives the first time',
+  goon: 'Joins whoever chooses them first',
+  lunatic: 'Only thinks they are the Demon',
+  tinker: 'Can die at any moment',
+  moonchild: 'Dies, and takes somebody along',
+  godfather: 'Kills when Outsiders die',
+  devilsadvocate: 'Saves one player from execution',
+  assassin: 'Kills once, whatever protects',
+  mastermind: 'Gets one more day',
+  zombuul: 'Dies twice',
+  pukka: 'Poisons first, kills later',
+  shabaloth: 'Kills two every night',
+  po: 'Kills one, or waits for three',
 };
 
 const WHEN: Record<Role['wakes'], string | null> = {
@@ -40,11 +66,22 @@ const WHEN: Record<Role['wakes'], string | null> = {
   never: null,
 };
 
+/** For those who are woken under a condition. */
+const ONLY: Partial<Record<RoleId, string>> = {
+  courtier: 'Until they use it',
+  professor: 'Until they use it',
+  assassin: 'Until they use it',
+  godfather: 'If an Outsider died',
+  zombuul: 'If nobody died today',
+  goon: 'When they change sides',
+  lunatic: 'Like a Demon',
+};
+
 const meet = (role: RoleId): Slide => ({
   id: 'meet',
   title: roleName(role),
   say: roleOf(role).ability,
-  scene: { kind: 'role', role, short: SHORT[role], when: WHEN[roleOf(role).wakes] },
+  scene: { kind: 'role', role, short: SHORT[role], when: ONLY[role] ?? WHEN[roleOf(role).wakes] },
 });
 
 type Show = (picks: string[]) => Slide[];
@@ -217,8 +254,257 @@ const baron: Show = () => {
   ];
 };
 
-/** For characters who are not woken at night, or whose ability has nothing to do with it. */
-const SHOWS: Partial<Record<RoleId, Show>> = { virgin, slayer, soldier, mayor, recluse, saint, baron };
+// Bad Moon Rising ---------------------------------------------------------------------------------
+
+const grandmother: Show = () => {
+  const cast: Cast = ['grandmother', 'innkeeper', 'gambler', 'po', 'fool', 'godfather', 'gossip'];
+  const game = seatPeople(cast);
+  const after = seatPeople(cast);
+  for (const id of ['s0', 's2']) killSeat(after, id);
+  const [child, demon] = [holderOf(game, 'gambler'), holderOf(game, 'po')];
+  return [
+    {
+      id: 'table-family',
+      title: 'Two who belong together',
+      say: 'The Grandmother knows one good player for certain. If the Demon kills that player, the Grandmother dies as well.',
+      scene: steps([
+        look(game, { sky: 'night', awake: [demon], known: ['s0', child, demon], lit: ['s0', child], links: [{ from: 's0', to: child, kind: 'bond' }] }),
+        look(game, { sky: 'night', awake: [demon], known: ['s0', child, demon], lit: [child], links: [{ from: demon, to: child, kind: 'kill' }] }),
+        look(after, { sky: 'day', known: ['s0', child, demon], lit: ['s0', child], middle: { icon: 'sun' } }),
+      ], 1700),
+    },
+  ];
+};
+
+const gossip: Show = () => {
+  const cast: Cast = ['gossip', 'exorcist', 'fool', 'po', 'assassin', 'tinker', 'innkeeper'];
+  const game = seatPeople(cast);
+  const after = seatPeople(cast);
+  const [victim, demon] = [holderOf(game, 'exorcist'), holderOf(game, 'po')];
+  killSeat(after, victim);
+  return [
+    {
+      id: 'table-talk',
+      title: 'They say something out loud',
+      say: 'Once a day the Gossip says something about the game, so that everybody can hear it. I do not say whether it is true.',
+      scene: still(look(game, { sky: 'day', known: ['s0'], lit: ['s0'], talk: ['s0'] })),
+    },
+    {
+      id: 'table-true',
+      title: 'True? Then somebody dies',
+      say: 'If it was true, somebody dies that night, whatever the Demon does. I decide who. If it was not true, nothing happens.',
+      scene: steps([look(game, { sky: 'night', awake: [demon], known: ['s0', demon] }), look(after, { sky: 'day', known: ['s0', demon], lit: [victim], middle: { icon: 'sun' } })]),
+    },
+  ];
+};
+
+const minstrel: Show = () => {
+  const cast: Cast = ['minstrel', 'chambermaid', 'godfather', 'po', 'fool', 'professor', 'gossip'];
+  const game = seatPeople(cast);
+  game.stage = 'day';
+  execute(game, holderOf(game, 'godfather'), 'vote', false);
+  const [minion, demon] = [holderOf(game, 'godfather'), holderOf(game, 'po')];
+  const others = game.seats.map((s) => s.id).filter((id) => id !== 's0' && id !== minion);
+  return [
+    {
+      id: 'table-vote',
+      title: 'A Minion is executed',
+      say: 'It has to be a Minion, and they have to die of it.',
+      scene: still(look(game, { sky: 'day', known: ['s0', minion], lit: [minion], badges: { [minion]: 'blade' } })),
+    },
+    {
+      id: 'table-drunk',
+      title: 'Everybody else is drunk',
+      say: 'Until tomorrow evening nobody’s ability works, not even the Demon’s. Only the Minstrel stays sober.',
+      scene: still(look(game, { sky: 'night', awake: [demon], known: ['s0', demon], weak: others, lit: ['s0'] })),
+    },
+  ];
+};
+
+const tealady: Show = () => {
+  const good = seatPeople(['tealady', 'gambler', 'exorcist', 'po', 'fool', 'godfather', 'professor']);
+  const mixed = seatPeople(['tealady', 'assassin', 'exorcist', 'po', 'fool', 'gambler', 'professor']);
+  const [left, right, demon] = ['s6', 's1', 's3'];
+  return [
+    {
+      id: 'table-safe',
+      title: 'Two good neighbors are safe',
+      say: 'As long as both living neighbors are good, neither of them can die. Not at night, and not by execution.',
+      scene: still(look(good, { sky: 'day', known: ['s0', left, right], lit: [left, right], badges: { [left]: 'shield', [right]: 'shield' } })),
+    },
+    {
+      id: 'table-evil',
+      title: 'One is evil? Nobody is safe',
+      say: 'If one of the two is evil, neither is protected. So when a neighbor dies, the Tea Lady knows that something is wrong.',
+      scene: still(look(mixed, { sky: 'night', awake: [demon], known: ['s0', left, right, demon], lit: [left], links: [{ from: demon, to: left, kind: 'kill' }] })),
+    },
+  ];
+};
+
+const pacifist: Show = () => {
+  const cast: Cast = ['pacifist', 'courtier', 'exorcist', 'po', 'fool', 'godfather', 'gossip'];
+  const game = seatPeople(cast);
+  const after = seatPeople(cast);
+  after.stage = 'day';
+  execute(after, 's1', 'vote', true);
+  const voters = ['s2', 's3', 's4', 's5'];
+  return [
+    {
+      id: 'table-vote',
+      title: 'A good player is executed',
+      say: 'The town has made a mistake, as it often does.',
+      scene: steps(voters.map((_, i) => look(game, { sky: 'day', known: ['s0', 's1'], lit: ['s1'], up: voters.slice(0, i + 1), middle: { number: i + 1, word: 'of 4' } })), 600),
+    },
+    {
+      id: 'table-lives',
+      title: 'But they may survive',
+      say: 'If there is a Pacifist, I may let a good player live. I say that they were executed and are still alive, but not why.',
+      scene: still(look(after, { sky: 'day', known: ['s0', 's1'], lit: ['s1'], badges: { s1: 'shield' } })),
+    },
+  ];
+};
+
+const fool: Show = () => {
+  const cast: Cast = ['fool', 'courtier', 'exorcist', 'po', 'chambermaid', 'godfather', 'gossip'];
+  const game = seatPeople(cast);
+  const demon = holderOf(game, 'po');
+  const after = seatPeople(cast);
+  killSeat(after, 's0');
+  return [
+    {
+      id: 'table-once',
+      title: 'The first time, they live',
+      say: 'Whatever would kill the Fool the first time does nothing. At night nobody is told about it, not even the Fool.',
+      scene: steps([
+        look(game, { sky: 'night', awake: [demon], known: ['s0', demon] }),
+        look(game, { sky: 'night', awake: [demon], known: ['s0', demon], lit: ['s0'], badges: { s0: 'shield' }, links: [{ from: demon, to: 's0', kind: 'kill', stopped: true }] }),
+      ]),
+    },
+    {
+      id: 'table-twice',
+      title: 'The second time, they die',
+      say: 'After that the Fool is like anybody else.',
+      scene: still(look(after, { sky: 'day', known: ['s0'], lit: ['s0'], badges: { s0: 'blade' } })),
+    },
+  ];
+};
+
+const tinker: Show = () => {
+  const cast: Cast = ['tinker', 'courtier', 'exorcist', 'po', 'chambermaid', 'godfather', 'gossip'];
+  const game = seatPeople(cast);
+  const after = seatPeople(cast);
+  killSeat(after, 's0');
+  return [
+    {
+      id: 'table-gone',
+      title: 'Alive, and suddenly dead',
+      say: 'I may let the Tinker die at any moment, by day or by night. Nobody did it, and it means nothing.',
+      scene: steps([look(game, { sky: 'day', known: ['s0'], lit: ['s0'] }), look(after, { sky: 'day', known: ['s0'], lit: ['s0'], middle: { icon: 'help' } })]),
+    },
+  ];
+};
+
+const moonchild: Show = (picks) => {
+  const cast: Cast = ['moonchild', 'courtier', 'exorcist', 'po', 'chambermaid', 'godfather', 'gossip'];
+  const before = seatPeople(cast);
+  killSeat(before, 's0');
+  const chosen = picks[0] ?? holderOf(before, 'courtier');
+  const dies = alignmentOf(roleAt(before, chosen)) === 'good';
+  const after = seatPeople(cast);
+  for (const id of ['s0', ...(dies ? [chosen] : [])]) killSeat(after, id);
+  return [
+    {
+      id: 'table-day',
+      title: 'Dead, they choose somebody',
+      say: 'When the Moonchild hears that they are dead, they choose a living player right away, so that everybody can hear it.',
+      scene: still(look(before, { sky: 'day', known: ['s0'], lit: ['s0', ...picks], links: point('s0', ...picks) })),
+      pick: { count: 1, blocked: ['s0'], hint: 'Tap who they choose' },
+    },
+    {
+      id: 'table-result',
+      title: dies ? 'Good? They die tonight' : 'Evil? Nothing happens',
+      say: dies
+        ? `${nameOf(before, chosen)} is good, and dies that night. The town has lost two players instead of one.`
+        : `${nameOf(before, chosen)} is evil, so nothing happens. In the morning everybody can see that ${nameOf(before, chosen)} is still alive.`,
+      scene: still(look(after, { sky: 'day', known: ['s0', chosen], lit: [chosen], middle: { icon: 'sun' } })),
+    },
+  ];
+};
+
+const mastermind: Show = (picks) => {
+  const cast: Cast = ['mastermind', 'courtier', 'exorcist', 'po', 'chambermaid', 'fool', 'gossip'];
+  const game = seatPeople(cast);
+  const demon = holderOf(game, 'po');
+  killSeat(game, demon);
+  const chosen = picks[0] ?? holderOf(game, 'exorcist');
+  const wins = alignmentOf(roleAt(game, chosen)) === 'good' ? 'evil' : 'good';
+  const end = seatPeople(cast);
+  for (const id of [demon, chosen]) killSeat(end, id);
+  return [
+    {
+      id: 'table-demon',
+      title: 'The Demon is executed',
+      say: 'Without a Mastermind, good would have won now. But I only say that the game goes on, and that night the Demon kills nobody.',
+      scene: still(look(game, { sky: 'day', known: ['s0', demon], lit: [demon], badges: { [demon]: 'blade' } })),
+    },
+    {
+      id: 'table-day',
+      title: 'There is one more day',
+      say: 'Now everything depends on whether somebody is executed today, and who. If it is nobody, good wins.',
+      scene: still(look(game, { sky: 'day', known: ['s0', demon], lit: picks })),
+      pick: { count: 1, blocked: [demon], hint: 'Tap who is executed' },
+    },
+    {
+      id: 'table-result',
+      title: wins === 'evil' ? 'A good player? Evil wins' : 'An evil player? Good wins',
+      say: `${nameOf(game, chosen)} is the ${roleName(roleAt(game, chosen))}. Whoever is executed on this last day loses the game for their team.`,
+      scene: still(look(end, { sky: 'day', known: 'all', lit: [chosen], badges: { [chosen]: 'blade' }, middle: { word: wins === 'evil' ? 'Evil wins' : 'Good wins', team: wins === 'evil' ? 'demon' : 'townsfolk' } })),
+    },
+  ];
+};
+
+const zombuul: Show = () => {
+  const cast: Cast = ['zombuul', 'courtier', 'exorcist', 'gambler', 'chambermaid', 'godfather', 'gossip'];
+  const game = seatPeople(cast);
+  game.stage = 'day';
+  execute(game, 's0', 'vote', false);
+  const victim = holderOf(game, 'gambler');
+  return [
+    {
+      id: 'table-dies',
+      title: 'Executed, and seems dead',
+      say: 'The first time the Zombuul dies, I say that they are dead. Really they are still alive, and the game goes on.',
+      scene: still(look(game, { sky: 'day', known: ['s0'], lit: ['s0'], badges: { s0: 'blade' } })),
+    },
+    {
+      id: 'table-night',
+      title: 'But they still wake up',
+      say: 'After a day on which nobody died, the Zombuul wakes and kills. The next time they are executed, they really die.',
+      scene: still(look(game, { sky: 'night', awake: ['s0'], known: ['s0'], lit: [victim], links: [{ from: 's0', to: victim, kind: 'kill' }] })),
+    },
+  ];
+};
+
+/** For characters who are not woken at night, or whose ability is about something else as well. */
+const SHOWS: Partial<Record<RoleId, Show>> = {
+  virgin,
+  slayer,
+  soldier,
+  mayor,
+  recluse,
+  saint,
+  baron,
+  grandmother,
+  gossip,
+  minstrel,
+  tealady,
+  pacifist,
+  fool,
+  tinker,
+  moonchild,
+  mastermind,
+  zombuul,
+};
 
 /** Who this is and what they do, in pictures that every device draws for itself. */
 export const roleSlides = (role: RoleId, picks: string[]): Slide[] => [meet(role), ...(SHOWS[role]?.(picks) ?? [])];

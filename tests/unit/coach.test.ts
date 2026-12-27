@@ -24,7 +24,7 @@ const say = (game: Game, role: RoleId, answer: Partial<Answer>) => explain(game,
 const until = (game: Game, test: (step: Step) => boolean) => {
   for (let i = 0; i < 40 && !test(currentStep(game)); i++) {
     const step = currentStep(game);
-    if (choiceOf(step)) game.night.answers[step.key] = fillAnswer(game, step, { ...game.night.answers[step.key]!, targets: randomTargets(game, step, rng) }, ALL, rng);
+    if (choiceOf(game, step)) game.night.answers[step.key] = fillAnswer(game, step, { ...game.night.answers[step.key]!, targets: randomTargets(game, step, rng) }, ALL, rng);
     finishStep(game, ALL, rng);
   }
   return currentStep(game);
@@ -83,7 +83,7 @@ describe('why an answer is what it is', () => {
       startNight(game, ALL, random);
       for (let i = 0; i < 60 && currentStep(game).type !== 'dawn'; i++) {
         const step = currentStep(game);
-        if (choiceOf(step)) game.night.answers[step.key] = fillAnswer(game, step, { ...game.night.answers[step.key]!, targets: randomTargets(game, step, random) }, ALL, random);
+        if (choiceOf(game, step)) game.night.answers[step.key] = fillAnswer(game, step, { ...game.night.answers[step.key]!, targets: randomTargets(game, step, random) }, ALL, random);
         const answer = game.night.answers[step.key];
         const reason = givesInfo(step) && answer ? explain(game, step, answer) : null;
         if (reason) {

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { setSettings, useSettings } from '../../app/store';
+import { setSettings, usePreset, useSettings } from '../../app/store';
 import { deckTitle, pictureSlides, wakesUp, type DeckId, type WakeScene } from '../../game/lessons';
-import { ROLES, TEAMS, TEAM_LABEL, roleName } from '../../game/roles';
+import { TEAMS, roleName, teamOf, teamTitle } from '../../game/roles';
 import { seatName } from '../../game/seating';
 import type { RoleId } from '../../game/types';
 import { IconButton, Pill, Segments } from '../../ui/Controls';
@@ -17,12 +17,14 @@ import {
   pickAtRandom,
   placeStore,
   previousSlide,
+  shakeHead,
   showAnother,
   showNumber,
   showYes,
   slidesFor,
   startLesson,
   stopLesson,
+  tapCharacter,
   tapPerson,
   tutorialsStore,
   type Teaching,
@@ -69,10 +71,11 @@ const useHasScreen = (): boolean => linkStore.use(({ status, info }) => info !==
 
 function Choose() {
   const enabled = useSettings((s) => s.enabled);
+  const { name: preset, roles } = usePreset();
   const place = placeStore.use((p) => p);
   const screen = useHasScreen();
   useEscape(closeTutorials);
-  const hidden = ROLES.some((r) => !enabled.includes(r.id));
+  const hidden = roles.some((id) => !enabled.includes(id));
 
   return (
     <div className="overlay tutorials" data-theme="night" role="dialog" aria-modal="true" aria-label="Tutorials">
@@ -109,26 +112,30 @@ function Choose() {
           <Deck deck="intro" icon="tower" note="For a table that has never played" />
           <Deck deck="game" icon="moon" note="Nights, days and votes" />
         </div>
-        {TEAMS.map((team) => (
-          <section key={team} className="cast" data-team={team}>
-            <h2 className="micro dim">{TEAM_LABEL[team].many}</h2>
-            <ul>
-              {ROLES.filter((r) => r.team === team).map(({ id, name }) => (
-                <li key={id}>
-                  <button type="button" data-off={enabled.includes(id) ? undefined : ''} onClick={() => startLesson(id)}>
-                    <RoleIcon role={id} line={4.2} />
-                    <span className="caps">{name}</span>
-                    {wakesUp(id) && <Icon name="moon" line={7} label="With a practice night" />}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        {TEAMS.map((team) => ({ team, cast: roles.filter((id) => teamOf(id) === team) })).map(
+          ({ team, cast }) =>
+            cast.length > 0 && (
+              <section key={team} className="cast" data-team={team}>
+                <h2 className="micro dim">{teamTitle(team, cast.length)}</h2>
+                <ul>
+                  {cast.map((id) => (
+                    <li key={id}>
+                      <button type="button" data-off={enabled.includes(id) ? undefined : ''} onClick={() => startLesson(id)}>
+                        <RoleIcon role={id} line={4.2} />
+                        <span className="caps">{roleName(id)}</span>
+                        {wakesUp(id) && <Icon name="moon" line={7} label="With a practice night" />}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ),
+        )}
         <p className="fine dim">
           A moon means that you wake this character at night. Their tutorial goes through it: the screen shows what they will see, and you tap who they point at.
           {hidden && ' Faded characters are switched off in the players’ guide.'}
         </p>
+        <p className="fine dim">These are the characters of “{preset}”. For others, choose another preset on the Characters page.</p>
       </div>
     </div>
   );
@@ -166,7 +173,7 @@ function Presenter({ lesson }: { lesson: Teaching }) {
   const { scene, pick } = slide;
   const wake = scene.kind === 'wake' ? scene : null;
   const last = at >= slides.length - 1;
-  const waiting = isWaitingFor(slide, picks);
+  const waiting = isWaitingFor(slide, lesson);
   const following = useFollowing(deck);
   // Beside a name there is nothing to tap by accident.
   const taps = !remote && !pick && !(wake && !wake.card);
@@ -196,7 +203,7 @@ function Presenter({ lesson }: { lesson: Teaching }) {
       </nav>
 
       <div className="teach__slide" {...swipe}>
-        {wake ? <WakeView key={at} scene={wake} turn={turn} over={last} onTap={tapPerson} mirror={remote} /> : <LessonSlide slide={slide} id={`${deck}/${at}/${picks.join()}`} onPick={tapPerson} />}
+        {wake ? <WakeView key={at} scene={wake} turn={turn} over={last} onTap={tapPerson} onGuess={tapCharacter} mirror={remote} /> : <LessonSlide slide={slide} id={`${deck}/${at}/${picks.join()}`} onPick={tapPerson} />}
       </div>
 
       <div className="teach__side">
@@ -229,9 +236,20 @@ function Presenter({ lesson }: { lesson: Teaching }) {
               Pick at random
             </Pill>
           )}
+          {wake && pick?.optional && waiting > 0 && (
+            <Pill icon="close" onClick={shakeHead}>
+              Not tonight
+            </Pill>
+          )}
           {wake && pick && waiting === 0 && (
             <p className="teach__hint caps">
-              <Chosen />
+              {lesson.pass ? (
+                <>
+                  Not tonight. <em>Tap to change</em>
+                </>
+              ) : (
+                <Chosen />
+              )}
             </p>
           )}
           {last && slides.some((s) => s.pick || s.scene.kind === 'wake') && (
@@ -251,12 +269,12 @@ function Presenter({ lesson }: { lesson: Teaching }) {
           </button>
           {waiting > 0 ? (
             <p className="teach__next teach__next--wait caps" role="status">
-              <span>{picks.length > 0 ? 'And one more' : remote ? pick!.hint : pick!.count === 2 ? 'Tap two names' : 'Tap a name'}</span>
+              <span>{pick!.roles ? (remote ? pick!.hint : 'Tap a character') : picks.length > 0 ? (waiting > 1 ? 'And two more' : 'And one more') : remote ? pick!.hint : pick!.count > 1 ? `Tap ${pick!.count === 2 ? 'two' : 'three'} names` : 'Tap a name'}</span>
               <Icon name="point" />
             </p>
           ) : (
             <button type="button" className="teach__next caps" onClick={next}>
-              <span>{wake && pick && !remote ? `Choose ${picks.map((id) => seatName(wake.game, id)).join(' + ')}` : (slide.next ?? (last ? 'Done' : 'Next'))}</span>
+              <span>{wake && pick && !remote && !lesson.pass ? `Choose ${pick.roles ? roleName(lesson.guess!) : picks.map((id) => seatName(wake.game, id)).join(' + ')}` : (slide.next ?? (last ? 'Done' : 'Next'))}</span>
               <Icon name={own && last ? 'ring' : last ? 'check' : wake ? iconFor(slide.next) : 'arrow'} />
             </button>
           )}
@@ -310,9 +328,9 @@ function Tune({ tune }: { tune: NonNullable<WakeScene['tune']> }): ReactNode {
 /** What usually comes after this one. Characters follow each other in the order of the list, without those switched off. */
 function useFollowing(deck: DeckId): DeckId | null {
   const enabled = useSettings((s) => s.enabled);
+  const { roles } = usePreset();
   if (deck === 'intro') return 'game';
   if (deck === 'game' || deck === 'host') return null;
-  const roles = ROLES.map((r) => r.id);
   return roles.slice(roles.indexOf(deck as RoleId) + 1).find((id) => enabled.includes(id)) ?? null;
 }
 

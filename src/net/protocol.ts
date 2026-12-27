@@ -73,6 +73,8 @@ export interface ScreenInfo {
   videos?: VideoInfo[];
   /** Width divided by height, so the phone can preview the real layout. */
   aspect: number;
+  /** How many characters it can draw. Missing on a screen that runs an older version, which only knows Trouble Brewing. */
+  characters?: number;
 }
 
 /**
@@ -84,7 +86,7 @@ export const tableId = (code: string): string => `belfry-table-${code}`;
 export const isTableCode = (code: string): boolean => code.length === TABLE_CODE_LENGTH && [...code].every((c) => CODE_ALPHABET.includes(c));
 
 /** Raised when phones with the old and the new app could no longer understand each other. */
-export const TABLE_VERSION = 1;
+export const TABLE_VERSION = 2;
 
 export type FromPlayer =
   | { t: 'hello'; v: number; device: string }

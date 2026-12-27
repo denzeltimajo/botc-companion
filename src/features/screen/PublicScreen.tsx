@@ -3,6 +3,7 @@ import { go } from '../../app/router';
 import { useEnlarged, useThemeColor, useWakeLock } from '../../app/hooks';
 import { jukebox, videos } from '../../audio';
 import type { PublicState } from '../../game/publicState';
+import { ROLE_IDS } from '../../game/types';
 import { videoOf } from '../../game/youtube';
 import type { ScreenInfo } from '../../net/protocol';
 import { ScreenHost, type HostSnapshot } from '../../net/screenHost';
@@ -14,7 +15,7 @@ import { Scene, isWords } from './Scene';
 import { useScreenSound } from './useScreenSound';
 import { useSuspense } from './useSuspense';
 
-const describe = (): ScreenInfo => ({ sound: jukebox.ready, tracks: jukebox.tracks(), videos: videos.report(), aspect: innerWidth / Math.max(1, innerHeight) });
+const describe = (): ScreenInfo => ({ sound: jukebox.ready, tracks: jukebox.tracks(), videos: videos.report(), aspect: innerWidth / Math.max(1, innerHeight), characters: ROLE_IDS.length });
 
 /** Scenes lit like the day. Everything else stays black. */
 const isDaylight = (state: PublicState | null): boolean =>

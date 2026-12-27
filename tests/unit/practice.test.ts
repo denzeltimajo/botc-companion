@@ -33,7 +33,7 @@ describe('the storyteller’s own tutorial', () => {
   it('is not among the ones for the players', () => {
     expect(DECKS).not.toContain('host');
     expect(isDeck('host')).toBe(true);
-    expect(slidesOf('host', { picks: [], seed: 1, actor: null, round: 0, yes: null, number: null }, [])).toHaveLength(8);
+    expect(slidesOf('host', { picks: [], seed: 1, actor: null, round: 0, yes: null, number: null, guess: null, pass: false }, [])).toHaveLength(8);
   });
 });
 
@@ -51,7 +51,7 @@ describe('practice game', () => {
         note();
         const step = currentStep(game);
         if (step.type === 'dawn') break;
-        if (choiceOf(step)) {
+        if (choiceOf(game, step)) {
           game.night.answers[step.key] = fillAnswer(game, step, { ...game.night.answers[step.key]!, targets: randomTargets(game, step, rng) }, ALL, rng);
           note();
         }

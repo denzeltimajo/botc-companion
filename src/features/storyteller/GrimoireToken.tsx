@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { ignoreLift } from '../../app/hooks';
-import { seatName } from '../../game/seating';
+import { signsAt } from '../../game/coach';
+import { holds, isAlive, isMistaken, seatName } from '../../game/seating';
 import type { Game, Seat } from '../../game/types';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import type { RingLayout } from '../../ui/fitRing';
@@ -51,9 +52,9 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
     );
 
   // By day only the announced state is shown, so an unannounced death cannot be read off the storyteller's phone.
-  const dead = revealed ? !seat.alive : seat.shownDead;
+  const dead = revealed ? !isAlive(seat) : seat.shownDead;
   const roomy = layout.labelHeight >= 20;
-  const marks = revealed ? seat.tokens : [];
+  const marks = revealed ? signsAt(game, seat) : [];
 
   const cancel = () => clearTimeout(timer.current);
   return (
@@ -62,6 +63,7 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
       className="token"
       data-revealed={revealed ? '' : undefined}
       data-team={revealed && seat.role ? teamOf(seat.role) : undefined}
+      data-turned={revealed && seat.turned ? seat.turned : undefined}
       data-dead={dead ? '' : undefined}
       data-awake={flags.awake ? '' : undefined}
       data-target={flags.target ? '' : undefined}
@@ -90,7 +92,7 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
     >
       <span className="token__oval">
         {revealed && seat.role ? <RoleIcon role={seat.role} line={4.2} /> : revealed ? <Icon name="help" /> : <span className="token__inside">{name}</span>}
-        {revealed && seat.role === 'drunk' && seat.believes && (
+        {revealed && isMistaken(seat) && seat.believes && (
           <span className="token__belief">
             <RoleIcon role={seat.believes} line={7} />
           </span>
@@ -114,7 +116,7 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
         {marks.length > 0 && (
           <span className="token__marks">
             {marks.slice(0, 3).map((token) => (
-              <span key={token.id} className="mark" data-kind={token.kind} data-void={token.void ? '' : undefined} title={markTitle(token)}>
+              <span key={token.id} className="mark" data-kind={token.kind} data-void={holds(game, token) ? undefined : ''} title={markTitle(token)}>
                 <MarkIcon token={token} />
               </span>
             ))}

@@ -2,13 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { act, createStore, enabledRoles, setControls, setSettings, settingsStore, useGame, usePracticing, useSettings } from '../../app/store';
 import { useNow, useReady } from '../../app/hooks';
 import {
+  MERCY,
   butlerNote,
   checkWin,
   closeVote,
   countBy,
+  curse,
+  curseNote,
   executionNote,
+  fateOf,
   goOn,
+  gossipNote,
   hasNominated,
+  hearGossip,
   nominationVerdict,
   onTheBlock,
   resolveShot,
@@ -24,8 +30,8 @@ import {
 } from '../../game/day';
 import { announceDeaths, closeDay, endGame, openDay, startNight } from '../../game/game';
 import { secureRng } from '../../game/random';
-import { alivePlayers, seatById, seatName } from '../../game/seating';
-import type { Game } from '../../game/types';
+import { alivePlayers, players, seatById, seatName } from '../../game/seating';
+import type { Game, RoleId } from '../../game/types';
 import { Cta, IconButton, Pill, Segments, Whisper } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { formatTime } from '../../ui/time';
@@ -36,11 +42,21 @@ import { linkStore } from './session';
 export type DayTask =
   | { kind: 'idle' }
   | { kind: 'nominate'; by: string | null }
-  | { kind: 'shot'; by: string | null; target: string | null }
+  /** Somebody says that they are the Slayer, or that they are the Moonchild, and chooses somebody. */
+  | { kind: 'shot' | 'curse'; by: string | null; target: string | null }
+  | { kind: 'gossip'; by: string | null }
   | { kind: 'ending'; pick: string | null };
 
 export const dayTask = createStore<DayTask>({ kind: 'idle' });
 const idle = () => dayTask.set({ kind: 'idle' });
+
+/**
+ * Whether anybody at this table could have one of these characters, going by what the players can read. It must not depend on
+ * who is really in the game, because the buttons it brings are there for everybody to see.
+ */
+const mayHave = (roles: readonly RoleId[]): boolean => roles.some((id) => enabledRoles().has(id));
+/** For executions it is only about what the storyteller has to know, so somebody who really is there counts as well. */
+const mercy = (game: Game): boolean => mayHave(MERCY) || players(game).some((s) => s.role !== null && MERCY.includes(s.role));
 
 /** Taps on the ring while a day task is open. Returns false when the tap should open the seat instead. */
 export function tapByDay(game: Game, id: string): boolean {
@@ -59,9 +75,13 @@ export function tapByDay(game: Game, id: string): boolean {
     }
     return true;
   }
-  if (task.kind === 'shot') {
+  if (task.kind === 'shot' || task.kind === 'curse') {
     if (!task.by) dayTask.set({ ...task, by: id });
     else dayTask.set({ ...task, target: id });
+    return true;
+  }
+  if (task.kind === 'gossip') {
+    dayTask.set({ kind: 'gossip', by: id });
     return true;
   }
   if (task.kind === 'ending') {
@@ -87,7 +107,7 @@ export function DayDock() {
         <Headline big>Good morning</Headline>
         <p className="dim">Ask everyone to open their eyes.{game.cycle === 1 && ' From now on, characters only show while you hold the eye in the corner.'}</p>
         <Whisper idle="Hold to see who died">
-          {game.night.deaths.length === 0 ? 'Nobody died in the night.' : `Died in the night: ${list(game, game.night.deaths)}.`}
+          {`${game.night.deaths.length === 0 ? 'Nobody died in the night.' : `Died in the night: ${list(game, game.night.deaths)}.`}${game.night.revived?.length ? ` Alive again: ${list(game, game.night.revived)}.` : ''}`}
         </Whisper>
         <Cta onClick={() => act('Announce the night', announceDeaths)}>
           Break <em>the news</em>
@@ -99,7 +119,7 @@ export function DayDock() {
     return (
       <Panel>
         <Headline>
-          {day.execution?.seat ? <>{seatName(game, day.execution.seat)} was <em>executed</em></> : day.morning === 'news' ? <DeathNews game={game} /> : 'Something has happened'}
+          {day.execution?.seat ? <Executed game={game} /> : day.morning === 'news' ? <DeathNews game={game} /> : 'Something has happened'}
         </Headline>
         <Whisper idle="Hold to see who has won">{`${win.team === 'good' ? 'Good' : 'Evil'} wins. ${win.reason}`}</Whisper>
         <Cta icon="bell" onClick={() => act('End the game', (g) => endGame(g, win))}>
@@ -132,6 +152,8 @@ export function DayDock() {
     );
 
   if (day.vote) return <VotePanel key={`${day.vote.by}>${day.vote.target}`} game={game} />;
+  // Whoever was just executed may turn out to be the Moonchild.
+  if (task.kind === 'curse') return <CursePanel game={game} task={task} />;
 
   if (day.execution)
     return (
@@ -142,9 +164,7 @@ export function DayDock() {
               The game <em>goes on</em>
             </>
           ) : day.execution.seat ? (
-            <>
-              {seatName(game, day.execution.seat)} was <em>executed</em>
-            </>
+            <Executed game={game} />
           ) : (
             <>
               Nobody <em>was executed</em>
@@ -154,11 +174,16 @@ export function DayDock() {
         {day.goesOn ? (
           <p className="dim">{suspense ? 'The screen asks whether it is over, lets them wait, and then says not yet.' : 'The screen says that nobody has won yet.'}</p>
         ) : day.execution.seat ? (
-          <Whisper idle="Hold to see who they were">{executionNote(game)}</Whisper>
+          <Whisper idle={`Hold to see who they ${day.execution.survived ? 'are' : 'were'}`}>{executionNote(game)}</Whisper>
         ) : (
           <p className="dim">{executionNote(game)}</p>
         )}
         <Onward game={game} />
+        {!day.goesOn && mayHave(['moonchild']) && (
+          <div className="actions">
+            <MoonchildPill />
+          </div>
+        )}
       </Panel>
     );
 
@@ -192,6 +217,7 @@ export function DayDock() {
     );
 
   if (task.kind === 'shot') return <ShotPanel game={game} task={task} />;
+  if (task.kind === 'gossip') return <GossipPanel game={game} by={task.by} />;
   if (task.kind === 'ending') return <EndingPanel game={game} pick={task.pick} />;
 
   const block = onTheBlock(game);
@@ -242,9 +268,17 @@ export function DayDock() {
         <Pill icon="moon" onClick={() => dayTask.set({ kind: 'ending', pick: block.seat })}>
           End the day
         </Pill>
-        <Pill icon="spent" onClick={() => dayTask.set({ kind: 'shot', by: null, target: null })}>
-          Slayer’s shot
-        </Pill>
+        {mayHave(['slayer']) && (
+          <Pill icon="spent" onClick={() => dayTask.set({ kind: 'shot', by: null, target: null })}>
+            Slayer’s shot
+          </Pill>
+        )}
+        {mayHave(['gossip']) && (
+          <Pill icon="speech" onClick={() => dayTask.set({ kind: 'gossip', by: null })}>
+            Gossip
+          </Pill>
+        )}
+        {mayHave(['moonchild']) && <MoonchildPill />}
       </div>
       {day.nominations.length > 0 && (
         <ul className="ledger nominations">
@@ -268,16 +302,37 @@ const count = (votes: number): string => (votes === 1 ? '1 vote' : `${votes} vot
 
 const list = (game: Game, ids: string[]) => ids.map((id) => seatName(game, id)).join(', ');
 
-const DeathNews = ({ game }: { game: Game }) =>
-  game.night.deaths.length === 0 ? (
+const DeathNews = ({ game }: { game: Game }) => {
+  const { deaths, revived = [] } = game.night;
+  return (
     <>
-      Nobody <em>died in the night</em>
-    </>
-  ) : (
-    <>
-      {list(game, game.night.deaths)} <em>died in the night</em>
+      {deaths.length === 0 ? 'Nobody' : list(game, deaths)} <em>died in the night</em>
+      {revived.length > 0 && (
+        <>
+          , and {list(game, revived)} <em>{revived.length === 1 ? 'is' : 'are'} alive again</em>
+        </>
+      )}
     </>
   );
+};
+
+/** As the town hears it. Why somebody survived is nobody's business. */
+const Executed = ({ game }: { game: Game }) => (
+  <>
+    {seatName(game, game.day.execution!.seat)} was <em>executed</em>
+    {game.day.execution!.survived && (
+      <>
+        , but <em>lives</em>
+      </>
+    )}
+  </>
+);
+
+const MoonchildPill = () => (
+  <Pill icon="ghost" onClick={() => dayTask.set({ kind: 'curse', by: null, target: null })}>
+    Moonchild
+  </Pill>
+);
 
 /** The way from the day into the night. With a public screen it goes past the question whether that was the end. */
 function Onward({ game }: { game: Game }) {
@@ -529,7 +584,7 @@ function Pace({ value }: { value: number }) {
 // Slayer ----------------------------------------------------------------------------------------
 
 /** Anyone may claim the shot, so the screen looks the same whoever takes it. */
-function ShotPanel({ game, task }: { game: Game; task: Extract<DayTask, { kind: 'shot' }> }) {
+function ShotPanel({ game, task }: { game: Game; task: Extract<DayTask, { target: string | null }> }) {
   const { by, target } = task;
   const resolve = (dies: boolean) => {
     if (by && target) act('Slayer’s shot', (g) => resolveShot(g, by, target, dies));
@@ -576,8 +631,115 @@ function ShotPanel({ game, task }: { game: Game; task: Extract<DayTask, { kind: 
   );
 }
 
+// Things that players say out loud ----------------------------------------------------------------
+
+/** Anybody may say that they are the Gossip, so this looks the same whoever does. */
+function GossipPanel({ game, by }: { game: Game; by: string | null }) {
+  const [read, setRead] = useState<string | null>(null);
+  const hear = (isTrue: boolean) => {
+    if (by) act('Note the gossip', (g) => hearGossip(g, by, isTrue));
+    idle();
+  };
+  return (
+    <Panel>
+      <Headline>
+        {by ? (
+          <>
+            {seatName(game, by)} <em>gossips</em>
+          </>
+        ) : (
+          <>
+            Who <em>is gossiping?</em>
+          </>
+        )}
+      </Headline>
+      {by ? (
+        <>
+          <Whisper key={by} idle="Hold to see what it does" onRead={() => setRead(by)}>
+            {gossipNote(game, by).note}
+          </Whisper>
+          <p className="dim">{read === by ? 'Is it true, as things are now? Do not say so out loud.' : 'Listen to what they say. Then hold the box, whoever it is.'}</p>
+          <div className="pair">
+            <Cta quiet icon="check" disabled={read !== by} onClick={() => hear(true)}>
+              True
+            </Cta>
+            <Cta quiet icon="close" disabled={read !== by} onClick={() => hear(false)}>
+              Not true
+            </Cta>
+          </div>
+        </>
+      ) : (
+        <p className="dim">Tap whoever says they are the Gossip and has something to tell. Anybody may claim it, so it looks the same for everyone.</p>
+      )}
+      <div className="actions">
+        <Pill icon="arrow-left" onClick={() => (by ? dayTask.set({ kind: 'gossip', by: null }) : idle())}>
+          Back
+        </Pill>
+      </div>
+    </Panel>
+  );
+}
+
+/** The same for somebody who has died and says that they are the Moonchild. */
+function CursePanel({ game, task }: { game: Game; task: Extract<DayTask, { target: string | null }> }) {
+  const { by, target } = task;
+  const back = () => (target ? dayTask.set({ ...task, target: null }) : by ? dayTask.set({ ...task, by: null }) : idle());
+  return (
+    <Panel>
+      <Headline>
+        {!by ? (
+          <>
+            Who <em>is the Moonchild?</em>
+          </>
+        ) : !target ? (
+          <>
+            {seatName(game, by)} <em>chooses…</em>
+          </>
+        ) : (
+          <>
+            {seatName(game, by)} <em>chooses</em> {seatName(game, target)}
+          </>
+        )}
+      </Headline>
+      {by && target ? (
+        <>
+          <Whisper key={target} idle="Hold to see what it does">
+            {curseNote(game, by, target).note}
+          </Whisper>
+          <Cta
+            icon="check"
+            onClick={() => {
+              act('Note the Moonchild’s choice', (g) => curse(g, by, target));
+              idle();
+            }}
+          >
+            Note <em>the choice</em>
+          </Cta>
+        </>
+      ) : (
+        <p className="dim">{by ? 'Tap the living player they choose.' : 'Tap the dead player who says they are the Moonchild. Anybody may claim it, so it looks the same for everyone.'}</p>
+      )}
+      <div className="actions">
+        <Pill icon="arrow-left" onClick={back}>
+          Back
+        </Pill>
+      </div>
+    </Panel>
+  );
+}
+
+// The end of the day ------------------------------------------------------------------------------
+
 function EndingPanel({ game, pick }: { game: Game; pick: string | null }) {
   const seat = seatById(game, pick);
+  // Some characters survive an execution. As long as there may be one, every execution asks for the same check.
+  const checks = seat !== undefined && mercy(game);
+  const [read, setRead] = useState<string | null>(null);
+  const checked = !checks || read === pick;
+  const close = (lives?: boolean) => {
+    act('End the day', (g) => closeDay(g, pick, lives));
+    idle();
+  };
   return (
     <Panel>
       <Headline>
@@ -592,13 +754,17 @@ function EndingPanel({ game, pick }: { game: Game; pick: string | null }) {
         )}
       </Headline>
       <p className="dim">{seat ? 'Tap another seat to change this, or the same seat for nobody.' : 'Tap a seat to execute someone after all.'}</p>
-      <Cta
-        icon={seat ? 'blade' : 'moon'}
-        onClick={() => {
-          act('End the day', (g) => closeDay(g, pick));
-          idle();
-        }}
-      >
+      {checks && (
+        <>
+          <Whisper key={seat.id} idle="Hold to see what happens" onRead={() => setRead(seat.id)}>
+            {fateOf(game, seat.id).note}
+          </Whisper>
+          <p className="dim" role="status">
+            {checked ? 'The big button does what the box says.' : 'Hold the box before every execution, so that nobody can tell when there is something in it.'}
+          </p>
+        </>
+      )}
+      <Cta icon={seat ? 'blade' : 'moon'} disabled={!checked} onClick={() => close()}>
         {seat ? (
           <>
             Execute <em>{seatName(game, seat.id)}</em>
@@ -613,6 +779,16 @@ function EndingPanel({ game, pick }: { game: Game; pick: string | null }) {
         <Pill icon="arrow-left" onClick={idle}>
           Back
         </Pill>
+        {checks && (
+          <>
+            <Pill disabled={!checked} onClick={() => close(false)}>
+              They die
+            </Pill>
+            <Pill disabled={!checked} onClick={() => close(true)}>
+              They live
+            </Pill>
+          </>
+        )}
       </div>
     </Panel>
   );

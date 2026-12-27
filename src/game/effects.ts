@@ -1,6 +1,19 @@
 import { uid } from './random';
-import { alivePlayers, isImpaired, isPoisoned, isProtected, players, seatById, seatName } from './seating';
-import { roleName, teamOf } from './roles';
+import { isDemon, isMinion, roleName } from './roles';
+import {
+  actingRole,
+  alivePlayers,
+  hasSign,
+  hasSpent,
+  holds,
+  isGood,
+  isImpaired,
+  livingNeighbors,
+  seatById,
+  seatName,
+  survivors,
+  working,
+} from './seating';
 import type { Game, RoleId, Seat, Token, TokenKind } from './types';
 
 /** State changes shared by the night and the day. All of them edit the game in place (immer draft). */
@@ -18,6 +31,14 @@ export const TOKEN_LABEL: Record<TokenKind, string> = {
   spent: 'No ability',
   newdemon: 'New Demon',
   custom: 'Note',
+  drunk: 'Drunk',
+  safe: 'Safe tonight',
+  pardoned: 'Survives execution',
+  grandchild: 'Grandchild',
+  exorcised: 'Exorcised',
+  gossiped: 'True gossip',
+  cursed: 'Moonchild’s choice',
+  undead: 'Seems dead',
 };
 
 export const tokenLabel = (token: Token): string => token.label?.trim() || TOKEN_LABEL[token.kind];
@@ -27,7 +48,7 @@ export function placeToken(
   seatId: string,
   kind: TokenKind,
   source: RoleId | null,
-  options: { void?: boolean; label?: string } = {},
+  options: { void?: boolean; label?: string; by?: string; until?: number } = {},
 ): void {
   const seat = seatById(game, seatId);
   if (!seat) return;
@@ -37,6 +58,8 @@ export function placeToken(
     source,
     ...(options.label ? { label: options.label } : {}),
     ...(options.void ? { void: true } : {}),
+    ...(options.by ? { by: options.by } : {}),
+    ...(options.until ? { until: options.until } : {}),
   });
 }
 
@@ -54,80 +77,177 @@ export function log(game: Game, text: string): void {
   game.log.push({ id: uid(), when: stamp(game), text });
 }
 
-/** Someone other than the original Demon becomes the Imp. */
-export function becomeDemon(game: Game, seatId: string): void {
+/** Whatever this player keeps going ends, because they have died or are somebody else now. */
+function endAbility(game: Game, seat: Seat): void {
+  // Older saved games do not say who placed a sign.
+  const old = seat.role === 'poisoner' ? 'poisoned' : seat.role === 'butler' ? 'master' : null;
+  clearTokens(game, (t) => t.by === seat.id || (t.by === undefined && t.kind === old));
+}
+
+/** Somebody other than the original Demon becomes the Demon. */
+export function becomeDemon(game: Game, seatId: string, role: RoleId = 'imp'): void {
   const seat = seatById(game, seatId);
   if (!seat) return;
   const before = seat.role;
-  if (before === 'poisoner') clearTokens(game, (t) => t.kind === 'poisoned');
-  seat.role = 'imp';
+  endAbility(game, seat);
+  seat.role = role;
   seat.believes = null;
   placeToken(game, seatId, 'newdemon', before === 'scarletwoman' ? 'scarletwoman' : 'imp');
   game.pendingDemon = seatId;
-  log(game, `${seatName(game, seatId)} (${before ? roleName(before) : 'no character'}) became the Imp.`);
+  log(game, `${seatName(game, seatId)} (${before ? roleName(before) : 'no character'}) became the ${roleName(role)}.`);
 }
 
 /** The Scarlet Woman takes over when five or more were alive just before the Demon died. */
-export const scarletHeir = (game: Game, aliveBefore: number): Seat | undefined =>
-  aliveBefore >= 5 ? players(game).find((s) => s.role === 'scarletwoman' && s.alive && !isImpaired(s)) : undefined;
+export const scarletHeir = (game: Game, aliveBefore: number): Seat | undefined => (aliveBefore >= 5 ? working(game, 'scarletwoman')[0] : undefined);
 
-function markDead(game: Game, seat: Seat): void {
-  seat.alive = false;
+// Dying -------------------------------------------------------------------------------------------
+
+/** What would kill somebody. An Assassin gets past everything. */
+export type Cause = 'demon' | 'execution' | 'ability' | 'assassin';
+
+/** What keeps somebody alive all the same. */
+export type Shield = 'dead' | 'protected' | 'soldier' | 'safe' | 'sailor' | 'tealady' | 'pardoned' | 'fool';
+
+/** Everybody next to a Tea Lady whose living neighbors are both good. */
+export const teaLadyGuards = (game: Game): string[] =>
+  working(game, 'tealady').flatMap((lady) => {
+    const around = livingNeighbors(game, lady.id);
+    return around.length > 0 && around.every(isGood) ? around.map((s) => s.id) : [];
+  });
+
+export function shieldOf(game: Game, seat: Seat, cause: Cause): Shield | null {
+  if (!seat.alive) return 'dead';
+  if (cause === 'assassin') return null;
+  const sober = !isImpaired(game, seat);
+  if (cause === 'demon' && hasSign(game, seat, 'protected')) return 'protected';
+  if (cause === 'demon' && seat.role === 'soldier' && sober) return 'soldier';
+  if (game.stage === 'night' && hasSign(game, seat, 'safe')) return 'safe';
+  if (seat.role === 'sailor' && sober) return 'sailor';
+  if (teaLadyGuards(game).includes(seat.id)) return 'tealady';
+  if (cause === 'execution' && hasSign(game, seat, 'pardoned')) return 'pardoned';
+  // Last, because it is only used up if nothing else has helped.
+  if (seat.role === 'fool' && sober && !hasSpent(seat, 'fool')) return 'fool';
+  return null;
+}
+
+/** A Zombuul survives their first death, and everybody takes them for dead. */
+export const wouldFeign = (game: Game, seat: Seat, cause: Cause): boolean =>
+  seat.role === 'zombuul' && seat.alive && !seat.feigns && cause !== 'assassin' && !isImpaired(game, seat);
+
+/** Written down as a death, whether it is one or only looks like it. */
+function report(game: Game, seat: Seat): void {
   seat.ghostVote = true;
   if (game.stage === 'night') {
     if (!game.night.deaths.includes(seat.id)) game.night.deaths.push(seat.id);
   } else {
     seat.shownDead = true;
+    if (game.stage === 'day') game.day.deaths = [...(game.day.deaths ?? []).filter((id) => id !== seat.id), seat.id];
   }
-  // These abilities stop the moment their owner dies.
-  if (seat.role === 'poisoner') clearTokens(game, (t) => t.kind === 'poisoned');
-  if (seat.role === 'butler') clearTokens(game, (t) => t.kind === 'master');
 }
 
+function markDead(game: Game, seat: Seat): void {
+  seat.alive = false;
+  if (seat.feigns) {
+    delete seat.feigns;
+    seat.tokens = seat.tokens.filter((t) => t.kind !== 'undead');
+  }
+  report(game, seat);
+  // Abilities stop the moment their owner dies.
+  endAbility(game, seat);
+}
+
+export function feign(game: Game, seatId: string): void {
+  const seat = seatById(game, seatId);
+  if (!seat?.alive || seat.feigns) return;
+  seat.feigns = true;
+  placeToken(game, seatId, 'undead', 'zombuul');
+  report(game, seat);
+}
+
+/** Dead, whatever might have kept them alive. The storyteller's word is enough. */
 export function killSeat(game: Game, seatId: string): void {
   const seat = seatById(game, seatId);
   if (!seat?.alive) return;
-  const aliveBefore = alivePlayers(game).length;
+  const aliveBefore = survivors(game).length;
   markDead(game, seat);
-  if (seat.role === 'imp') {
+  if (isDemon(seat.role)) {
     const heir = scarletHeir(game, aliveBefore);
-    if (heir) becomeDemon(game, heir.id);
+    if (heir) becomeDemon(game, heir.id, seat.role);
   }
 }
 
+/** Grandmothers who lose their grandchild to the Demon along with this player. */
+export const grandmothersOf = (game: Game, seatId: string): Seat[] =>
+  seatById(game, seatId)?.tokens.some((t) => t.kind === 'grandchild' && holds(game, t)) ? working(game, 'grandmother').filter((s) => s.id !== seatId) : [];
+
+/** Something would kill this player. Says who has died in the end, as far as anybody can see. */
+export function strike(game: Game, seatId: string, cause: Cause): string[] {
+  const seat = seatById(game, seatId);
+  if (!seat) return [];
+  const shield = shieldOf(game, seat, cause);
+  if (shield === 'fool') placeToken(game, seatId, 'spent', 'fool');
+  if (shield) return [];
+  // Before anybody is dead, because a dead Grandmother cannot grieve.
+  const grieving = cause === 'demon' ? grandmothersOf(game, seatId).map((s) => s.id) : [];
+  if (wouldFeign(game, seat, cause)) feign(game, seatId);
+  else killSeat(game, seatId);
+  return [seatId, ...grieving.flatMap((id) => strike(game, id, 'ability'))];
+}
+
+/** Alive again, and nobody is to notice before the morning. */
+export function resurrect(game: Game, seatId: string): void {
+  const seat = seatById(game, seatId);
+  if (!seat || seat.alive) return;
+  seat.alive = true;
+  seat.ghostVote = true;
+  // An ability that works only once can be used once more.
+  const own = actingRole(seat);
+  seat.tokens = seat.tokens.filter((t) => !(t.kind === 'spent' && t.source === own) && t.kind !== 'executed');
+  if (game.stage !== 'night') {
+    seat.shownDead = false;
+    return;
+  }
+  if (!seat.shownDead) game.night.deaths = game.night.deaths.filter((id) => id !== seatId);
+  else game.night.revived = [...(game.night.revived ?? []).filter((id) => id !== seatId), seatId];
+}
+
+/** The storyteller takes a death back. */
 export function reviveSeat(game: Game, seatId: string): void {
   const seat = seatById(game, seatId);
   if (!seat) return;
   seat.alive = true;
+  if (seat.feigns) delete seat.feigns;
+  seat.tokens = seat.tokens.filter((t) => t.kind !== 'undead');
   seat.shownDead = false;
   seat.ghostVote = true;
   game.night.deaths = game.night.deaths.filter((id) => id !== seatId);
+  if (game.day.deaths) game.day.deaths = game.day.deaths.filter((id) => id !== seatId);
 }
 
+// The Demon ---------------------------------------------------------------------------------------
+
 export type Attack =
-  | { kind: 'none'; why: 'impaired' | 'dead' | 'protected' | 'soldier' }
+  /** Nobody dies. `goon`: they had just been made drunk by the Goon. */
+  | { kind: 'none'; why: 'impaired' | 'goon' | Shield }
   | { kind: 'dies' }
   | { kind: 'mayor'; candidates: string[] }
   | { kind: 'passes'; heirs: string[]; forced: boolean };
 
-/** What the Imp's choice does tonight, before any storyteller decision. */
-export function resolveAttack(game: Game, impId: string, targetId: string): Attack {
-  const imp = seatById(game, impId);
+/** What the Demon's choice does tonight, before any storyteller decision. */
+export function resolveAttack(game: Game, demonId: string, targetId: string): Attack {
+  const demon = seatById(game, demonId);
   const target = seatById(game, targetId);
-  if (!imp || !target || isImpaired(imp)) return { kind: 'none', why: 'impaired' };
-  if (!target.alive) return { kind: 'none', why: 'dead' };
-  if (isProtected(target)) return { kind: 'none', why: 'protected' };
-  if (impId === targetId) {
-    const forced = scarletHeir(game, alivePlayers(game).length);
+  if (!demon || !target || isImpaired(game, demon)) return { kind: 'none', why: 'impaired' };
+  const shield = shieldOf(game, target, 'demon');
+  if (shield) return { kind: 'none', why: shield };
+  if (demonId === targetId && demon.role === 'imp') {
+    const forced = scarletHeir(game, survivors(game).length);
     if (forced) return { kind: 'passes', heirs: [forced.id], forced: true };
-    const minions = alivePlayers(game).filter((s) => s.role !== null && teamOf(s.role) === 'minion');
+    const minions = alivePlayers(game).filter((s) => isMinion(s.role));
     return { kind: 'passes', heirs: minions.map((s) => s.id), forced: false };
   }
-  if (target.role === 'soldier' && !isPoisoned(target)) return { kind: 'none', why: 'soldier' };
-  if (target.role === 'mayor' && !isPoisoned(target)) {
-    const candidates = alivePlayers(game).filter(
-      (s) => s.id !== targetId && s.id !== impId && !isProtected(s) && !(s.role === 'soldier' && !isPoisoned(s)),
-    );
+  if (target.role === 'mayor' && !isImpaired(game, target)) {
+    const candidates = alivePlayers(game).filter((s) => s.id !== targetId && s.id !== demonId && shieldOf(game, s, 'demon') === null);
     return { kind: 'mayor', candidates: candidates.map((s) => s.id) };
   }
   return { kind: 'dies' };
@@ -138,5 +258,8 @@ export function passDemon(game: Game, impId: string, heir: string | null): void 
   const imp = seatById(game, impId);
   if (!imp?.alive) return;
   markDead(game, imp);
-  if (heir) becomeDemon(game, heir);
+  if (heir) becomeDemon(game, heir, imp.role ?? 'imp');
 }
+
+/** Whether somebody died by day. Decides what a Zombuul does. */
+export const diedToday = (game: Game): string[] => game.day.deaths ?? (game.day.execution?.died && game.day.execution.seat ? [game.day.execution.seat] : []);

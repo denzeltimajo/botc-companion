@@ -4,8 +4,9 @@ import { hasNominated, onTheBlock, tallyOf, votesNeeded, wasNominated } from './
 import type { Lesson } from './lessons';
 import { defaultMusic, defaultVolumes, halfOf, trackFor, type Moment, type MusicChoices, type Volumes } from './music';
 import { nightSteps } from './night';
+import { alignmentOf } from './roles';
 import { knowsCharacter, players } from './seating';
-import type { Win, Game, RoleId } from './types';
+import type { Alignment, Win, Game, RoleId } from './types';
 
 /**
  * Everything the public screen is allowed to know. Built from scratch on every change, field by field,
@@ -27,7 +28,11 @@ export interface PublicState {
   block: { seat: string | null; votes: number; tied: boolean };
   /** Seats named in the current announcement: night deaths or the execution. */
   news: string[];
+  /** Dead players who are alive again this morning. Missing from a phone that has not been updated. */
+  back?: string[];
   executionDied: boolean;
+  /** Was executed, but lives. Missing from a phone that has not been updated. */
+  executionSurvived?: boolean;
   card: ShowCard | null;
   /** Only for the Spy's card. */
   grimoire: RevealSeat[] | null;
@@ -113,6 +118,8 @@ export interface RevealSeat {
   role: RoleId;
   believes: RoleId | null;
   tokens: string[];
+  /** The side they are on in the end, if it is not the one of their character. */
+  turned?: Alignment;
 }
 
 /** What the storyteller has chosen for the screen. */
@@ -169,7 +176,15 @@ function followGame(game: Game, card: ShowCard | null, joining: boolean): Moment
 const revealSeats = (game: Game, withTokens: (kind: string) => string): RevealSeat[] =>
   game.seats.flatMap((s) =>
     s.kind === 'player' && s.role
-      ? [{ id: s.id, role: s.role, believes: s.believes, tokens: s.tokens.map((t) => t.label || withTokens(t.kind)) }]
+      ? [
+          {
+            id: s.id,
+            role: s.role,
+            believes: s.believes,
+            tokens: s.tokens.map((t) => t.label || withTokens(t.kind)),
+            ...(s.turned && s.turned !== alignmentOf(s.role) ? { turned: s.turned } : {}),
+          },
+        ]
       : [],
   );
 
@@ -246,7 +261,9 @@ export function toPublicState(game: Game, controls: ScreenControls, extras: Extr
         : scene === 'execution' && game.day.execution?.seat
           ? [game.day.execution.seat]
           : [],
+    back: scene === 'news' ? [...(game.night.revived ?? [])] : [],
     executionDied: scene === 'execution' && (game.day.execution?.died ?? false),
+    executionSurvived: scene === 'execution' && (game.day.execution?.survived ?? false),
     card,
     grimoire: card?.kind === 'grimoire' ? revealSeats(game, extras.tokenLabel) : null,
     reveal: game.stage === 'over' && controls.reveal ? revealSeats(game, extras.tokenLabel).map((s) => ({ ...s, tokens: [] })) : null,

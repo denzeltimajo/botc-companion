@@ -1,19 +1,24 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { act, createStore, enabledRoles, setSettings, showingStore, useGame, useSettings } from '../../app/store';
+import { actOf, namesOf, type Act, type Outcome } from '../../game/acts';
+import { pukkaOutcome } from '../../game/acts/demons';
 import type { ShowCard } from '../../game/cards';
 import { choosesFirst, cueFor, effectOf, explain, recap, skipNote, wasSkipped, type Phase } from '../../game/coach';
 import { currentStep, finishStep, goToStep, overdueStep, previousStep, skipCharacters, skipStep, startDay, unskipStep, upcomingStep } from '../../game/game';
-import { actingRole, aliveDemon, isPoisoned, players, seatById, seatName } from '../../game/seating';
+import { actingRole, aliveDemon, isMistaken, players, seatById, seatName, weaknessOf } from '../../game/seating';
 import {
-  attackAsMade,
   attackOf,
   cardsFor,
   choiceOf,
   commitStep,
+  decisionOf,
   givesInfo,
   isWaiting,
+  mayorAttacked,
+  mayorWasAttacked,
   moveDeath,
   nightSteps,
+  outcomeOf,
   pairTeamOf,
   randomTargets,
   relevantRegisters,
@@ -31,7 +36,7 @@ import { AboutSheet, TonightSheet, topicOf, type Topic } from './About';
 import { RolePicker } from './RolePicker';
 import { BluffPicker } from './pickers';
 import { NamePills, RoleChip } from './marks';
-import { editAnswer, openStore, setTargets, showStep, stopShowing, tonightStore, useScreenLinked } from './session';
+import { editAnswer, isQuestion, openStore, passTonight, pickGuess, setTargets, showStep, stopShowing, tonightStore, useScreenLinked } from './session';
 
 /** Cards that have been shown, so the main button can move on to Next. Once anything on them changes, they have not. */
 const shownStore = createStore<ReadonlySet<string>>(new Set());
@@ -73,18 +78,20 @@ export function NightDock() {
     openStore.set(true);
     next();
   };
-  // What the Demon does can wake somebody else, so the button says what comes after it has been done.
+  // Whatever happens in this turn can wake somebody else, so the button says what comes after it has been done.
   const upcoming = useMemo(() => {
-    if (step.role !== 'imp' || step.type !== 'role' || game.night.done.includes(step.key)) return upcomingStep(game, step);
+    if (step.type !== 'role' || game.night.done.includes(step.key)) return upcomingStep(game, step);
     const after = structuredClone(game);
     commitStep(after, step);
     return upcomingStep(after, step);
   }, [game, step.key]);
   const missed = step.type === 'dawn' ? overdueStep(game) : undefined;
 
-  const answers = cardsFor(game, step, answer).filter((c) => c.kind !== 'choose');
+  const answers = cardsFor(game, step, answer, enabledRoles()).filter((c) => !isQuestion(c));
   const tells = answers.length > 0;
-  const waiting = !done && isWaiting(step, answer);
+  const waiting = !done && isWaiting(game, step, answer);
+  // They have pointed at a player, and now they have to point at a character.
+  const naming = waiting && choiceOf(game, step)?.guess !== undefined && (answer?.targets.length ?? 0) >= (choiceOf(game, step)?.count ?? 0);
   const infoKey = shownKey(game, step, answers);
   const infoShown = shown.has(infoKey) || done;
   const onScreen = showOn === 'screen' && linked;
@@ -103,8 +110,8 @@ export function NightDock() {
 
   // What to do in the room, right above the button that goes with it.
   const telling = tells && !infoShown;
-  const phase: Phase = waiting || (telling && !choosesFirst(step)) ? 'wake' : telling ? 'tell' : 'sleep';
-  const cue = missed || done ? null : waiting && asking ? 'The screen marks every seat you tap.' : cueFor(game, step, phase);
+  const phase: Phase = waiting || (telling && !choosesFirst(game, step)) ? 'wake' : telling ? 'tell' : 'sleep';
+  const cue = missed || done ? null : waiting && asking ? (naming ? 'The screen marks the character you tap.' : 'The screen marks every seat you tap.') : cueFor(game, step, phase);
   const cueIcon: IconName = waiting && asking ? 'screen' : phase === 'wake' ? 'eye' : phase === 'tell' ? (onScreen ? 'screen' : 'phone') : 'eye-closed';
 
   let main: ReactNode;
@@ -129,14 +136,14 @@ export function NightDock() {
   else if (told && upNext)
     main = (
       <Cta icon="screen" onClick={() => showingStore.set({ ...told, index: told.index + 1 })}>
-        Show <em>{upNext.kind === 'roles' ? `${upNext.roles.length} not in play` : 'the Minions'}</em>
+        Show <em>{nameOfCard(upNext)}</em>
       </Cta>
     );
   else if (waiting && asking)
     main = (
       <p className="cta cta--quiet caps" role="status">
         <span>
-          Tap who <em>{names}</em> points at
+          {naming ? 'Tap the character' : 'Tap who'} <em>{names}</em> points at
         </span>
         <Icon name="point" />
       </p>
@@ -158,7 +165,7 @@ export function NightDock() {
   else if (tells && !infoShown)
     main = (
       <Cta icon={onScreen ? 'screen' : 'phone'} onClick={tell}>
-        {pickedBy(step) ? (
+        {choosesFirst(game, step) ? (
           <>
             Show <em>result</em>
           </>
@@ -247,8 +254,9 @@ export function NightDock() {
   );
 }
 
-/** The player makes a choice first, and is then told something about it. */
-const pickedBy = (step: Step): boolean => step.role === 'fortuneteller' || step.role === 'ravenkeeper';
+/** What comes next for somebody who is shown several things. */
+const nameOfCard = (card: ShowCard): string =>
+  card.kind === 'roles' ? `${card.roles.length} not in play` : card.kind === 'seats' && card.role === 'lunatic' ? 'the Lunatic' : card.kind === 'seats' && /Lunatic/.test(card.lead) ? 'whom they chose' : 'the Minions';
 
 const stepTitle = (game: Game, step: Step): string => (step.type === 'character' ? seatName(game, step.seats[0]) : stepName(step));
 
@@ -291,8 +299,9 @@ function StepHeading({ game, step, onAsk }: { game: Game; step: Step; onAsk: (to
     );
 
   const character = step.type === 'character' && seat ? actingRole(seat) : null;
-  const role = step.type === 'role' ? step.role : step.type === 'minions' ? null : step.type === 'character' ? character : 'imp';
-  const state = !seat ? null : seat.role === 'drunk' ? 'Drunk' : step.type === 'role' && isPoisoned(seat) ? 'Poisoned' : null;
+  const role = step.type === 'minions' ? null : step.type === 'character' ? character : step.type === 'demon' ? (seat?.role ?? 'imp') : step.role;
+  const weak = seat && step.type === 'role' ? (weaknessOf(game, seat) ?? (step.impaired ? 'drunk' : null)) : null;
+  const state = seat?.role === 'drunk' || weak === 'drunk' ? 'Drunk' : weak === 'poisoned' ? 'Poisoned' : seat?.role === 'lunatic' && step.type === 'character' ? 'Lunatic' : null;
   const topic: Topic | null = step.type === 'minions' || step.type === 'demon' ? { kind: step.type } : role ? topicOf(role, seat?.id) : null;
   return (
     <div className="step">
@@ -316,7 +325,7 @@ function StepHeading({ game, step, onAsk }: { game: Game; step: Step; onAsk: (to
 }
 
 function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Step; answer: Answer | undefined; done: boolean; skipped: boolean }) {
-  const [picking, setPicking] = useState<'role' | number | null>(null);
+  const [picking, setPicking] = useState<'role' | 'guess' | number | null>(null);
   const name = (id: string) => seatName(game, id);
   const linked = useScreenLinked();
   const onScreen = useSettings((s) => s.showOn) === 'screen' && linked;
@@ -342,17 +351,17 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
       </>
     );
   // The storyteller may come back to this one: whether the Mayor dies is theirs to decide until morning.
-  const made = done && answer ? attackAsMade(game, step, answer) : null;
-  if (made?.kind === 'mayor' && answer) return <MayorDeath game={game} answer={answer} candidates={made.candidates} onPick={(id) => act('Change who dies', (g) => moveDeath(g, step, id))} />;
+  const made = done && answer ? mayorWasAttacked(game, step, answer) : null;
+  if (made && answer) return <MayorDeath game={game} answer={answer} {...made} onPick={(id) => act('Change who dies', (g) => moveDeath(g, step, id))} />;
   if (done) return <p className="dim">Done. {recap(game, step, answer)}</p>;
 
   if (step.type === 'character') {
     const seat = seatById(game, step.seats[0]);
     return (
       <>
-        {seat?.role === 'drunk' && seat.believes && (
+        {seat && isMistaken(seat) && seat.believes && (
           <p>
-            They are the Drunk, so they are shown the {roleName(seat.believes)}. <span className="dim">They must never find out.</span>
+            They are the {roleName(seat.role!)}, so they are shown the {roleName(seat.believes)}. <span className="dim">They must never find out.</span>
           </p>
         )}
         <div className="actions">
@@ -362,7 +371,12 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
     );
   }
   if (step.type === 'minions') return null;
-  if (step.type === 'become') return <p>{game.night.deaths.length > 0 ? 'They do not kill tonight.' : 'Right after this, they choose a player to kill.'}</p>;
+  if (step.type === 'become') return <p>{nightSteps(game).some((s) => s.type === 'role' && s.seats[0] === step.seats[0] && !game.night.done.includes(s.key)) ? 'Right after this, they choose a player.' : 'They do not kill tonight.'}</p>;
+  if (step.type === 'fooled') return <Fooled game={game} />;
+  if (step.type === 'turned') return <p>The Goon joins whoever is the first to choose them. That player is drunk until tomorrow evening.</p>;
+  if (step.type === 'stopped') return <Outcomes lines={stoppedOutcome(game, step)} />;
+  if (step.type === 'report') return <Chosen game={game} step={step} />;
+  if (step.type === 'demon' && !evilLearns(game)) return <p>With fewer than seven players that is all they learn tonight.</p>;
   if (step.type === 'demon')
     return (
       <>
@@ -380,40 +394,77 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
     );
   if (step.type !== 'role' || !step.role || !answer) return null;
 
-  const choice = choiceOf(step);
+  const choice = choiceOf(game, step);
   const pair = pairTeamOf(step);
   const registers = relevantRegisters(game, step, answer);
   const reason = givesInfo(step) ? explain(game, step, answer) : null;
   const effect = effectOf(game, step, answer);
-  const ready = !choice || answer.targets.length >= choice.count;
-  const random = () => setTargets(step, randomTargets(game, step, secureRng), 'Choose at random');
-  const showsRole = step.role === 'undertaker' || step.role === 'ravenkeeper';
+  const count = choice?.count ?? 0;
+  const ready = !isWaiting(game, step, answer);
+  const self = step.seats[0]!;
+  // Somebody who has to guess is safe with themselves.
+  const random = () => (choice?.guess ? setTargets(step, [self], 'Choose at random', actingRole(seatById(game, self)!)) : setTargets(step, randomTargets(game, step, secureRng), 'Choose at random'));
+  const showsRole = step.role === 'undertaker' || step.role === 'ravenkeeper' || step.role === 'grandmother';
+  const decision = ready ? decisionOf(game, step, answer) : null;
+  const mayor = ready ? mayorAttacked(game, step, answer) : null;
+  const attack = ready && step.role === 'imp' ? attackOf(game, step, answer) : null;
+  const { most } = (actOf(step.role) ?? {}) as Act;
 
   return (
     <>
-      {choice && answer.targets.length === 0 && (
+      {choice && count > 0 && answer.targets.length === 0 && !answer.pass && (
         <>
           <p className="picked">
-            Tap {choice.count === 2 ? 'both seats' : 'the seat'} they point at{onScreen ? '.' : ', or let them tap on your phone.'}
+            Tap {count === 3 ? 'the three seats' : count === 2 ? 'both seats' : 'the seat'} they point at{onScreen ? '.' : ', or let them tap on your phone.'}
           </p>
           {/* Only for somebody who really cannot decide. The choice is the player's, so this must not look like the way to do it. */}
-          <button type="button" className="aside" onClick={random}>
-            <Icon name="dice" /> They cannot decide? <span>Pick for them</span>
-          </button>
+          {!choice.optional && (
+            <button type="button" className="aside" onClick={random}>
+              <Icon name="dice" /> They cannot decide? <span>{choice.guess ? 'Let them guess themselves' : 'Pick for them'}</span>
+            </button>
+          )}
         </>
       )}
-      {choice && answer.targets.length > 0 && (
+      {choice?.optional && !answer.pass && answer.targets.length === 0 && !answer.role && (
+        <Pill icon="close" onClick={() => passTonight(step)}>
+          They shake their head
+        </Pill>
+      )}
+      {choice && (answer.targets.length > 0 || answer.pass || (count === 0 && answer.role)) && (
         <div className="line">
           <p className="picked">
-            <b>{answer.targets.map(name).join(' + ')}</b>
-            {!ready && <span className="dim"> and…</span>}
+            <b>{answer.pass ? 'Nobody tonight' : count === 0 ? roleName(answer.role!) : answer.targets.map(name).join(' + ')}</b>
+            {!answer.pass && answer.targets.length < count && <span className="dim"> and…</span>}
           </p>
           <Pill icon="close" onClick={() => setTargets(step, [], 'Clear the choice')}>
             Clear
           </Pill>
         </div>
       )}
+      {choice?.guess && !answer.pass && answer.targets.length >= count && (count > 0 || !answer.role) && (
+        <div className="line">
+          <span className="micro dim">{count > 0 ? 'They say it is the' : 'The character they point at'}</span>
+          <RoleChip role={answer.role} onClick={() => setPicking('guess')} />
+        </div>
+      )}
       {effect && ready && <p className="dim">{effect}</p>}
+      {ready && <Outcomes lines={outcomeOf(game, step, answer)} />}
+      {mayor && <MayorDeath game={game} answer={answer} {...mayor} onPick={(id) => editAnswer(step, { bounce: id === mayor.mayor ? null : id }, false)} />}
+      {attack?.kind === 'passes' && attack.heirs.length > 1 && (
+        <NamePills label="Who becomes the Imp" ids={attack.heirs} value={answer.heir} name={name} onPick={(id) => editAnswer(step, { heir: id }, false)} />
+      )}
+      {decision && (
+        <div className="decision">
+          <p className="micro dim">{decision.label}, up to you</p>
+          <NamePills
+            label={decision.label}
+            ids={[...(decision.nobody ? [''] : []), ...decision.options]}
+            value={answer.pick ?? ''}
+            name={(id) => (id === '' ? decision.nobody! : step.role === 'tinker' ? 'They die' : name(id))}
+            onPick={(id) => editAnswer(step, { pick: id || null }, false, decision.label)}
+          />
+        </div>
+      )}
 
       {pair && (
         <>
@@ -436,12 +487,12 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
         </>
       )}
 
-      {answer.number !== null && (step.role === 'chef' || step.role === 'empath') && (
+      {answer.number !== null && most !== undefined && (
         <Segments
           big
           label="Number to show"
           value={answer.number}
-          options={(step.role === 'empath' ? [0, 1, 2] : [0, 1, 2, 3]).map((n) => ({ value: n, label: n }))}
+          options={Array.from({ length: most + 1 }, (_, n) => ({ value: n, label: n }))}
           onChange={(number) => editAnswer(step, { number }, false)}
         />
       )}
@@ -457,9 +508,19 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
           onChange={(value) => editAnswer(step, { yes: value === 'yes' }, false)}
         />
       )}
+      {step.role === 'grandmother' && (
+        <p className="picked">
+          <b>{answer.targets.map(name).join('') || 'Nobody yet'}</b> <span className="dim">Tap another seat to change.</span>
+        </p>
+      )}
       {showsRole && ready && <RoleChip role={answer.role} onClick={() => setPicking('role')} />}
-
-      {step.role === 'imp' && ready && <AttackResult game={game} step={step} answer={answer} />}
+      {answer.roles && answer.roles.length > 0 && (
+        <div className="chips">
+          {answer.roles.map((id) => (
+            <RoleChip key={id} role={id} />
+          ))}
+        </div>
+      )}
 
       {reason && (
         <div className="truth" data-false={reason.right ? undefined : ''} role="note">
@@ -482,6 +543,17 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
         );
       })}
 
+      {picking === 'guess' && (
+        <RolePicker
+          title={count > 0 ? `${name(self)} thinks ${name(answer.targets[0]!)} is the…` : `${name(self)} points at the…`}
+          value={answer.role}
+          onClose={() => setPicking(null)}
+          onPick={(role) => {
+            pickGuess(step, role);
+            setPicking(null);
+          }}
+        />
+      )}
       {picking === 'role' && (
         <RolePicker
           title="Show this character"
@@ -498,9 +570,53 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
   );
 }
 
+/** What comes of a turn, one line for everybody it happens to. */
+const Outcomes = ({ lines }: { lines: readonly Outcome[] }) => (
+  <>
+    {lines.map(({ who, text }) => (
+      <p key={`${who}${text}`}>
+        {who && <b>{who}</b>} {text}
+      </p>
+    ))}
+  </>
+);
+
+/** The Demon sleeps tonight, but last night's poison does not. */
+function stoppedOutcome(game: Game, step: Step): Outcome[] {
+  const seat = seatById(game, step.seats[0]);
+  return seat?.role === 'pukka' ? pukkaOutcome(game, seat, weaknessOf(game, seat)) : [{ text: 'They learn who the Exorcist is, and attack nobody tonight.' }];
+}
+
+/** What the Lunatic is told. The storyteller has picked it before the game, or the app has. */
+function Fooled({ game }: { game: Game }) {
+  const told = game.delusion;
+  if (!told) return null;
+  return (
+    <>
+      <p>
+        They think that <b>{namesOf(game, told.minions)}</b> {told.minions.length === 1 ? 'is their Minion' : 'are their Minions'}, and that nobody has these three. <span className="dim">None of it has to be true.</span>
+      </p>
+      <div className="chips">
+        {told.bluffs.map((id) => (
+          <RoleChip key={id} role={id} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Whom the Lunatic has just attacked, in vain. */
+function Chosen({ game, step }: { game: Game; step: Step }) {
+  const { targets = [] } = game.night.answers[`lunatic:${step.key.slice('report:'.length)}`] ?? {};
+  return (
+    <p>
+      The Lunatic chose <b>{targets.length > 0 ? namesOf(game, targets) : 'nobody'}</b>. <span className="dim">The Demon may attack the same players, so that the Lunatic goes on believing it.</span>
+    </p>
+  );
+}
+
 /** The Mayor was attacked. The storyteller may let somebody else die for them. */
-function MayorDeath({ game, answer, candidates, onPick }: { game: Game; answer: Answer; candidates: string[]; onPick: (id: string) => void }) {
-  const mayor = answer.targets[0]!;
+function MayorDeath({ game, answer, mayor, candidates, onPick }: { game: Game; answer: Answer; mayor: string; candidates: string[]; onPick: (id: string) => void }) {
   const dies = answer.bounce ?? mayor;
   const name = (id: string) => seatName(game, id);
   const raven = seatById(game, dies);
@@ -511,49 +627,6 @@ function MayorDeath({ game, answer, candidates, onPick }: { game: Game; answer: 
         {raven && actingRole(raven) === 'ravenkeeper' && <span className="dim"> {name(dies)} is the Ravenkeeper, and is woken for it.</span>}
       </p>
       <NamePills label="Who dies" ids={[mayor, ...candidates]} value={dies} name={name} onPick={onPick} />
-    </>
-  );
-}
-
-function AttackResult({ game, step, answer }: { game: Game; step: Step; answer: Answer }) {
-  const attack = attackOf(game, step, answer);
-  const target = answer.targets[0]!;
-  const name = (id: string) => seatName(game, id);
-  if (!attack) return null;
-  if (attack.kind === 'dies')
-    return (
-      <p>
-        <b>{name(target)}</b> dies.
-      </p>
-    );
-  if (attack.kind === 'none')
-    return (
-      <p>
-        Nobody dies.{' '}
-        {
-          {
-            impaired: 'The Imp is poisoned.',
-            dead: `${name(target)} is already dead.`,
-            protected: `The Monk is protecting ${name(target)}.`,
-            soldier: `${name(target)} is the Soldier.`,
-          }[attack.why]
-        }
-      </p>
-    );
-  if (attack.kind === 'mayor') return <MayorDeath game={game} answer={answer} candidates={attack.candidates} onPick={(id) => editAnswer(step, { bounce: id === target ? null : id }, false)} />;
-  return (
-    <>
-      <p>
-        <b>{name(target)}</b> dies.{' '}
-        {answer.heir ? (
-          <>
-            <b>{name(answer.heir)}</b> becomes the Imp{attack.forced && ', because the Scarlet Woman always takes over'}.
-          </>
-        ) : (
-          'No Minion is left to take over, so good wins.'
-        )}
-      </p>
-      {attack.heirs.length > 1 && <NamePills label="Who becomes the Imp" ids={attack.heirs} value={answer.heir} name={name} onPick={(id) => editAnswer(step, { heir: id }, false)} />}
     </>
   );
 }

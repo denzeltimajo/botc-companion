@@ -10,10 +10,10 @@ import { PAIRS } from '../../src/game/readings';
 import { ROLES, teamOf } from '../../src/game/roles';
 import { actingRole, players, seatById } from '../../src/game/seating';
 import { generateBag } from '../../src/game/setup';
-import { ROLE_IDS, type Game, type PairRole, type RoleId } from '../../src/game/types';
+import { TB_IDS, type Game, type PairRole, type RoleId } from '../../src/game/types';
 import { table } from './helpers';
 
-const ALL = new Set(ROLE_IDS);
+const ALL = new Set<RoleId>(TB_IDS);
 
 /** Characters are dealt, and nobody has looked. s0 is P0, and so on. */
 function dealt(roles: RoleId[], believes?: RoleId): Game {

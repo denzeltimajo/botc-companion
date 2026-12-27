@@ -2,11 +2,14 @@ import { startNight, setHerring } from './game';
 import { cardsFor, isWaiting, type Step } from './night';
 import { players, seatById, seatName } from './seating';
 import type { Rng } from './random';
-import { ROLE_IDS, type Game, type RoleId } from './types';
+import { TB_IDS, type Game, type RoleId } from './types';
 import { seatPeople, type Cast } from './lessons/table';
 
 /** Eight people who do not exist, with something in it for a storyteller to learn from every one of them. */
 export const PRACTICE_CAST: Cast = ['washerwoman', 'fortuneteller', 'imp', 'monk', ['drunk', 'empath'], 'poisoner', 'virgin', 'undertaker'];
+
+/** The characters that anybody in this game may have. */
+export const PRACTICE_LIST: ReadonlySet<RoleId> = new Set(TB_IDS);
 
 /** An invented table at nightfall, for somebody who wants to run a game once before anybody is watching. */
 export function practiceGame(rng: Rng): Game {
@@ -15,7 +18,7 @@ export function practiceGame(rng: Rng): Game {
   game.bag = PRACTICE_CAST.map((entry) => (typeof entry === 'string' ? entry : entry[0]));
   game.bluffs = ['chef', 'soldier', 'mayor'];
   setHerring(game, 's3');
-  startNight(game, new Set<RoleId>(ROLE_IDS), rng);
+  startNight(game, PRACTICE_LIST, rng);
   return game;
 }
 
@@ -32,7 +35,7 @@ export function practiceHint(game: Game, step: Step | null): string {
         return game.cycle === 1 ? 'That was a whole night. Wake them up.' : 'Morning again. Wake them up.';
       default:
         if (done) return 'This is over. Go on with the big button.';
-        if (isWaiting(step, game.night.answers[step.key])) return `You play ${who} as well. Tap somebody they could point at.`;
+        if (isWaiting(game, step, game.night.answers[step.key])) return `You play ${who} as well. Tap somebody they could point at.`;
         return cardsFor(game, step, game.night.answers[step.key]).some((c) => c.kind !== 'choose')
           ? `Show the card and read it as ${who} would. Hold to close it, then go on.`
           : 'They have chosen. Go on with the big button.';

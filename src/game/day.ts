@@ -1,8 +1,9 @@
-import { killSeat, log, placeToken } from './effects';
+import { livedBecause, livesBecause } from './acts/demons';
+import { feign, killSeat, log, placeToken, shieldOf, strike, wouldFeign } from './effects';
 import { uid } from './random';
-import { roleName, teamOf } from './roles';
-import { aliveDemon, alivePlayers, clockwiseFrom, isImpaired, isPoisoned, players, seatById, seatName } from './seating';
-import type { ActiveVote, DayState, Execution, Game, Nomination, RoleId, Seat, Win } from './types';
+import { isDemon, isMinion, roleName, teamOf } from './roles';
+import { aliveDemon, alivePlayers, clockwiseFrom, hasSpent, isAlive, isGood, isImpaired, players, seatById, seatName, sideOf, survivors, weaknessOf, working } from './seating';
+import type { ActiveVote, DayState, Execution, Game, Nomination, RoleId, Win } from './types';
 
 export const emptyDay = (): DayState => ({ morning: 'wake', nominations: [], vote: null, execution: null, goesOn: false });
 
@@ -39,7 +40,7 @@ export function votesToBlock(game: Game): number {
 
 export const canVote = (game: Game, id: string): boolean => {
   const seat = seatById(game, id);
-  return seat !== undefined && (seat.alive || seat.ghostVote);
+  return seat !== undefined && (isAlive(seat) || seat.ghostVote);
 };
 
 /** The hand starts with the player after the nominee and ends on the nominee. */
@@ -100,7 +101,7 @@ export function closeVote(game: Game): Nomination | null {
   };
   for (const id of vote.votes) {
     const seat = seatById(game, id);
-    if (seat && !seat.alive) seat.ghostVote = false;
+    if (seat && !isAlive(seat)) seat.ghostVote = false;
   }
   game.day.nominations.push(nomination);
   game.day.vote = null;
@@ -133,18 +134,19 @@ export function nominationVerdict(game: Game, by: string | null, target: string)
 
   if (nominee.role === 'virgin' && nominee.alive && !hasSpent(nominee, 'virgin')) {
     const spend = (g: Game) => placeToken(g, target, 'spent', 'virgin');
-    if (isPoisoned(nominee)) return { note: `${name} is the Virgin, but poisoned, so nothing happens. The ability is used up. ${COUNT}`, act: spend };
+    const weak = weaknessOf(game, nominee);
+    if (weak) return { note: `${name} is the Virgin, but ${weak}, so nothing happens. The ability is used up. ${COUNT}`, act: spend };
     const executes = (id: string) => (g: Game) => {
       spend(g);
       virginExecution(g, id, target);
     };
     if (nominator?.role && teamOf(nominator.role) === 'townsfolk')
       return { note: `${name} is the Virgin and ${who} is a Townsfolk. Go on, and ${who} is executed at once. Nobody votes, and the nominations are over for today.`, act: executes(nominator.id) };
-    if (nominator?.role === 'spy' && !isPoisoned(nominator))
+    if (nominator?.role === 'spy' && !isImpaired(game, nominator))
       return { note: `${name} is the Virgin and ${who} is the Spy, who may pass for a Townsfolk. Go on to execute ${who} at once. If you would rather let it pass, tap Count anyway.`, act: executes(nominator.id) };
     return { note: `${name} is the Virgin, but ${nominator ? `${who} is not a Townsfolk` : 'nobody nominated them'}, so nothing happens. The ability is used up. ${COUNT}`, act: spend };
   }
-  if (nominee.role === 'saint' && nominee.alive && !isPoisoned(nominee)) return { note: `${name} is the Saint. If they are executed, evil wins. ${COUNT}`, act: null };
+  if (nominee.role === 'saint' && nominee.alive && !isImpaired(game, nominee)) return { note: `${name} is the Saint. If they are executed, evil wins. ${COUNT}`, act: null };
   return nothing;
 }
 
@@ -177,8 +179,6 @@ export function goOn(game: Game, byHand: boolean): void {
   startCount(game, byHand);
 }
 
-const hasSpent = (seat: Seat, source: RoleId): boolean => seat.tokens.some((t) => t.kind === 'spent' && t.source === source);
-
 function virginExecution(game: Game, nominator: string, target: string): void {
   game.day.nominations.push({
     id: uid(),
@@ -197,22 +197,130 @@ function spendVirgin(game: Game, target: string): void {
   if (nominee?.role === 'virgin' && nominee.alive && !hasSpent(nominee, 'virgin')) placeToken(game, target, 'spent', 'virgin');
 }
 
-/** Ends the day's executions. Passing null records that nobody was executed. */
-export function execute(game: Game, seatId: string | null, cause: Execution['cause']): void {
+// Executions --------------------------------------------------------------------------------------
+
+/** Characters who can make an execution end differently. With any of them on the list, there is something to check. */
+export const MERCY: readonly RoleId[] = ['sailor', 'tealady', 'fool', 'pacifist', 'devilsadvocate', 'zombuul'];
+
+export interface Fate {
+  /** What the rules say, or what the app suggests if they leave it open. */
+  lives: boolean;
+  /** Up to the storyteller. */
+  open: boolean;
+  /** For the storyteller only. */
+  note: string;
+}
+
+/** The same every time it is looked at, and different for every player and every day. */
+const toss = (game: Game, id: string): boolean => [...`${game.id}${game.cycle}${id}`].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 997, 7) % 2 === 0;
+
+/** What an execution would do to this player. */
+export function fateOf(game: Game, seatId: string): Fate {
+  const seat = seatById(game, seatId);
+  if (!seat) return { lives: false, open: false, note: 'Nobody is executed.' };
+  const name = seatName(game, seatId);
+  if (seat.feigns) return { lives: false, open: false, note: `${name} is the Zombuul, who only seems dead. This time they really die.` };
+  const shield = shieldOf(game, seat, 'execution');
+  if (shield === 'dead') return { lives: false, open: false, note: `${name} is dead already. Nothing happens, but nobody else can be executed today.` };
+  if (shield) return { lives: true, open: false, note: `${livesBecause(shield, name)} They are executed, but live. Do not say why.` };
+  if (wouldFeign(game, seat, 'execution')) return { lives: false, open: false, note: `${name} is the Zombuul. They live on, but say that they have died, and everybody will take them for dead.` };
+  const pacifist = working(game, 'pacifist')[0];
+  if (pacifist && isGood(seat)) {
+    const lives = toss(game, seatId);
+    return { lives, open: true, note: `${name} is good, and ${seatName(game, pacifist.id)} is the Pacifist, so it is up to you. The app suggests that they ${lives ? 'live' : 'die'}.` };
+  }
+  return { lives: false, open: false, note: `Nothing protects ${name}. They die.` };
+}
+
+/**
+ * Ends the day's executions. Passing null records that nobody was executed. `lives` is the storyteller's word on whether they
+ * survive, and without it the rules decide.
+ */
+export function execute(game: Game, seatId: string | null, cause: Execution['cause'], lives?: boolean): void {
   const seat = seatById(game, seatId);
   if (!seat) {
     game.day.execution = { seat: null, cause: 'none', died: false };
     log(game, 'Nobody was executed.');
     return;
   }
-  const died = seat.alive;
-  const saint = seat.role === 'saint' && died && !isPoisoned(seat);
-  game.day.execution = { seat: seat.id, cause, died };
-  log(game, `${seatName(game, seat.id)} was executed${died ? '' : ', but was already dead'}.`);
-  if (!died) return;
+  const name = seatName(game, seat.id);
+  if (!seat.alive) {
+    game.day.execution = { seat: seat.id, cause, died: false };
+    log(game, `${name} was executed, but was already dead.`);
+    return;
+  }
+  const shield = shieldOf(game, seat, 'execution');
+  if (lives ?? fateOf(game, seat.id).lives) {
+    game.day.execution = { seat: seat.id, cause, died: false, survived: true };
+    log(game, `${name} was executed, but lives${shield && shield !== 'dead' ? `: ${livedBecause(shield)}` : ''}.`);
+    // It has saved them, and that only works once.
+    if (shield === 'fool') strike(game, seat.id, 'execution');
+    return;
+  }
+
+  const saint = seat.role === 'saint' && !isImpaired(game, seat);
+  const minstrels = isMinion(seat.role) ? working(game, 'minstrel') : [];
+  const mastermind = isDemon(seat.role) ? working(game, 'mastermind')[0] : undefined;
+  game.day.execution = { seat: seat.id, cause, died: true };
+  log(game, `${name} was executed.`);
   placeToken(game, seat.id, 'executed', 'undertaker');
+  if (wouldFeign(game, seat, 'execution')) return feign(game, seat.id);
   killSeat(game, seat.id);
   if (saint) game.win = { team: 'evil', reason: 'The Saint was executed.' };
+  for (const minstrel of minstrels) {
+    for (const other of players(game)) if (other.id !== minstrel.id) placeToken(game, other.id, 'drunk', 'minstrel', { by: minstrel.id, until: game.cycle + 2 });
+    log(game, `${seatName(game, minstrel.id)}, the Minstrel, made everybody else drunk until tomorrow evening.`);
+  }
+  if (mastermind && !aliveDemon(game)) {
+    game.lastDay = game.cycle + 1;
+    log(game, `The Demon is dead, but ${seatName(game, mastermind.id)} is the Mastermind, so there is one more day.`);
+  }
+}
+
+// What players do out loud ------------------------------------------------------------------------
+
+export interface Said {
+  /** For the storyteller only. */
+  note: string;
+  /** Whether it makes a difference what the storyteller answers. */
+  counts: boolean;
+}
+
+/** Any player may say that they are the Gossip. Only the real one can make somebody die, tonight. */
+export function gossipNote(game: Game, by: string): Said {
+  const seat = seatById(game, by);
+  const name = seatName(game, by);
+  if (seat?.role !== 'gossip') return { counts: false, note: `${name} is not the Gossip. Nothing happens, whatever you tap.` };
+  if (!isAlive(seat)) return { counts: false, note: `${name} is the Gossip, but dead. Nothing happens, whatever you tap.` };
+  if (seat.tokens.some((t) => t.kind === 'gossiped')) return { counts: false, note: `${name} has said something true today already. Only one statement a day counts.` };
+  return { counts: true, note: `${name} is the Gossip. If what they said is true, somebody dies tonight, and the app will ask you who.` };
+}
+
+export function hearGossip(game: Game, by: string, isTrue: boolean): void {
+  const real = gossipNote(game, by).counts;
+  if (real && isTrue) placeToken(game, by, 'gossiped', 'gossip');
+  log(game, `${seatName(game, by)} gossiped${real ? `, and it was ${isTrue ? 'true' : 'not true'}` : ', but nothing comes of it'}.`);
+}
+
+/** Any dead player may say that they are the Moonchild and choose somebody. */
+export function curseNote(game: Game, by: string, target: string): Said {
+  const seat = seatById(game, by);
+  const victim = seatById(game, target);
+  const [name, chosen] = [seatName(game, by), seatName(game, target)];
+  if (seat?.role !== 'moonchild') return { counts: false, note: `${name} is not the Moonchild. Nothing happens.` };
+  if (isAlive(seat)) return { counts: false, note: `${name} is the Moonchild, but alive. They only choose once they have died.` };
+  if (hasSpent(seat, 'moonchild')) return { counts: false, note: `${name} has already chosen somebody. Nothing happens.` };
+  if (!victim || !isAlive(victim)) return { counts: false, note: `${chosen} is dead. Let them choose somebody who is alive.` };
+  if (!isGood(victim)) return { counts: true, note: `${name} is the Moonchild, but ${chosen} is evil. Nothing happens to them tonight. Do not say so.` };
+  return { counts: true, note: `${name} is the Moonchild, and ${chosen} is good. They die tonight, and the app will remind you.` };
+}
+
+export function curse(game: Game, by: string, target: string): void {
+  const { counts } = curseNote(game, by, target);
+  log(game, `${seatName(game, by)} chose ${seatName(game, target)} as the Moonchild${counts ? '' : ', but nothing comes of it'}.`);
+  if (!counts) return;
+  placeToken(game, by, 'spent', 'moonchild');
+  if (isGood(seatById(game, target)!)) placeToken(game, target, 'cursed', 'moonchild');
 }
 
 export interface ShotResult {
@@ -232,10 +340,11 @@ export function slayerShot(game: Game, by: string, target: string): ShotResult {
   if (!shooter.alive) return { dies: false, optional: false, note: 'The Slayer is dead. Nothing happens.' };
   if (hasSpent(shooter, 'slayer'))
     return { dies: false, optional: false, note: 'The Slayer has already used their shot. Nothing happens.' };
-  if (isImpaired(shooter)) return { dies: false, optional: false, note: 'The Slayer is poisoned. The shot is used up and nothing happens.' };
+  const weak = weaknessOf(game, shooter);
+  if (weak) return { dies: false, optional: false, note: `The Slayer is ${weak}. The shot is used up and nothing happens.` };
   if (!victim.alive) return { dies: false, optional: false, note: `${name} is already dead. The shot is used up.` };
-  if (victim.role === 'imp') return { dies: true, optional: false, note: `${name} is the Demon and dies.` };
-  if (victim.role === 'recluse' && !isPoisoned(victim))
+  if (isDemon(victim.role)) return { dies: true, optional: false, note: `${name} is the Demon and dies.` };
+  if (victim.role === 'recluse' && !isImpaired(game, victim))
     return { dies: true, optional: true, note: `${name} is the Recluse and may register as the Demon. You decide whether they die.` };
   return { dies: false, optional: false, note: `${name} is not the Demon. Nothing happens.` };
 }
@@ -245,7 +354,8 @@ export function resolveShot(game: Game, by: string, target: string, dies: boolea
   if (shooter?.role === 'slayer' && shooter.alive && !hasSpent(shooter, 'slayer'))
     placeToken(game, by, 'spent', 'slayer');
   log(game, `${seatName(game, by)} used the Slayer’s shot on ${seatName(game, target)}: ${dies ? 'they died' : 'nothing happened'}.`);
-  if (dies) killSeat(game, target);
+  const victim = seatById(game, target);
+  if (dies && victim) wouldFeign(game, victim, 'ability') ? feign(game, target) : killSeat(game, target);
 }
 
 /**
@@ -253,7 +363,7 @@ export function resolveShot(game: Game, by: string, target: string, dies: boolea
  * the Butler is, and because the rule is on the player to follow.
  */
 export function butlerNote(game: Game, votes: readonly string[], extra = 0): string | null {
-  const butler = players(game).find((s) => s.role === 'butler' && s.alive && !isPoisoned(s));
+  const butler = players(game).find((s) => s.role === 'butler' && s.alive && !isImpaired(game, s));
   const master = players(game).find((s) => s.tokens.some((t) => t.kind === 'master' && !t.void));
   if (!butler || !master) return null;
   const who = seatName(game, butler.id);
@@ -268,27 +378,42 @@ export function butlerNote(game: Game, votes: readonly string[], extra = 0): str
   return needless;
 }
 
-/** Whether the game should end now. `dayOver` turns on the Mayor's check. */
+/** Whether the game should end now. `dayOver` turns on the checks for the end of a day. */
 export function checkWin(game: Game, options: { dayOver?: boolean } = {}): Win | null {
   if (game.win) return game.win;
+  if (!players(game).some((s) => isDemon(s.role))) return null;
+  if (!aliveDemon(game)) {
+    if (game.lastDay === undefined) return { team: 'good', reason: 'The Demon is dead.' };
+    return game.cycle >= game.lastDay && options.dayOver ? lastExecution(game) : null;
+  }
+  // A Zombuul who only seems dead is one of them.
+  if (survivors(game).length <= 2) return { team: 'evil', reason: 'Only two players are left alive.' };
   const alive = alivePlayers(game);
-  const everyone = players(game);
-  if (!everyone.some((s) => s.role === 'imp')) return null;
-  if (!aliveDemon(game)) return { team: 'good', reason: 'The Demon is dead.' };
-  if (alive.length <= 2) return { team: 'evil', reason: 'Only two players are left alive.' };
   if (options.dayOver && alive.length === 3 && !game.day.execution?.seat) {
     const mayor = alive.find((s) => s.role === 'mayor');
-    if (mayor && !isPoisoned(mayor))
+    if (mayor && !isImpaired(game, mayor))
       return { team: 'good', reason: `Three players are alive, nobody was executed, and ${seatName(game, mayor.id)} is the Mayor.` };
   }
   return null;
 }
 
+/** The Mastermind's last day: whoever is executed loses it for their team, even if they survive. */
+function lastExecution(game: Game): Win {
+  const executed = seatById(game, game.day.execution?.seat);
+  if (!executed) return { team: 'good', reason: 'The Demon was dead already, and nobody was executed on the last day.' };
+  const side = sideOf(executed);
+  return { team: side === 'good' ? 'evil' : 'good', reason: `The Demon was dead already. On the last day of the Mastermind, ${seatName(game, executed.id)} was executed, who is ${side}.` };
+}
+
 /** Private summary after an execution that did not end the game. */
 export function executionNote(game: Game): string {
   const execution = game.day.execution;
-  if (game.pendingDemon) return `The Demon died, but ${seatName(game, game.pendingDemon)} was the Scarlet Woman and is now the Imp. Keep that to yourself. The game goes on.`;
+  if (game.pendingDemon) return `The Demon died, but ${seatName(game, game.pendingDemon)} was the Scarlet Woman and is now the ${roleName(seatById(game, game.pendingDemon)?.role ?? 'imp')}. Keep that to yourself. The game goes on.`;
   const seat = seatById(game, execution?.seat);
   if (!seat) return 'Nobody died. The game goes on.';
-  return `${seatName(game, seat.id)} was the ${seat.role ? roleName(seat.role) : 'unknown'}. Keep that to yourself. The game goes on.`;
+  const who = `${seatName(game, seat.id)} ${seat.alive ? 'is' : 'was'} the ${seat.role ? roleName(seat.role) : 'unknown'}`;
+  if (game.lastDay === game.cycle + 1 && !aliveDemon(game))
+    return `${who}, and the Demon is dead. But there is a Mastermind, so the game goes on for one more day. Do not say that the Demon is dead. If somebody is executed tomorrow, their team loses. If nobody is, good wins.`;
+  if (seat.feigns) return `${who}, and is still alive. Everybody takes them for dead now. Keep that to yourself. The game goes on.`;
+  return `${who}. ${execution?.survived ? 'They are still alive. ' : ''}Keep that to yourself. The game goes on.`;
 }
