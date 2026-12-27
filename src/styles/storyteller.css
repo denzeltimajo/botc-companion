@@ -186,6 +186,15 @@
 .line--wrap {
   flex-wrap: wrap;
 }
+.line--wrap > .picked {
+  flex: 1 1 auto;
+}
+.line__end {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
 .stack {
   display: grid;
   gap: 14px;
@@ -2475,16 +2484,6 @@ input[type='range']::-moz-range-thumb {
 .show__choice .show__confirm {
   flex: 1;
   min-width: 0;
-}
-/* Another player after all, before a character is chosen. */
-.show__back {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 62px;
-  border: 1px solid currentColor;
-  font-size: 25px;
-  opacity: calc(var(--glow) * 0.8);
 }
 /* A shake of the head, for whoever may also choose nobody. */
 .show__pass {

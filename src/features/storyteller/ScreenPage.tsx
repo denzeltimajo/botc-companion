@@ -114,7 +114,7 @@ export function ScreenPage() {
               onChange={(value) => setSettings({ showOn: value, asked: true })}
             />
             <p className="fine dim">On the public screen, cards only appear at night, until you hide them again, and the picture stays dark.</p>
-            {showOn === 'screen' && naming.length > 0 && (
+            {naming.length > 0 && (
               <>
                 <h3 className="micro dim block__more">Choosing a character</h3>
                 <Segments

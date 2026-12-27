@@ -73,8 +73,7 @@ let latest: { lesson: Teaching; seats: readonly Seat[]; pointing: boolean; slide
 export function slidesFor(lesson: Teaching): Slide[] {
   const { seats } = gameStore.get().game;
   // A rehearsal has to be like the real night at this table.
-  const { showOn, pickOn } = settingsStore.get();
-  const pointing = showOn === 'screen' && pickOn === 'screen';
+  const pointing = settingsStore.get().pickOn === 'screen';
   if (latest?.lesson !== lesson || latest.seats !== seats || latest.pointing !== pointing) latest = { lesson, seats, pointing, slides: slidesOf(lesson.deck, { ...lesson, pointing }, chairsOf(seats)) };
   return latest.slides;
 }

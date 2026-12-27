@@ -181,12 +181,12 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], onGuess, g
         // Always two lines at the top, so the ring stays put while names come and go.
         <div className="card card--map" data-complete={complete ? '' : undefined}>
           <div className="card__head">
-            <p className="caps card__lead">{complete && !card.tapped ? 'Is this right?' : card.lead}</p>
+            <p className="caps card__lead">{complete ? 'Is this right?' : card.lead}</p>
             <p className="caps card__names" aria-live="polite">
               {card.pass ? (
                 <em>Nobody</em>
               ) : chosen.length === 0 ? (
-                <i>{card.tapped ? ON_PHONE : card.optional ? 'Or shake your head' : `Point at ${card.count > 1 ? 'them' : 'someone'}`}</i>
+                <i>{card.optional ? 'Or shake your head' : `Point at ${card.count > 1 ? 'them' : 'someone'}`}</i>
               ) : (
                 <>
                   <Names seats={seats} ids={chosen} join=" + " />

@@ -182,7 +182,7 @@ export interface Settings {
   showOn: 'phone' | 'screen';
   /** The storyteller has been asked about that. */
   asked: boolean;
-  /** Where a player names a character if cards are on the public screen. Tapping one on the phone is easier than pointing at it from afar. */
+  /** Where the list of characters is, for a player who has to name one. Tapping it on the phone is easier than pointing at it from afar. */
   pickOn: 'phone' | 'screen';
   /** Who counts the votes: the storyteller, by pointing at everyone, or a hand that goes round by itself. */
   count: 'hand' | 'clock';

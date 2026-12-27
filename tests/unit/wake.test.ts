@@ -66,7 +66,7 @@ describe('practice nights', () => {
     for (const [count, said] of [[5, true], [6, true], [7, false]] as const) expect([count, night('imp', {}, chairs(count)).some((s) => /fewer than seven/.test(s.say))]).toEqual([count, said]);
   });
 
-  it('hand the phone to whoever names a character, unless they point at the public screen', () => {
+  it('hand the phone to whoever names a character, and only for the character', () => {
     for (const role of WOKEN) {
       const asked = (pointing: boolean) => night(role, { pointing, picks: ['p3'] }).filter((s) => s.scene.card?.kind === 'choose' || s.scene.card?.kind === 'guess');
       const [handed, pointed] = [asked(false), asked(true)];
@@ -76,16 +76,22 @@ describe('practice nights', () => {
         expect(pick!.hint).toContain('Vera points at');
         expect(`${say} ${JSON.stringify(scene.card)}`).not.toMatch(/phone|tapped/);
       }
-      // Everybody else points at people, as ever.
-      if (role !== 'gambler' && role !== 'courtier') expect(handed.map(({ title, say, pick, scene }) => [title, say, pick, scene.card])).toEqual(pointed.map(({ title, say, pick, scene }) => [title, say, pick, scene.card]));
-      else
-        for (const { title, say, pick, scene } of handed) {
-          expect(title).toBe('The phone asks Vera');
-          expect(pick!.hint).toContain('Vera chooses');
-          expect(say).toContain('tap');
-          expect(say).not.toContain('point');
-          expect(scene.card).toMatchObject({ tapped: true });
+      for (const [i, { title, say, pick, scene }] of handed.entries()) {
+        const other = pointed[i]!;
+        // A player is pointed at, whoever does it. The Gambler hears what comes after that.
+        if (scene.card!.kind === 'choose') {
+          expect([title, pick, scene.card]).toEqual([other.title, other.pick, other.scene.card]);
+          if (role !== 'gambler') expect(say).toBe(other.say);
+          else expect(say).toMatch(/point at a player\. After that I show you my phone/);
+          continue;
         }
+        expect(['gambler', 'courtier']).toContain(role);
+        expect(title).toBe('The phone asks Vera');
+        expect(pick!.hint).toBe('Tap the character Vera chooses');
+        expect(say).toContain('tap');
+        expect(say).not.toContain('point');
+        expect(scene.card).toMatchObject({ tapped: true });
+      }
     }
   });
 

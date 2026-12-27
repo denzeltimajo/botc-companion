@@ -1,7 +1,7 @@
 import { actOf, and, isGiven, namesOf, turnOf, weakness, type Reason, type Step } from './acts';
 import { grandmother } from './plans';
 import { answerFrom, hintSeat } from './hints';
-import { blankAnswer, choiceOf, nightSteps, stepName } from './night';
+import { blankAnswer, choiceOf, isNaming, nightSteps, stepName } from './night';
 import { teaLadyGuards } from './effects';
 import { OTHER_NIGHT_ORDER } from './order';
 import { isDemon, isMinion, roleName } from './roles';
@@ -22,7 +22,7 @@ export type { Reason } from './acts';
 /** Wake somebody, then tell them something if they have made a choice first, and in the end wait for them to sleep. */
 export type Phase = 'wake' | 'tell' | 'sleep';
 
-/** The one thing to do in the room now. It stands right above the main button. `tapping` is for a choice made on the phone. */
+/** The one thing to do in the room now. It stands right above the main button. `tapping` is for a character that is chosen on the phone. */
 export function cueFor(game: Game, step: Step, phase: Phase, tapping = false): string | null {
   const who = namesOf(game, step.seats);
   if (step.type === 'dusk' || step.type === 'dawn') return null;
@@ -67,9 +67,9 @@ export function cueFor(game: Game, step: Step, phase: Phase, tapping = false): s
       return `Wake ${who} and show them whom the Lunatic has chosen.`;
     case 'role': {
       if (tapping && act?.tap) {
-        // The storyteller has already tapped the player for them, so only the character is missing.
-        const count = choiceOf(game, step)?.count ?? 0;
-        return count > 0 && (game.night.answers[step.key]?.targets.length ?? 0) >= count ? `Now show ${who} this phone. They tap the character they think it is.` : `Wake ${who} and show them this phone. ${act.tap}`;
+        // They have pointed at a player, and only the character is missing.
+        const pointed = isNaming(game, step) && choiceOf(game, step)!.count > 0;
+        return pointed ? `Now show ${who} this phone. They tap the character they think it is.` : `Wake ${who}. ${act.tap}`;
       }
       const ask = typeof act?.ask === 'function' ? act.ask(game, step) : act?.ask;
       return ask ? `${act?.wake?.(who) ?? `Wake ${who}.`} ${ask}` : `Wake ${who} and show them this.`;
@@ -302,7 +302,7 @@ export const RUN: Record<RoleId, string[]> = {
   chambermaid: ['They point at two players. Show them how many of the two are woken tonight for their own ability. The app counts.'],
   exorcist: ['They point at a player, never the same one two nights in a row.', 'If it is the Demon, you wake the Demon and show them the Exorcist. The Demon does nothing that night.'],
   innkeeper: ['They point at two players, who cannot die tonight.', 'One of the two is drunk until the next evening. You decide which, and the app suggests one.'],
-  gambler: ['They choose a player, and then a character. If that is wrong, the Gambler dies. Do not tell them either way.'],
+  gambler: ['They point at a player, and then choose a character. If that is wrong, the Gambler dies. Do not tell them either way.'],
   gossip: ['By day they say something out loud. Tap “Gossip”, and note whether it is true.', 'If it is, somebody dies at night. You decide who, and nobody is woken for it.'],
   courtier: ['Once, they choose a character. Whoever has it is drunk for three nights and three days. On all other nights they wait.', 'Never tell them whether anybody has it.'],
   professor: ['Once, from the second night on, they point at a dead player. Until then they shake their head.', 'A Townsfolk comes back to life, and you tell the town in the morning. Anybody else stays dead.'],

@@ -3,12 +3,12 @@ import type { ShowCard } from '../../game/cards';
 import { TOKEN_LABEL } from '../../game/effects';
 import { guideUrl } from '../../game/guideLink';
 import { currentStep, finishStep } from '../../game/game';
-import { blankAnswer, cardsFor, fillAnswer, namesCharacter, nightSteps, type Step } from '../../game/night';
+import { blankAnswer, cardsFor, fillAnswer, isNaming, namesCharacter, nightSteps, type Step } from '../../game/night';
 import { toPracticeState, toPublicState } from '../../game/publicState';
 import { secureRng } from '../../game/random';
 import { seatName } from '../../game/seating';
 import { roleName } from '../../game/roles';
-import type { Answer, RoleId, TokenKind } from '../../game/types';
+import type { Answer, Game, RoleId, TokenKind } from '../../game/types';
 import { tidyTitle } from '../../game/youtube';
 import type { ScreenInfo } from '../../net/protocol';
 import { ScreenLink, type LinkSnapshot } from '../../net/screenLink';
@@ -104,18 +104,37 @@ export const useScreenLinked = (): boolean => {
 
 type Place = Settings['showOn'];
 
-/** Where the storyteller wants the cards of a turn. With everything on the phone, that includes naming a character. */
-const placeOf = (step: Step | undefined, { showOn, pickOn }: Settings): Place => (showOn === 'screen' && step && namesCharacter(step) ? pickOn : showOn);
+/**
+ * What somebody is asked for: players, and a few of them for a character after that. The list of characters has a place of its
+ * own, because it is easier to tap than to point at. Everything else is where all cards are.
+ */
+type Question = 'players' | 'character';
+const placeOf = (question: Question, { showOn, pickOn }: Pick<Settings, 'showOn' | 'pickOn'>): Place => (question === 'character' ? pickOn : showOn);
+const questionNow = (game: Game, step: Step): Question => (isNaming(game, step) ? 'character' : 'players');
 
-/** Whether the cards of this turn go to the public screen right now, or any other card without a turn. */
-const usesScreen = (step?: Step): boolean => placeOf(step, settingsStore.get()) === 'screen' && screenLinked() && gameStore.get().game.stage === 'night';
+/** Whether a question goes to the public screen right now. All other cards go where players are chosen. */
+const usesScreen = (question: Question = 'players'): boolean => placeOf(question, settingsStore.get()) === 'screen' && screenLinked() && gameStore.get().game.stage === 'night';
 
-export const usePlaceOf = (step: Step): Place => useSettings((s) => placeOf(step, s));
+/** What this turn asks for now, and where. */
+export function useQuestion(game: Game, step: Step) {
+  const linked = useScreenLinked();
+  const showOn = useSettings((s) => s.showOn);
+  const pickOn = useSettings((s) => s.pickOn);
+  const question = questionNow(game, step);
+  const place = placeOf(question, { showOn, pickOn });
+  return {
+    question,
+    place,
+    onScreen: linked && place === 'screen',
+    /** The character is chosen on this phone, now or after they have pointed at a player. */
+    tapping: namesCharacter(step) && !(linked && pickOn === 'screen'),
+  };
+}
 
-/** The switch at the top of a turn. For somebody who names a character it is only about that, and about nobody else's cards. */
-export function placeCards(step: Step, place: Place): void {
+/** The switch at the top of a turn. While a character is asked for, it is only about the list of characters. */
+export function placeCards(question: Question, place: Place): void {
   stopShowing();
-  setSettings({ ...(namesCharacter(step) ? { pickOn: place } : {}), ...(!namesCharacter(step) || place === 'screen' ? { showOn: place } : {}), asked: true });
+  setSettings({ ...(question === 'character' ? { pickOn: place } : { showOn: place }), asked: true });
 }
 
 type Part = NonNullable<Showing['part']>;
@@ -140,6 +159,17 @@ function stepCards(step: Step, part: Part): ShowCard[] {
 }
 
 /**
+ * What there is to ask in one of the two places. A character is only asked for once it is clear which player it is about, and
+ * that player is never chosen on the phone: whoever has to name a character points at them.
+ */
+function questionsOn(place: Place, step: Step): ShowCard[] {
+  const { game } = gameStore.get();
+  return stepCards(step, 'question').filter((card) =>
+    card.kind === 'guess' ? isNaming(game, step) && usesScreen('character') === (place === 'screen') : usesScreen() === (place === 'screen') && (place === 'screen' || !namesCharacter(step)),
+  );
+}
+
+/**
  * What the public screen shows a woken player. A question follows the game, so a seat tapped in the grimoire is marked
  * there at once. An answer stays exactly as it was shown: following along while the storyteller changes a pair of
  * players would leave one of them on screen alone, and give them away.
@@ -152,7 +182,7 @@ export function cardOnScreen(): ShowCard | null {
     const step = currentStep(game);
     if (step.key !== showing.step) return null;
     // The next question is up as soon as the one before it has been answered.
-    const questions = stepCards(step, 'question');
+    const questions = questionsOn('screen', step);
     return questions.find((card) => !isAnswered(card)) ?? questions[questions.length - 1] ?? null;
   }
   return showing.cards[showing.index] ?? null;
@@ -161,25 +191,33 @@ export function cardOnScreen(): ShowCard | null {
 let showings = 0;
 
 /** Shows cards to a woken player, on the public screen if the storyteller prefers that and one is connected. */
-export function showCards(cards: ShowCard[], options: { step?: Step; part?: Part; viewer?: string; index?: number } = {}): void {
+export function showCards(cards: ShowCard[], { step, part, on, viewer }: { step?: Step; part?: Part; on?: Place; viewer?: string } = {}): void {
   if (cards.length === 0) return;
-  const { step } = options;
   showingStore.set({
     id: ++showings,
     cards,
-    index: options.index ?? 0,
-    on: usesScreen(step) ? 'screen' : 'phone',
+    index: 0,
+    on: on ?? (usesScreen() ? 'screen' : 'phone'),
     step: step?.key ?? null,
-    part: options.part ?? null,
-    viewer: options.viewer ?? step?.seats[0] ?? null,
+    part: part ?? null,
+    viewer: viewer ?? step?.seats[0] ?? null,
   });
 }
 
-export function showStep(step: Step, part: Part): void {
-  const cards = stepCards(step, part);
-  // The storyteller may have tapped a player for them already. Then only the character is left to ask for.
-  const open = part === 'question' ? cards.findIndex((card) => !isAnswered(card)) : 0;
-  showCards(cards, { step, part, index: Math.max(0, open) });
+/** Tells a woken player what they learn. */
+export const showAnswer = (step: Step): void => showCards(stepCards(step, 'answer'), { step, part: 'answer' });
+
+/** Asks a woken player for what is asked now, wherever that is done. */
+export function ask(step: Step): void {
+  const on = usesScreen(questionNow(gameStore.get().game, step)) ? 'screen' : 'phone';
+  showCards(questionsOn(on, step), { step, part: 'question', on });
+}
+
+/** The card on the public screen follows the game from here on. It goes if there is nothing left to ask there. */
+function askOnScreen(step: Step): void {
+  const cards = questionsOn('screen', step);
+  if (cards.length > 0) showCards(cards, { step, part: 'question', on: 'screen' });
+  else stopShowing();
 }
 
 export const stopShowing = (): void => showingStore.set(null);
@@ -217,23 +255,23 @@ export function editAnswer(step: Step, patch: Partial<Answer>, refill: boolean, 
 export function pickTargets(step: Step, targets: string[]): void {
   const { game } = gameStore.get();
   editAnswer(step, { targets, pass: false }, true, targets.length > 0 ? `Choose ${targets.map((id) => seatName(game, id)).join(' and ')}` : 'Clear the choice');
-  if (usesScreen(step)) showStep(step, 'question');
+  if (usesScreen()) askOnScreen(step);
 }
 
 /** The same for a character they point at. */
 export function pickGuess(step: Step, role: RoleId): void {
   editAnswer(step, { role, pass: false }, true, `Choose the ${roleName(role)}`);
-  if (usesScreen(step)) showStep(step, 'question');
+  if (usesScreen('character')) askOnScreen(step);
 }
 
 /** They shake their head: nobody tonight. */
 export function passTonight(step: Step): void {
   editAnswer(step, { targets: [], role: null, pass: true }, true, 'Nobody tonight');
-  if (usesScreen(step)) showStep(step, 'question');
+  if (usesScreen(questionNow(gameStore.get().game, step))) askOnScreen(step);
 }
 
 /** A choice nobody made: drawn at random, or cleared again. Only touches the public screen if this player is already looking at it. */
 export function setTargets(step: Step, targets: string[], label: string, role: RoleId | null = null): void {
   editAnswer(step, { targets, role, pass: false }, true, label);
-  if (showingStore.get()?.on === 'screen' && showingStore.get()?.step === step.key) showStep(step, 'question');
+  if (showingStore.get()?.on === 'screen' && showingStore.get()?.step === step.key) askOnScreen(step);
 }

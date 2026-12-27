@@ -165,7 +165,7 @@ export function PublicScreen() {
 }
 
 /** In a real night the player would be holding the phone, and there would be nothing to see here. */
-const onPhone = ({ card }: PublicState): boolean => (card?.kind === 'choose' || card?.kind === 'guess') && card.tapped === true;
+const onPhone = ({ card }: PublicState): boolean => card?.kind === 'guess' && card.tapped === true;
 
 function Join({ link }: { link: HostSnapshot }) {
   const { status, code } = link;

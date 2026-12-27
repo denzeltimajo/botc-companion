@@ -62,14 +62,8 @@ function OpenCard({ showing, card }: { showing: Showing; card: ShowCard }) {
         else if (guess) editAnswer(step, { role: guess, pass: false }, true, `Choose the ${roleName(guess)}`);
       }
     }
-    const next = showing.cards[showing.index + 1];
-    // Somebody who has chosen a player may have to name a character as well.
-    if (more && !pass && next?.kind === 'guess')
-      showingStore.set({ ...showing, index: showing.index + 1, cards: showing.cards.map((c) => (c === next && picked[0] ? { ...next, who: picked[0] } : c === card && c.kind === 'choose' ? { ...c, picked } : c)) });
-    else setLocked(true);
+    setLocked(true);
   };
-  /** Another player after all, without having to say a word. */
-  const back = card.kind === 'guess' && showing.cards[showing.index - 1]?.kind === 'choose' ? () => showingStore.set({ ...showing, index: showing.index - 1 }) : null;
 
   return (
     <>
@@ -97,11 +91,6 @@ function OpenCard({ showing, card }: { showing: Showing; card: ShowCard }) {
       </div>
       {asks && !locked && (
         <div className="show__choice">
-          {back && (
-            <button type="button" className="show__back" aria-label="Choose another player" onClick={back}>
-              <Icon name="arrow-left" />
-            </button>
-          )}
           <button type="button" className="show__confirm caps" disabled={!ready} onClick={() => confirm(false)}>
             {!ready ? (
               card.kind === 'guess' ? (

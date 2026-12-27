@@ -141,8 +141,7 @@ function secondNight(role: RoleId, actor: string, night: Game, rng: Rng): Game {
 }
 
 /** What the storyteller could say while a card is up. */
-function wordsFor(role: RoleId, step: Step, card: ShowCard): string {
-  if (card.kind === 'choose' && card.tapped) return 'Open your eyes. I show you my phone, and you tap a player. After that you tap the character you think they are.';
+function wordsFor(role: RoleId, step: Step, card: ShowCard, tapping: boolean): string {
   if (step.type === 'minions') return card.kind === 'seats' && card.lead === 'This is the Demon' ? 'On the first night I wake all Minions together, and show them who the Demon is.' : 'And this is who the Minions are, so that they know each other.';
   if (step.type === 'demon')
     return card.kind === 'roles' ? 'Nobody has these three characters. The Demon can safely pretend to be one of them.' : 'On the first night I wake the Demon and show them who their Minions are.';
@@ -164,7 +163,7 @@ function wordsFor(role: RoleId, step: Step, card: ShowCard): string {
       chambermaid: 'Open your eyes and point at two living players. I tap them, and then show you how many of them were awake tonight.',
       exorcist: 'Open your eyes and point at a player. If it is the Demon, they do nothing tonight. Tomorrow you have to choose somebody else.',
       innkeeper: 'Open your eyes and point at two players. Neither can die tonight, but one of them will be drunk.',
-      gambler: 'Open your eyes and point at a player. After that you point at the character you think they are.',
+      gambler: `Open your eyes and point at a player. After that ${tapping ? 'I show you my phone, and you tap' : 'you point at'} the character you think they are.`,
       professor: 'Open your eyes and point at somebody who is dead, or shake your head if you would rather wait. You can do this once.',
       lunatic: 'Every night the Lunatic is asked whom they want to kill. The real Demon is shown whom they chose, and nothing else happens.',
       godfather: 'Today an Outsider was executed. That is why I wake the Godfather, who points at a player to kill.',
@@ -177,7 +176,7 @@ function wordsFor(role: RoleId, step: Step, card: ShowCard): string {
 
       ogre: 'Open your eyes and point at another player. From now on you are on their side, and I will not tell you which one that is.',
     }[role as 'imp'];
-  if (card.kind === 'guess' && card.tapped)
+  if (card.kind === 'guess' && tapping)
     return role === 'courtier'
       ? 'Open your eyes. I show you my phone, and you tap a character, or “Not tonight” to wait. Whoever has it will be drunk for three nights and days.'
       : 'Now tap the character you think they are. If you are wrong, you die tonight. I will not tell you.';
@@ -243,18 +242,18 @@ export function wakeSlides(role: RoleId, play: Play, chairs: readonly Chair[]): 
     const before = turns[i - 1];
     sleep(game, 'Everyone is asleep', !before ? opening(role, game, actor) : before.game === game ? 'Close your eyes again. Later that night I wake you once more.' : 'Close your eyes again. Then comes the day, and after it the next night.', step.seats.length > 1 ? 'Wake the Minions' : `Wake ${name}`);
     const tapping = namesCharacter(step) && !play.pointing;
-    const cards = cardsOf(game, step, play, rng).map((card) => (tapping && (card.kind === 'choose' || card.kind === 'guess') ? { ...card, tapped: true as const } : card));
+    const cards = cardsOf(game, step, play, rng).map((card) => (tapping && card.kind === 'guess' ? { ...card, tapped: true as const } : card));
     cards.forEach((card, c) => {
       const last = c === cards.length - 1;
       const asks = card.kind === 'choose' || card.kind === 'guess';
       const tune = asks || step.type !== 'role' ? undefined : tuneOf(role, card);
       slides.push({
         id: `wake-${slides.length}`,
-        title: tapping ? `The phone asks ${name}` : asks ? `The screen asks ${name}` : `The screen shows ${name}`,
-        say: `${wordsFor(role, step, card)}${small && (step.type === 'minions' || step.type === 'demon' || step.type === 'fooled') && c === 0 ? ' With fewer than seven players that only happens if I decide so.' : ''}`,
+        title: `The ${tapping && card.kind === 'guess' ? 'phone' : 'screen'} ${asks ? 'asks' : 'shows'} ${name}`,
+        say: `${wordsFor(role, step, card, tapping)}${small && (step.type === 'minions' || step.type === 'demon' || step.type === 'fooled') && c === 0 ? ' With fewer than seven players that only happens if I decide so.' : ''}`,
         next: last ? 'Back to sleep' : !asks || cards[c + 1]!.kind === 'guess' ? 'Next' : 'Show result',
         scene: { kind: 'wake', role, game, actor, card, ...(tune ? { tune } : {}) },
-        ...(card.kind === 'choose' ? { pick: { count: card.count as 1 | 2 | 3, blocked: card.blocked, hint: `Tap who ${name} ${tapping ? 'chooses' : 'points at'}`, ...(card.optional ? { optional: true as const } : {}) } } : {}),
+        ...(card.kind === 'choose' ? { pick: { count: card.count as 1 | 2 | 3, blocked: card.blocked, hint: `Tap who ${name} points at`, ...(card.optional ? { optional: true as const } : {}) } } : {}),
         ...(card.kind === 'guess' ? { pick: { count: 1 as const, blocked: [], hint: `Tap the character ${name} ${tapping ? 'chooses' : 'points at'}`, roles: card.roles, ...(card.optional ? { optional: true as const } : {}) } } : {}),
       });
     });

@@ -5,7 +5,7 @@ import { cueFor, explain, meaningOf, recap, skipNote, tonight } from '../../src/
 import { checkWin, curse, curseNote, execute, executionNote, fateOf, gossipNote, hearGossip, votesNeeded } from '../../src/game/day';
 import { killSeat, placeToken, shieldOf, strike, teaLadyGuards } from '../../src/game/effects';
 import { announceDeaths, currentStep, dealBag, finishStep, markTold, skipStep, startDay, startNight } from '../../src/game/game';
-import { blankAnswer, cardsFor, choiceOf, decisionOf, fillAnswer, isWaiting, namesCharacter, nightSteps, outcomeOf, type Step } from '../../src/game/night';
+import { blankAnswer, cardsFor, choiceOf, decisionOf, fillAnswer, isNaming, isWaiting, namesCharacter, nightSteps, outcomeOf, type Step } from '../../src/game/night';
 import { setBelief } from '../../src/game/game';
 import { rollDelusion, rollGrandchild, setGrandchild } from '../../src/game/plans';
 import { seededRng } from '../../src/game/random';
@@ -887,7 +887,7 @@ describe('dealing Bad Moon Rising', () => {
 });
 
 describe('what the storyteller reads', () => {
-  it('whoever names a character is handed the phone, and nobody else is', () => {
+  it('whoever names a character is handed the phone for that, and nobody else is', () => {
     const naming: RoleId[] = [];
     for (const role of ROLE_IDS) {
       const game = made(role, 'po', 'minstrel', 'pacifist', 'godfather', 'gossip', 'professor');
@@ -904,12 +904,19 @@ describe('what the storyteller reads', () => {
     const [courtier, gambler, sailor] = (['courtier', 'gambler', 'sailor'] as const).map((role) => stepFor(game, role)!);
     expect([courtier, gambler, sailor].map((step) => namesCharacter(step!))).toEqual([true, true, false]);
     expect(cueFor(game, courtier!, 'wake')).toBe('Wake P0. They point at a character, or shake their head to wait.');
-    expect(cueFor(game, courtier!, 'wake', true)).toBe('Wake P0 and show them this phone. They tap a character, or “Not tonight”.');
-    expect(cueFor(game, gambler!, 'wake', true)).toBe('Wake P1 and show them this phone. They tap a player, and then the character they think it is.');
-    // The storyteller has tapped the player they pointed at.
+    expect(cueFor(game, courtier!, 'wake', true)).toBe('Wake P0. Show them this phone, and they tap a character, or “Not tonight”.');
+    expect(isNaming(game, courtier!)).toBe(true);
+    // The Gambler points at a player first, as everybody does, and only the character is chosen on the phone.
+    expect(cueFor(game, gambler!, 'wake')).toBe('Wake P1. They point at a player, and then at a character.');
+    expect(cueFor(game, gambler!, 'wake', true)).toBe('Wake P1. They point at a player, and then tap a character on this phone.');
+    expect([isNaming(game, gambler!), isNaming(game, sailor!)]).toEqual([false, false]);
     game.night.answers[gambler!.key] = { ...blankAnswer(), targets: ['s2'] };
     expect(cueFor(game, gambler!, 'wake', true)).toBe('Now show P1 this phone. They tap the character they think it is.');
+    expect(isNaming(game, gambler!)).toBe(true);
     expect(cueFor(game, gambler!, 'sleep', true)).toBe('Wait until P1 has closed their eyes.');
+    // The Sailor has nothing to say after that.
+    game.night.answers[sailor!.key] = { ...blankAnswer(), targets: ['s2'] };
+    expect(isNaming(game, sailor!)).toBe(false);
     expect(cueFor(game, sailor!, 'wake', true)).toBe(cueFor(game, sailor!, 'wake'));
   });
 

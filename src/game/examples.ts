@@ -346,7 +346,7 @@ export const EXAMPLES: Record<RoleId, Example> = {
       { name: 'Eli', role: 'assassin' },
     ],
     story: [
-      'Dana claims to be the Courtier. That night you choose Dana, and then the Courtier. The next morning you are alive, so Dana told the truth.',
+      'Dana claims to be the Courtier. That night you point at Dana, and then choose the Courtier. The next morning you are alive, so Dana told the truth.',
       'The night after, you guess that Eli is the Professor. Eli is the Assassin, and in the morning you are dead. But now the town knows that Eli lied.',
     ],
   },

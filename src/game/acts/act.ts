@@ -109,8 +109,8 @@ export interface Act {
   /** What they do once they are awake, after “Wake Ana.” */
   ask?: string | ((game: Game, step: Step) => string);
   /**
-   * The same with the storyteller's phone in their hands, for whoever has to name a character. One of twenty or more is easy
-   * to tap, and hard to point at across a dark room.
+   * The same for whoever has to name a character, and does that on the storyteller's phone. One of twenty or more is easy to
+   * tap, and hard to point at across a dark room.
    */
   tap?: string;
   /** What the storyteller does with the answer, in place of “Now show Ana the answer.” */
