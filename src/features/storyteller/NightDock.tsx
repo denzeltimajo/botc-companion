@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { act, createStore, enabledRoles, setSettings, showingStore, useGame, useSettings } from '../../app/store';
-import { actOf, namesOf, type Act, type Outcome } from '../../game/acts';
+import { actOf, isGiven, namesOf, type Act, type Outcome } from '../../game/acts';
 import { pukkaOutcome } from '../../game/acts/demons';
 import type { ShowCard } from '../../game/cards';
 import { choosesFirst, cueFor, effectOf, explain, recap, skipNote, wasSkipped, type Phase } from '../../game/coach';
 import { currentStep, finishStep, goToStep, overdueStep, previousStep, skipCharacters, skipStep, startDay, unskipStep, upcomingStep } from '../../game/game';
-import { actingRole, aliveDemon, isMistaken, players, seatById, seatName, weaknessOf } from '../../game/seating';
+import { actingRole, aliveDemon, isDupe, isMistaken, players, seatById, seatName, weaknessOf } from '../../game/seating';
 import {
   attackOf,
   cardsFor,
@@ -34,7 +34,7 @@ import { Cta, IconButton, Pill, Segments, Sheet, Switch } from '../../ui/Control
 import { Icon, RoleIcon, type IconName } from '../../ui/Icon';
 import { AboutSheet, TonightSheet, topicOf, type Topic } from './About';
 import { RolePicker } from './RolePicker';
-import { BluffPicker } from './pickers';
+import { BluffPicker, GiftPicker } from './pickers';
 import { NamePills, RoleChip } from './marks';
 import { editAnswer, isQuestion, openStore, passTonight, pickGuess, setTargets, showStep, stopShowing, tonightStore, useScreenLinked } from './session';
 
@@ -256,7 +256,15 @@ export function NightDock() {
 
 /** What comes next for somebody who is shown several things. */
 const nameOfCard = (card: ShowCard): string =>
-  card.kind === 'roles' ? `${card.roles.length} not in play` : card.kind === 'seats' && card.role === 'lunatic' ? 'the Lunatic' : card.kind === 'seats' && /Lunatic/.test(card.lead) ? 'whom they chose' : 'the Minions';
+  card.kind === 'roles'
+    ? `${card.roles.length} not in play`
+    : card.kind === 'role'
+      ? 'their other ability'
+      : card.kind === 'seats' && (card.role === 'lunatic' || card.role === 'marionette')
+        ? `the ${roleName(card.role)}`
+        : card.kind === 'seats' && /Lunatic/.test(card.lead)
+          ? 'whom they chose'
+          : 'the Minions';
 
 const stepTitle = (game: Game, step: Step): string => (step.type === 'character' ? seatName(game, step.seats[0]) : stepName(step));
 
@@ -300,8 +308,11 @@ function StepHeading({ game, step, onAsk }: { game: Game; step: Step; onAsk: (to
 
   const character = step.type === 'character' && seat ? actingRole(seat) : null;
   const role = step.type === 'minions' ? null : step.type === 'character' ? character : step.type === 'demon' ? (seat?.role ?? 'imp') : step.role;
-  const weak = seat && step.type === 'role' ? (weaknessOf(game, seat) ?? (step.impaired ? 'drunk' : null)) : null;
-  const state = seat?.role === 'drunk' || weak === 'drunk' ? 'Drunk' : weak === 'poisoned' ? 'Poisoned' : seat?.role === 'lunatic' && step.type === 'character' ? 'Lunatic' : null;
+  // The Demon's turn as somebody else, which works however drunk or poisoned they are.
+  const given = seat !== undefined && isGiven(step, seat);
+  const weak = seat && step.type === 'role' ? ((given ? null : weaknessOf(game, seat)) ?? (step.impaired ? 'drunk' : null)) : null;
+  const dupe = seat?.role && (isDupe(seat) || (seat.role === 'lunatic' && step.type === 'character')) ? roleName(seat.role) : null;
+  const state = dupe ?? (weak === 'drunk' ? 'Drunk' : weak === 'poisoned' ? 'Poisoned' : given && seat.role ? roleName(seat.role) : null);
   const topic: Topic | null = step.type === 'minions' || step.type === 'demon' ? { kind: step.type } : role ? topicOf(role, seat?.id) : null;
   return (
     <div className="step">
@@ -325,7 +336,7 @@ function StepHeading({ game, step, onAsk }: { game: Game; step: Step; onAsk: (to
 }
 
 function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Step; answer: Answer | undefined; done: boolean; skipped: boolean }) {
-  const [picking, setPicking] = useState<'role' | 'guess' | number | null>(null);
+  const [picking, setPicking] = useState<'role' | 'guess' | 'gift' | number | null>(null);
   const name = (id: string) => seatName(game, id);
   const linked = useScreenLinked();
   const onScreen = useSettings((s) => s.showOn) === 'screen' && linked;
@@ -373,6 +384,16 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
   if (step.type === 'minions') return null;
   if (step.type === 'become') return <p>{nightSteps(game).some((s) => s.type === 'role' && s.seats[0] === step.seats[0] && !game.night.done.includes(s.key)) ? 'Right after this, they choose a player.' : 'They do not kill tonight.'}</p>;
   if (step.type === 'fooled') return <Fooled game={game} />;
+  if (step.type === 'gift')
+    return (
+      <>
+        <p>The Demon can do what this character does as well. If you change it, do so before they see it.</p>
+        <div className="chips">
+          <RoleChip role={game.gift ?? null} onClick={() => setPicking('gift')} />
+        </div>
+        {picking === 'gift' && <GiftPicker onClose={() => setPicking(null)} />}
+      </>
+    );
   if (step.type === 'turned') return <p>The Goon joins whoever is the first to choose them. That player is drunk until tomorrow evening.</p>;
   if (step.type === 'stopped') return <Outcomes lines={stoppedOutcome(game, step)} />;
   if (step.type === 'report') return <Chosen game={game} step={step} />;

@@ -3,11 +3,11 @@ import { clearTokens, feign, killSeat, log, placeToken, wouldFeign } from './eff
 import { skipNote } from './coach';
 import { settleHints } from './hints';
 import { autoAnswer, commitStep, nightSteps, stepName, type Step } from './night';
-import { pickDelusion, settlePlans } from './plans';
-import { isDemon } from './roles';
-import { BLUFF_COUNT, dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
-import { actingRole, inSeatOrder, isAlive, isGood, isMistaken, seatById, seatName, players } from './seating';
-import { shuffle, uid, type Rng } from './random';
+import { pickDelusion, settleGift, settlePlans } from './plans';
+import { ROLES, isDemon } from './roles';
+import { BLUFF_COUNT, beliefPool, dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
+import { actingRole, inSeatOrder, isAlive, isDupe, isGood, isMistaken, seatById, seatName, players } from './seating';
+import { pick, shuffle, uid, type Rng } from './random';
 import type { Execution, Game, NightState, RoleId, Seat, Token, Win } from './types';
 
 export const MAX_SEATS = 20;
@@ -175,11 +175,54 @@ export function fillBag(game: Game, pool: ReadonlySet<RoleId>, enabled: Readonly
   for (const seat of players(game)) if (seat.role && !game.bag.includes(seat.role)) takeBack(seat);
 }
 
-/** What the Drunk believes goes with the character. Whoever becomes the Drunk instead believes the same. */
-const drunkBelief = (game: Game): RoleId | null => players(game).find((s) => s.role === 'drunk')?.believes ?? null;
+/** What a Drunk or a Marionette believes goes with the character. Whoever becomes one instead believes the same. */
+type Beliefs = Partial<Record<RoleId, RoleId>>;
+const beliefsIn = (game: Game): Beliefs => Object.fromEntries(players(game).flatMap((s) => (isDupe(s) && s.role && s.believes ? [[s.role, s.believes]] : [])));
+
+// The Marionette ----------------------------------------------------------------------------------
+
+/** Whoever is a Marionette without the Demon next to them. Not how it should be, so the storyteller is told. */
+export function strayMarionette(game: Game): { puppet: Seat; demon: Seat } | null {
+  const ring = players(game);
+  const puppet = ring.find((s) => s.role === 'marionette');
+  const demon = ring.find((s) => isDemon(s.role));
+  if (!puppet || !demon) return null;
+  return beside(ring, demon).includes(puppet) ? null : { puppet, demon };
+}
+
+const beside = (ring: readonly Seat[], seat: Seat): Seat[] => {
+  const at = ring.indexOf(seat);
+  return [ring[(at + 1) % ring.length]!, ring[(at - 1 + ring.length) % ring.length]!];
+};
+
+/**
+ * Seats the Marionette next to the Demon, by having two players trade characters. Players who were given theirs by hand are
+ * left alone, unless that is the only way and `force` says so.
+ */
+export function seatMarionette(game: Game, rng: Rng, force = false): void {
+  const stray = strayMarionette(game);
+  if (!stray) return;
+  const ring = players(game);
+  const { puppet, demon } = stray;
+  const free = (seat: Seat) => force || !seat.given;
+  const ways = [
+    [puppet, beside(ring, demon)],
+    [demon, beside(ring, puppet)],
+  ] as const;
+  for (const [mover, seats] of ways) {
+    // Of two places, the one where nobody was given anything by hand.
+    const open = seats.filter(free);
+    const other = pick(open.some((s) => !s.given) ? open.filter((s) => !s.given) : open, rng);
+    if (!free(mover) || !other) continue;
+    const { role, believes } = mover;
+    Object.assign(mover, { role: other.role, believes: other.believes });
+    Object.assign(other, { role, believes });
+    return;
+  }
+}
 
 /** Gives everyone who has nothing yet a character at random, after filling the bag up if there are too few in it. */
-export function dealRest(game: Game, pool: ReadonlySet<RoleId>, enabled: ReadonlySet<RoleId>, rng: Rng, belief: RoleId | null = null): void {
+export function dealRest(game: Game, pool: ReadonlySet<RoleId>, enabled: ReadonlySet<RoleId>, rng: Rng, beliefs: Beliefs = {}): void {
   const everyone = players(game);
   game.mayLook = false;
   if (game.bag.length < everyone.length) fillBag(game, pool, enabled, rng, game.bag);
@@ -188,33 +231,38 @@ export function dealRest(game: Game, pool: ReadonlySet<RoleId>, enabled: Readonl
     rng,
   );
   for (const seat of everyone) if (seat.role === null) seat.role = left.shift() ?? null;
-  settleSecrets(game, enabled, rng, belief);
+  seatMarionette(game, rng);
+  settleSecrets(game, enabled, rng, beliefs);
 }
 
 /** Deals everyone a character at random, except the players who were given theirs by hand. */
 export function dealBag(game: Game, pool: ReadonlySet<RoleId>, enabled: ReadonlySet<RoleId>, rng: Rng): void {
-  const belief = drunkBelief(game);
+  const beliefs = beliefsIn(game);
   for (const seat of players(game)) if (!seat.given) takeBack(seat);
-  dealRest(game, pool, enabled, rng, belief);
+  dealRest(game, pool, enabled, rng, beliefs);
 }
 
 /**
- * Everything the storyteller decides: who a Drunk or a Lunatic thinks they are, the red herring, what the Demon may claim, and
- * what some learn on the first night. Keeps choices that are still valid. `belief` is for a Drunk who has none yet.
+ * Everything the storyteller decides: who those who are mistaken think they are, the red herring, what the Demon may claim, and
+ * what some learn on the first night. Keeps choices that are still valid. `beliefs` are for those who have none yet.
  */
-export function settleSecrets(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng, belief: RoleId | null = null): void {
+export function settleSecrets(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng, beliefs: Beliefs = {}): void {
   const everyone = players(game);
   for (const seat of everyone) {
     if (seat.role === 'lunatic') {
       if (!isDemon(seat.believes)) seat.believes = pickDelusion(game, enabled, rng);
-    } else if (seat.role !== 'drunk') seat.believes = null;
+    } else if (!isDupe(seat) || !seat.role) seat.believes = null;
     else {
-      seat.believes ??= belief;
-      if (!seat.believes || everyone.some((s) => s.role === seat.believes)) seat.believes = pickBelief(game, enabled, rng);
+      const before = seat.believes ?? beliefs[seat.role] ?? null;
+      seat.believes = null;
+      const all = beliefPool(game, seat, new Set(ROLES.map((r) => r.id)));
+      seat.believes = before && all.includes(before) ? before : pickBelief(game, seat, enabled, rng);
     }
   }
 
-  const hasTeller = everyone.some((s) => s.role === 'fortuneteller');
+  // The Boffin's gift comes first, because it can be the Fortune Teller's ability, with a red herring of its own.
+  settleGift(game, enabled, rng);
+  const hasTeller = everyone.some((s) => s.role === 'fortuneteller') || game.gift === 'fortuneteller';
   const herring = everyone.find((s) => s.tokens.some((t) => t.kind === 'herring'));
   const herringValid = herring !== undefined && isGood(herring);
   if (!hasTeller || !herringValid) {
@@ -269,7 +317,7 @@ export function assignRole(game: Game, seatId: string, role: RoleId | null, enab
     if (game.stage === 'setup' && role) seat.given = true;
     return;
   }
-  const belief = drunkBelief(game);
+  const beliefs = beliefsIn(game);
   if (game.stage === 'setup') game.mayLook = false;
   if (game.stage === 'setup' && role) {
     const holder = players(game).find((s) => s.role === role);
@@ -289,8 +337,8 @@ export function assignRole(game: Game, seatId: string, role: RoleId | null, enab
     else takeBack(seat);
     if (role && !game.bag.includes(role)) game.bag.push(role);
     tidyBag(game);
-    settleSecrets(game, enabled, rng, belief);
-  } else if (role === 'drunk') seat.believes = pickBelief(game, enabled, rng);
+    settleSecrets(game, enabled, rng, beliefs);
+  } else if (isDupe(seat)) seat.believes = pickBelief(game, seat, enabled, rng);
   else if (role === 'lunatic') seat.believes = pickDelusion(game, enabled, rng);
 }
 

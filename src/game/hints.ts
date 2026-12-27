@@ -1,7 +1,7 @@
 import { pick, type Rng } from './random';
 import { PAIRS, falsePair, mayMisregister, rollRegisters, truePair } from './readings';
 import { ROLES, teamOf } from './roles';
-import { actingRole, players, seatById } from './seating';
+import { actingRole, isDupe, players, seatById } from './seating';
 import type { Answer, Game, Hint, PairRole, RoleId, Seat } from './types';
 
 /**
@@ -38,7 +38,7 @@ const holds = (truth: Truth, truthful: boolean): boolean => truth === 'passes' |
 export function rollHint(game: Game, which: PairRole, enabled: ReadonlySet<RoleId>, rng: Rng): void {
   const seat = hintSeat(game, which);
   if (!seat) return;
-  const truthful = seat.role !== 'drunk';
+  const truthful = !isDupe(seat);
   const registers = rollRegisters(rng);
   const { role, targets } = truthful
     ? truePair(game, seat.id, PAIRS[which], registers, enabled, rng)
@@ -73,7 +73,7 @@ function adapt(game: Game, which: PairRole, hint: Hint, enabled: ReadonlySet<Rol
   if (!seat) return;
   const team = PAIRS[which];
   const others = players(game).filter((s) => s.id !== seat.id);
-  const wanted = seat.role !== 'drunk';
+  const wanted = !isDupe(seat);
   const roles = hint.chosen.role
     ? [hint.role]
     : ROLES.filter((r) => r.team === team && r.id !== which && (enabled.has(r.id) || others.some((s) => s.role === r.id))).map((r) => r.id);

@@ -56,6 +56,10 @@ const SHORT: Record<RoleId, string> = {
   pukka: 'Poisons first, kills later',
   shabaloth: 'Kills two every night',
   po: 'Kills one, or waits for three',
+
+  ogre: 'Joins the side of a friend',
+  boffin: 'Gives the Demon a good ability',
+  marionette: 'Is evil, and does not know it',
 };
 
 const WHEN: Record<Role['wakes'], string | null> = {
@@ -75,6 +79,7 @@ const ONLY: Partial<Record<RoleId, string>> = {
   zombuul: 'If nobody died today',
   goon: 'When they change sides',
   lunatic: 'Like a Demon',
+  boffin: 'First night, with the Demon',
 };
 
 const meet = (role: RoleId): Slide => ({
@@ -485,6 +490,73 @@ const zombuul: Show = () => {
   ];
 };
 
+// From other scripts ------------------------------------------------------------------------------
+
+const ogre: Show = (picks) => {
+  const game = seatPeople(['ogre', 'chef', 'imp', 'monk', 'poisoner', 'virgin', 'empath']);
+  const friend = picks[0] ?? holderOf(game, 'poisoner');
+  const evil = alignmentOf(roleAt(game, friend)) === 'evil';
+  return [
+    {
+      id: 'table-friend',
+      title: 'They choose a friend',
+      say: 'On the first night the Ogre points at another player. From then on they are on the same side, whichever that is.',
+      scene: still(look(game, { sky: 'night', awake: ['s0'], known: ['s0'], lit: ['s0', ...picks], links: point('s0', ...picks) })),
+      pick: { count: 1, blocked: ['s0'], hint: 'Tap who they choose' },
+    },
+    {
+      id: 'table-side',
+      title: evil ? 'An evil friend? Evil Ogre' : 'A good friend? Good Ogre',
+      say: `${nameOf(game, friend)} is the ${roleName(roleAt(game, friend))}, so the Ogre ${evil ? 'wins with the evil team now' : 'stays on the good team'}. Nobody tells them.`,
+      scene: still(look(game, { sky: 'day', known: ['s0', friend], lit: ['s0', friend], links: [{ from: 's0', to: friend, kind: 'bond' }] })),
+    },
+  ];
+};
+
+const boffin: Show = () => {
+  const game = seatPeople(['boffin', 'chef', 'imp', 'monk', 'virgin', 'saint', 'soldier']);
+  const demon = holderOf(game, 'imp');
+  return [
+    {
+      id: 'table-both',
+      title: 'The Demon can do more',
+      say: 'On top of killing, the Demon has the ability of a good character that nobody has. Here it is the Empath.',
+      scene: loop([look(game, { sky: 'night', awake: ['s0', demon], known: ['s0', demon], lit: [demon] }), look(game, { sky: 'night', awake: ['s0', demon], known: ['s0', demon], as: { [demon]: 'empath' }, lit: [demon] })]),
+    },
+    {
+      id: 'table-over',
+      title: 'Until the Boffin dies',
+      say: 'The Demon can prove an ability that nobody would expect of them. When the Boffin dies, that is over.',
+      scene: still(look(after(game, 's0'), { sky: 'day', known: ['s0', demon], lit: ['s0'], badges: { s0: 'blade' } })),
+    },
+  ];
+};
+
+const marionette: Show = () => {
+  const game = seatPeople(['marionette', 'imp', 'monk', 'chef', 'poisoner', 'virgin', 'soldier']);
+  return [
+    {
+      id: 'table-thinks',
+      title: 'They think they are good',
+      say: 'The Marionette is given a good character, here the Empath, and believes it. Really they are a Minion, and nothing they do works.',
+      scene: loop([look(game, { sky: 'day', known: ['s0'], as: { s0: 'empath' }, lit: ['s0'] }), look(game, { sky: 'day', known: ['s0'], lit: ['s0'] })]),
+    },
+    {
+      id: 'table-knows',
+      title: 'Only the Demon knows',
+      say: 'They sit right next to the Demon, who learns on the first night who they are. The other Minions do not.',
+      scene: still(look(game, { sky: 'night', awake: ['s1'], known: ['s0', 's1'], lit: ['s0'], links: [{ from: 's1', to: 's0', kind: 'bond' }] })),
+    },
+  ];
+};
+
+/** The same table once this player is dead. */
+function after(game: ReturnType<typeof seatPeople>, id: string): ReturnType<typeof seatPeople> {
+  const later = structuredClone(game);
+  killSeat(later, id);
+  return later;
+}
+
 /** For characters who are not woken at night, or whose ability is about something else as well. */
 const SHOWS: Partial<Record<RoleId, Show>> = {
   virgin,
@@ -504,6 +576,9 @@ const SHOWS: Partial<Record<RoleId, Show>> = {
   moonchild,
   mastermind,
   zombuul,
+  ogre,
+  boffin,
+  marionette,
 };
 
 /** Who this is and what they do, in pictures that every device draws for itself. */

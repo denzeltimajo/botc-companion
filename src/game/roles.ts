@@ -1,6 +1,7 @@
 import { BAD_MOON_RISING } from './characters/bmr';
+import { EXPERIMENTAL } from './characters/exp';
 import { TROUBLE_BREWING } from './characters/tb';
-import { BMR_IDS, ROLE_IDS, TB_IDS, type Alignment, type RoleId, type Team } from './types';
+import { BMR_IDS, EXP_IDS, ROLE_IDS, TB_IDS, type Alignment, type RoleId, type Team } from './types';
 
 /** When the character is woken by the storyteller. */
 export type Wakes = 'first' | 'every' | 'others' | 'death' | 'never';
@@ -30,7 +31,7 @@ export interface Role extends About {
   id: RoleId;
 }
 
-const ABOUT: Record<RoleId, About> = { ...TROUBLE_BREWING, ...BAD_MOON_RISING };
+const ABOUT: Record<RoleId, About> = { ...TROUBLE_BREWING, ...BAD_MOON_RISING, ...EXPERIMENTAL };
 
 export const ROLES: Role[] = ROLE_IDS.map((id) => ({ id, ...ABOUT[id] }));
 
@@ -57,11 +58,13 @@ export const TEAM_LABEL: Record<Team, { one: string; many: string; about: string
 /** What to call a group of them. In a game there is one Demon, but a set can have several to choose from. */
 export const teamTitle = (team: Team, count: number): string => (team === 'demon' && count > 1 ? 'Demons' : TEAM_LABEL[team].many);
 
-/** The published sets that characters come from. */
-export type EditionId = 'tb' | 'bmr';
+/** Where characters come from: the published sets, and whatever else there is. */
+export type EditionId = 'tb' | 'bmr' | 'exp';
 export const EDITIONS: ReadonlyArray<{ id: EditionId; name: string; roles: readonly RoleId[] }> = [
   { id: 'tb', name: 'Trouble Brewing', roles: TB_IDS },
   { id: 'bmr', name: 'Bad Moon Rising', roles: BMR_IDS },
+  // Not a set to play with, only a place to find them.
+  { id: 'exp', name: 'Experimental', roles: EXP_IDS },
 ];
 export const editionOf = (id: RoleId) => EDITIONS.find((e) => e.roles.includes(id))!;
 

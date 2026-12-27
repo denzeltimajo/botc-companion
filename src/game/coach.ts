@@ -1,11 +1,11 @@
-import { actOf, namesOf, turnOf, weakness, type Reason, type Step } from './acts';
+import { actOf, and, isGiven, namesOf, turnOf, weakness, type Reason, type Step } from './acts';
 import { grandmother } from './plans';
 import { answerFrom, hintSeat } from './hints';
 import { blankAnswer, choiceOf, nightSteps, stepName } from './night';
 import { teaLadyGuards } from './effects';
 import { OTHER_NIGHT_ORDER } from './order';
-import { isMinion, roleName } from './roles';
-import { holds, isImpaired, players, seatById, seatName, sideOf } from './seating';
+import { isDemon, isMinion, roleName } from './roles';
+import { giftOf, holds, isDupe, isImpaired, players, seatById, seatName, sideOf } from './seating';
 import { evilLearns } from './setup';
 import type { Answer, Game, PairRole, RoleId, Seat, Token } from './types';
 
@@ -42,15 +42,23 @@ export function cueFor(game: Game, step: Step, phase: Phase): string | null {
     case 'minions':
       return step.seats.length > 1 ? `Wake ${who} together. Show them the Demon, and then each other.` : `Wake ${who}. Show them who the Demon is.`;
     case 'demon': {
-      const minions = players(game).filter((s) => isMinion(s.role));
-      const lunatic = players(game).some((s) => s.role === 'lunatic');
-      if (!evilLearns(game)) return `Wake ${who} and show them who the Lunatic is.`;
-      return `Wake ${who}. Show them ${namesOf(game, minions.map((s) => s.id))}, then these three${lunatic ? ', and then who the Lunatic is' : ''}.`;
+      const minions = players(game).filter((s) => isMinion(s.role) && s.role !== 'marionette');
+      const there = (role: RoleId) => players(game).some((s) => s.role === role);
+      const extras = [...(there('marionette') ? ['who the Marionette is'] : []), ...(there('lunatic') ? ['who the Lunatic is'] : [])];
+      if (!evilLearns(game)) return `Wake ${who} and show them ${extras.join(', and then ')}.`;
+      // In the order of the cards.
+      const parts = [...(minions.length > 0 ? [namesOf(game, minions.map((s) => s.id))] : []), ...(there('marionette') ? ['who the Marionette is'] : []), 'these three', ...(there('lunatic') ? ['who the Lunatic is'] : [])];
+      return `Wake ${who}. Show them ${parts.map((part, i) => (i === 0 ? part : i === parts.length - 1 && i > 1 ? `, and then ${part}` : `, then ${part}`)).join('')}.`;
     }
+    case 'gift':
+      return `Wake ${who} together. Show them what else the Demon can do.`;
     case 'fooled':
       return `Wake ${who} as if they were the Demon. Show them these Minions, then these three.`;
-    case 'become':
-      return `Wake ${who} and show them that they are the ${roleName(step.role ?? 'imp')} now.`;
+    case 'become': {
+      const self = seatById(game, step.seats[0]);
+      const more = [...(players(game).some((s) => s.role === 'marionette' && s.id !== self?.id) ? ['who the Marionette is'] : []), ...(self && giftOf(game, self) ? ['what else they can do'] : [])];
+      return `Wake ${who} and show them that they are the ${roleName(step.role ?? 'imp')} now${more.length > 0 ? `. Then show them ${and(more)}` : ''}.`;
+    }
     case 'turned':
       return `Wake ${who} and show them that they are ${sideOf(seatById(game, step.seats[0])!)} now.`;
     case 'stopped':
@@ -80,7 +88,11 @@ export function skipNote(game: Game, step: Step): string {
     case 'minions':
       return `${learns} who the Demon is.`;
     case 'demon':
-      return evilLearns(game) ? `${learns} who the Minions are, or what is safe to claim.` : `${learns} who the Lunatic is.`;
+      return evilLearns(game)
+        ? `${learns} who the Minions are, or what is safe to claim.`
+        : `${learns} who ${and(players(game).flatMap((s) => (s.role === 'lunatic' || s.role === 'marionette' ? [`the ${roleName(s.role)}`] : [])))} ${players(game).filter((s) => s.role === 'lunatic' || s.role === 'marionette').length > 1 ? 'are' : 'is'}.`;
+    case 'gift':
+      return `They do not learn what else the Demon can do. The Demon has the ability all the same.`;
     case 'fooled':
       return `${who} is not told who their Minions would be. They may guess that they are not the Demon.`;
     case 'become':
@@ -153,6 +165,7 @@ const NOTES: Partial<Record<Step['type'], string>> = {
   stopped: 'Found by the Exorcist, so they do nothing',
   report: 'Whom the Lunatic has chosen',
   turned: 'Has changed sides',
+  gift: 'To see what else the Demon can do',
 };
 
 /** Who wakes tonight, in order, and who might have been expected to but does not. */
@@ -177,13 +190,14 @@ export function tonight(game: Game, now: string): Turn[] {
     const { key, type } = step;
     if (type === 'dusk' || type === 'dawn' || type === 'character') continue;
     const role = type === 'minions' ? null : type === 'demon' ? (seatById(game, step.seats[0])?.role ?? null) : step.role;
-    const note = step.quiet ? 'Nobody is woken for this' : NOTES[type];
+    const self = seatById(game, step.seats[0]);
+    const note = step.quiet ? 'Nobody is woken for this' : self && isGiven(step, self) ? 'The Demon, thanks to the Boffin' : NOTES[type];
     turns.push({ key, role, title: stepName(step), who: namesOf(game, step.seats), state: state(key), ...(note ? { note } : {}) });
   }
 
   if (game.cycle > 1)
     for (const seat of players(game)) {
-      const role = seat.role === 'drunk' ? seat.believes : seat.role;
+      const role = isDupe(seat) ? seat.believes : seat.role;
       const note = seat.alive && role ? actOf(role)?.asleep?.(game, seat) : null;
       if (!role || !note || turns.some((t) => t.key === `${role}:${seat.id}` || t.key === `stopped:${seat.id}`)) continue;
       // Where they would come if they did wake up.
@@ -218,18 +232,25 @@ export function meaningOf(token: Sign, works = true): string {
     gossiped: 'Has said something true today, so somebody dies tonight.',
     cursed: 'Was chosen by the Moonchild, and dies tonight.',
     undead: 'Has died once, but lives. Everybody takes them for dead.',
+    friend: 'The Ogre has chosen them, and has been on the side they were on ever since.',
+    gift: `The Demon can also do what the ${source} does, as long as the Boffin is alive, sober and healthy.`,
     executed: 'Was executed today.',
     spent: 'Has used up their ability.',
     newdemon: 'Has become the Demon.',
     custom: 'A note of your own.',
   };
-  const idle = token.void ? ' No effect, because it came from somebody drunk or poisoned.' : works ? '' : ' No effect right now, because whoever it comes from is drunk or poisoned.';
+  const idle = token.kind === 'gift' && token.void ? ' Not right now, because the Boffin is drunk or poisoned.' : token.void ? ' No effect, because it came from somebody drunk or poisoned.' : works ? '' : ' No effect right now, because whoever it comes from is drunk or poisoned.';
   return `${text[token.kind]}${idle}`;
 }
 
 /** Everything there is to see at this seat, including what only follows from who sits where. */
-export const signsAt = (game: Game, seat: Seat): Token[] =>
-  teaLadyGuards(game).includes(seat.id) ? [...seat.tokens, { id: `tealady/${seat.id}`, kind: 'safe', source: 'tealady', label: 'Cannot die' }] : seat.tokens;
+export const signsAt = (game: Game, seat: Seat): Token[] => {
+  const more: Token[] = [];
+  if (teaLadyGuards(game).includes(seat.id)) more.push({ id: `tealady/${seat.id}`, kind: 'safe', source: 'tealady', label: 'Cannot die' });
+  if (game.gift && seat.alive && isDemon(seat.role) && players(game).some((s) => s.role === 'boffin' && s.alive))
+    more.push({ id: `gift/${seat.id}`, kind: 'gift', source: game.gift, label: `Also the ${roleName(game.gift)}`, ...(giftOf(game, seat) ? {} : { void: true }) });
+  return more.length > 0 ? [...seat.tokens, ...more] : seat.tokens;
+};
 
 /** Every sign on the table once, with everybody who has it. */
 export function signsOn(game: Game): Array<{ token: Token; who: string; works: boolean }> {
@@ -296,6 +317,10 @@ export const RUN: Record<RoleId, string[]> = {
   pukka: ['They point at a player every night, even the first. That player is poisoned, and dies the night after.'],
   shabaloth: ['They point at two players, who die.', 'Before that, you may bring back somebody they killed the night before. The app suggests it now and then.'],
   po: ['They point at a player, who dies, or shake their head. After shaking their head, they point at three the next time.'],
+
+  ogre: ['On the first night they point at another player. From then on they are on the side of that player. Do not tell them which one it is.', 'If they choose the Recluse, it is up to you whether that makes them evil. If it does, you tell them.'],
+  boffin: ['You choose a good character that nobody has, in “Your choices”. The Demon has its ability as well, as long as the Boffin is alive, sober and healthy.', 'On the first night, wake the Boffin and the Demon together, and show them that character. The app tells you when to wake the Demon for it.'],
+  marionette: ['They believe they are a good character, and you act as if they were. Nothing they do works, and what they learn may be false. Never tell them.', 'They sit next to the Demon. On the first night the Demon is shown who they are. The other Minions are not.'],
 };
 
 /** What to say about the two turns on the first night that belong to no single character. */

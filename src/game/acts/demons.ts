@@ -1,7 +1,7 @@
 import { clearTokens, diedToday, grandmothersOf, passDemon, placeToken, resolveAttack, resurrect, shieldOf, strike, type Attack, type Shield } from '../effects';
 import { chance, pick } from '../random';
 import { roleName } from '../roles';
-import { hasSign, isImpaired, players, seatById, seatName, weaknessOf } from '../seating';
+import { can, hasSign, isImpaired, isThe, players, seatById, seatName, weaknessOf } from '../seating';
 import type { Game, RoleId, Seat, Token } from '../types';
 import { goonAmong, namesOf, trial, type Act, type Choice, type Outcome, type Step, type Turn } from './act';
 
@@ -15,17 +15,17 @@ export interface Blow {
 }
 
 /** Why nobody dies of it. The first is for the moment, the second for the history. */
-const REASON: Record<Shield, [now: (name: string) => string, then: string]> = {
+const REASON: Record<Shield, [now: (name: string, the: (role: RoleId) => string) => string, then: string]> = {
   dead: [(name) => `${name} is already dead.`, 'they were already dead'],
   protected: [(name) => `The Monk is protecting ${name}.`, 'the Monk protected them'],
-  soldier: [(name) => `${name} is the Soldier.`, 'they are the Soldier'],
+  soldier: [(_, the) => `${the('soldier')}.`, 'the Soldier is safe from the Demon'],
   safe: [(name) => `The Innkeeper is protecting ${name}.`, 'the Innkeeper protected them'],
-  sailor: [(name) => `${name} is the Sailor, and sober.`, 'they are the Sailor'],
+  sailor: [(_, the) => `${the('sailor')}, and sober.`, 'the Sailor cannot die'],
   tealady: [(name) => `${name} is next to the Tea Lady, and both of the Tea Lady’s neighbors are good.`, 'the Tea Lady protected them'],
   pardoned: [(name) => `The Devil’s Advocate has chosen ${name}.`, 'the Devil’s Advocate had chosen them'],
-  fool: [(name) => `${name} is the Fool, and survives the first time.`, 'they are the Fool, and it was the first time'],
+  fool: [(_, the) => `${the('fool')}, and survives the first time.`, 'the Fool survives the first time'],
 };
-export const livesBecause = (shield: Shield, name: string): string => REASON[shield][0](name);
+export const livesBecause = (game: Game, id: string, shield: Shield): string => REASON[shield][0](seatName(game, id), (role) => isThe(game, seatById(game, id)!, role));
 export const livedBecause = (shield: Shield): string => REASON[shield][1];
 
 const called = ({ step, self }: Turn): string => roleName(step.role ?? self.role!);
@@ -33,10 +33,9 @@ const called = ({ step, self }: Turn): string => roleName(step.role ?? self.role
 /** Why the Demon's attack comes to nothing. */
 function failure(turn: Turn, { target, attack }: Blow, past: boolean): string {
   if (attack.kind !== 'none') return '';
-  const name = seatName(turn.game, target);
   if (attack.why === 'impaired') return past ? `the ${called(turn)} was ${weaknessOf(turn.game, turn.self) ?? 'drunk'}` : `The ${called(turn)} is ${weaknessOf(turn.game, turn.self) ?? 'drunk'}.`;
   if (attack.why === 'goon') return past ? 'the Goon had made them drunk' : `The Goon has made the ${called(turn)} drunk.`;
-  return past ? livedBecause(attack.why) : livesBecause(attack.why, name);
+  return past ? livedBecause(attack.why) : livesBecause(turn.game, target, attack.why);
 }
 
 /** From the Goon on, the Demon is drunk. */
@@ -92,6 +91,12 @@ const grieving = (game: Game, id: string): Outcome[] =>
     .filter((g) => shieldOf(game, g, 'ability') === null)
     .map((g) => ({ who: seatName(game, g.id), text: `dies as well. They are the Grandmother, and ${seatName(game, id)} is their grandchild.` }));
 
+/** Somebody who knows that they are a Minion makes for less of a surprise than a Marionette. */
+const aware = (game: Game, heirs: readonly string[]): readonly string[] => {
+  const others = heirs.filter((id) => seatById(game, id)?.role !== 'marionette');
+  return others.length > 0 ? others : heirs;
+};
+
 interface Options {
   choice: NonNullable<Act['choice']>;
   ask: NonNullable<Act['ask']>;
@@ -105,14 +110,14 @@ export const attack = ({ due, asleep, ...options }: Options): Act => ({
   ...(due ? { due } : {}),
   ...(asleep ? { asleep } : {}),
   fill: (turn, _, rng) => {
-    const { answer } = turn;
+    const { game, answer } = turn;
     const attacks = answer.targets.map((__, i) => blow(turn, i).attack);
     const mayor = attacks.find((a) => a.kind === 'mayor');
     const passes = attacks.find((a) => a.kind === 'passes');
     return {
       ...answer,
       bounce: mayor && chance(0.5, rng) ? (pick(mayor.candidates, rng) ?? null) : null,
-      heir: passes ? (pick(passes.heirs, rng) ?? null) : null,
+      heir: passes ? (pick(aware(game, passes.heirs), rng) ?? null) : null,
     };
   },
   commit: (turn, say) => {
@@ -187,7 +192,7 @@ export function pukkaOutcome(game: Game, pukka: Seat, weak: string | null, chose
   const name = seatName(game, victim.id);
   if (weak) return [{ who: name, text: `was chosen before, and lives, because the Pukka is ${weak}.` }];
   const shield = shieldOf(game, victim, 'demon');
-  if (shield) return [{ who: name, text: `was chosen before, but lives. ${livesBecause(shield, name)}` }];
+  if (shield) return [{ who: name, text: `was chosen before, but lives. ${livesBecause(game, victim.id, shield)}` }];
   return [{ who: name, text: 'was chosen before, and dies.' }, ...grieving(game, victim.id).filter((o) => o.who !== (chosen && seatName(game, chosen)))];
 }
 
@@ -221,7 +226,7 @@ const pukka: Act = {
 };
 
 /** The Demon can do nothing to them, not even poison them. */
-const spared = (game: Game, seat: Seat): boolean => hasSign(game, seat, 'protected') || (seat.role === 'soldier' && !isImpaired(game, seat));
+const spared = (game: Game, seat: Seat): boolean => hasSign(game, seat, 'protected') || can(game, seat, 'soldier');
 
 export const BMR_DEMONS = {
   zombuul: attack({

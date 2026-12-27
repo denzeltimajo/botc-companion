@@ -2,9 +2,9 @@ import { diedToday, placeToken, resurrect, shieldOf, strike } from '../effects';
 import { chance, pick, sample, type Rng } from '../random';
 import { falseNumber } from '../readings';
 import { isDemon, roleName, teamOf } from '../roles';
-import { alivePlayers, hasSpent, isAlive, isEvil, isGood, isImpaired, players, seatById, seatName } from '../seating';
+import { alivePlayers, can, hasSpent, isAlive, isEvil, isGood, isImpaired, players, seatById, seatName } from '../seating';
 import type { Game, RoleId, Seat } from '../types';
-import { and, knownAlive, knownDead, lastNight, namesOf, type Act, type Choice, type Outcome, type Turn } from './act';
+import { and, isGiven, knownAlive, knownDead, lastNight, namesOf, type Act, type Choice, type Outcome, type Turn } from './act';
 import { BMR_DEMONS, livedBecause, livesBecause, lunaticWakes, poIsReady } from './demons';
 
 /** Bad Moon Rising. */
@@ -17,7 +17,7 @@ function deathOf(game: Game, id: string, cause: 'ability' | 'assassin' = 'abilit
   const seat = seatById(game, id)!;
   const name = seatName(game, id);
   const shield = shieldOf(game, seat, cause);
-  return shield ? { text: `Nobody dies. ${livesBecause(shield, name)}` } : { who: name, text: 'dies.' };
+  return shield ? { text: `Nobody dies. ${livesBecause(game, id, shield)}` } : { who: name, text: 'dies.' };
 }
 
 /** The same for the history, and it happens. */
@@ -54,6 +54,10 @@ const whoGetsDrunk = (game: Game, options: readonly string[], rng: Rng): string 
   const good = options.filter((id) => isGood(seatById(game, id)!));
   return pick(good.length > 0 && good.length < options.length && chance(0.7, rng) ? good : [...options], rng) ?? null;
 };
+
+/** What it means for somebody to have made themselves drunk. For a Demon who does it with a gift, only the gift is lost. */
+const ownDrink = ({ step, self, who }: Turn, then: string): Outcome =>
+  isGiven(step, self) ? { who, text: `is still the Demon, but loses the ability of the ${roleName(step.role!)} until tomorrow evening. ${then}` } : { who, text: `is drunk until tomorrow evening. ${then}` };
 
 const drunkUntilDusk = ({ game, step, self }: Turn, id: string, source: RoleId): void => placeToken(game, id, 'drunk', source, { void: step.impaired, by: self.id, until: game.cycle + 1 });
 
@@ -94,11 +98,12 @@ export const BMR_ACTS: Partial<Record<RoleId, Act>> = {
       const target = answer.targets[0];
       return { ...answer, pick: target ? whoGetsDrunk(game, target === self.id ? [self.id] : [self.id, target], rng) : null };
     },
-    outcome: ({ game, step, self, who, answer }) => {
+    outcome: (turn) => {
+      const { game, step, self, who, answer } = turn;
       if (!answer.pick) return [];
       if (step.impaired) return [{ text: `Nobody else gets drunk, because their ability does not work. ${who} can die like anybody else.` }];
       return answer.pick === self.id
-        ? [{ who, text: 'is drunk until tomorrow evening, and can die like anybody else.' }]
+        ? [ownDrink(turn, 'Until then they can die like anybody else.')]
         : [{ who: seatName(game, answer.pick), text: `is drunk until tomorrow evening. ${who} is sober, and cannot die.` }];
     },
     commit: (turn, say) => {
@@ -162,11 +167,12 @@ export const BMR_ACTS: Partial<Record<RoleId, Act>> = {
     ask: 'They point at two players to protect. They may be one of them.',
     decision: ({ answer }) => (answer.targets.length === 2 ? { label: 'Who is drunk', options: [...answer.targets] } : null),
     fill: ({ game, answer }, _, rng) => ({ ...answer, pick: answer.targets.length === 2 ? whoGetsDrunk(game, answer.targets, rng) : null }),
-    outcome: ({ game, step, self, who, answer }) => {
+    outcome: (turn) => {
+      const { game, step, self, who, answer } = turn;
       if (answer.targets.length < 2 || !answer.pick) return [];
       const names = namesOf(game, answer.targets);
       if (step.impaired) return [{ text: `Nobody is protected, and nobody gets drunk, because the ability of ${who} does not work.` }];
-      if (answer.pick === self.id) return [{ who, text: 'is drunk until tomorrow evening. That is why nobody is protected.' }];
+      if (answer.pick === self.id) return [ownDrink(turn, 'That is why nobody is protected.')];
       return [
         { who: names, text: 'cannot die tonight.' },
         { who: seatName(game, answer.pick), text: 'is drunk until tomorrow evening.' },
@@ -185,13 +191,13 @@ export const BMR_ACTS: Partial<Record<RoleId, Act>> = {
   gambler: {
     choice: () => ({ count: 1, lead: 'Choose a player', blocked: [], guess: 'Who are they?' }),
     ask: 'They point at a player, and then at a character.',
-    outcome: ({ game, self, who, answer }) => {
+    outcome: ({ game, step, self, who, answer }) => {
       const seat = seatById(game, answer.targets[0]);
       if (!seat?.role || !answer.role) return [];
       const name = seatName(game, seat.id);
       if (answer.role === seat.role) return [{ who: name, text: `is the ${roleName(seat.role)}. That is right, so nothing happens.` }];
       const wrong = { who: name, text: `is really the ${roleName(seat.role)}.` };
-      return isImpaired(game, self) ? [wrong, { text: `But the ability of ${who} does not work, so nobody dies.` }] : [wrong, deathOf(game, self.id)];
+      return step.impaired ? [wrong, { text: `But the ability of ${who} does not work, so nobody dies.` }] : [wrong, deathOf(game, self.id)];
     },
     commit: ({ game, step, self, answer }, say) => {
       const seat = seatById(game, answer.targets[0]);
@@ -278,7 +284,7 @@ export const BMR_ACTS: Partial<Record<RoleId, Act>> = {
 
   tinker: {
     quiet: true,
-    due: (game, seat) => isAlive(seat) && !isImpaired(game, seat) && shieldOf(game, seat, 'ability') === null,
+    due: (game, seat) => isAlive(seat) && can(game, seat, 'tinker') && shieldOf(game, seat, 'ability') === null,
     decision: ({ self }) => ({ label: 'Does the Tinker die tonight', nobody: 'They live', options: [self.id] }),
     fill: ({ self, answer }, _, rng) => ({ ...answer, pick: chance(0.2, rng) ? self.id : null }),
     outcome: ({ who, answer }) => (answer.pick ? [{ who, text: 'dies tonight, for no reason at all.' }] : [{ who, text: 'lives through this night. You can let them die at any other moment.' }]),

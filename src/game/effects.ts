@@ -3,6 +3,7 @@ import { isDemon, isMinion, roleName } from './roles';
 import {
   actingRole,
   alivePlayers,
+  can,
   hasSign,
   hasSpent,
   holds,
@@ -39,6 +40,8 @@ export const TOKEN_LABEL: Record<TokenKind, string> = {
   gossiped: 'True gossip',
   cursed: 'Moonchild’s choice',
   undead: 'Seems dead',
+  friend: 'Ogre’s friend',
+  gift: 'From the Boffin',
 };
 
 export const tokenLabel = (token: Token): string => token.label?.trim() || TOKEN_LABEL[token.kind];
@@ -118,15 +121,14 @@ export const teaLadyGuards = (game: Game): string[] =>
 export function shieldOf(game: Game, seat: Seat, cause: Cause): Shield | null {
   if (!seat.alive) return 'dead';
   if (cause === 'assassin') return null;
-  const sober = !isImpaired(game, seat);
   if (cause === 'demon' && hasSign(game, seat, 'protected')) return 'protected';
-  if (cause === 'demon' && seat.role === 'soldier' && sober) return 'soldier';
+  if (cause === 'demon' && can(game, seat, 'soldier')) return 'soldier';
   if (game.stage === 'night' && hasSign(game, seat, 'safe')) return 'safe';
-  if (seat.role === 'sailor' && sober) return 'sailor';
+  if (can(game, seat, 'sailor')) return 'sailor';
   if (teaLadyGuards(game).includes(seat.id)) return 'tealady';
   if (cause === 'execution' && hasSign(game, seat, 'pardoned')) return 'pardoned';
   // Last, because it is only used up if nothing else has helped.
-  if (seat.role === 'fool' && sober && !hasSpent(seat, 'fool')) return 'fool';
+  if (can(game, seat, 'fool') && !hasSpent(seat, 'fool')) return 'fool';
   return null;
 }
 
@@ -246,7 +248,7 @@ export function resolveAttack(game: Game, demonId: string, targetId: string): At
     const minions = alivePlayers(game).filter((s) => isMinion(s.role));
     return { kind: 'passes', heirs: minions.map((s) => s.id), forced: false };
   }
-  if (target.role === 'mayor' && !isImpaired(game, target)) {
+  if (can(game, target, 'mayor')) {
     const candidates = alivePlayers(game).filter((s) => s.id !== targetId && s.id !== demonId && shieldOf(game, s, 'demon') === null);
     return { kind: 'mayor', candidates: candidates.map((s) => s.id) };
   }

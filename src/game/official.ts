@@ -10,10 +10,10 @@ const OTHERS = {
     'Philosopher, Huntsman, Artist, Fisherman, Princess, Juggler, Alchemist, Cannibal, Amnesiac, Farmer, Sage, Choirboy, Banshee, Magician, Poppy Grower, ' +
     'Atheist',
   outsider:
-    'Hermit, Ogre, Golem, Sweetheart, Plague Doctor, Klutz, Barber, Hatter, Mutant, Politician, Zealot, Damsel, Snitch, Heretic, Puzzlemaster',
+    'Hermit, Golem, Sweetheart, Plague Doctor, Klutz, Barber, Hatter, Mutant, Politician, Zealot, Damsel, Snitch, Heretic, Puzzlemaster',
   minion:
-    'Mezepheles, Harpy, Witch, Cerenovus, Fearmonger, Pit-Hag, Psychopath, Wizard, Widow, Xaan, Marionette, Wraith, Summoner, Evil Twin, Goblin, Boomdandy, ' +
-    'Vizier, Organ Grinder, Boffin',
+    'Mezepheles, Harpy, Witch, Cerenovus, Fearmonger, Pit-Hag, Psychopath, Wizard, Widow, Xaan, Wraith, Summoner, Evil Twin, Goblin, Boomdandy, ' +
+    'Vizier, Organ Grinder',
   demon:
     'Yaggababble, Lil’ Monsta, No Dashii, Ojo, Kazali, Vigormortis, Vortox, Legion, Fang Gu, Lord of Typhon, Lleech, Al-Hadikhia, Riot, Leviathan',
   traveller:

@@ -4,14 +4,14 @@ import { meaningOf } from '../../game/coach';
 import { TOKEN_LABEL, feign, killSeat, placeToken, reviveSeat } from '../../game/effects';
 import { assignRole, dieByHand, markTold, setHerring } from '../../game/game';
 import { secureRng } from '../../game/random';
-import { roleName } from '../../game/roles';
+import { isDemon, roleName } from '../../game/roles';
 import { actingRole, holds, isAlive, isMistaken, players, seatById, seatName, sideOf } from '../../game/seating';
 import type { RoleId, TokenKind } from '../../game/types';
 import { HoldButton, IconButton, Pill, Segments, Sheet, Switch } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { AboutSheet, topicOf } from './About';
 import { RolePicker } from './RolePicker';
-import { BeliefPicker } from './pickers';
+import { BeliefPicker, GiftPicker } from './pickers';
 import { MarkIcon, RoleChip, markTitle } from './marks';
 import { showCards } from './session';
 
@@ -48,7 +48,7 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
   const game = useGame((g) => g);
   const seat = seatById(game, id);
   const [unlocked, setUnlocked] = useState(false);
-  const [picking, setPicking] = useState<'role' | 'belief' | null>(null);
+  const [picking, setPicking] = useState<'role' | 'belief' | 'gift' | null>(null);
   const [about, setAbout] = useState(false);
   const [note, setNote] = useState('');
   const { roles: list } = usePreset();
@@ -77,6 +77,7 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
       />
     );
   if (picking === 'belief') return <BeliefPicker id={id} onClose={() => setPicking(null)} />;
+  if (picking === 'gift') return <GiftPicker onClose={() => setPicking(null)} />;
 
   // By day, what the town has been told. An unannounced death must not show here either.
   const alive = open ? isAlive(seat) : !seat.shownDead;
@@ -151,17 +152,24 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
             </div>
           )}
 
-          {seat.role === 'goon' && (
+          {isDemon(seat.role) && game.gift && players(game).some((s) => s.role === 'boffin' && s.alive) && (
+            <div className="line">
+              <span className="micro dim">From the Boffin</span>
+              <RoleChip role={game.gift} onClick={() => setPicking('gift')} />
+            </div>
+          )}
+
+          {(seat.role === 'goon' || seat.role === 'ogre') && (
             <Switch
               checked={sideOf(seat) === 'evil'}
               onChange={(on) =>
-                act(on ? 'The Goon is evil' : 'The Goon is good', (g) => {
-                  const goon = seatById(g, id)!;
-                  if (on) goon.turned = 'evil';
-                  else delete goon.turned;
+                act(`The ${roleName(seat.role!)} is ${on ? 'evil' : 'good'}`, (g) => {
+                  const turned = seatById(g, id)!;
+                  if (on) turned.turned = 'evil';
+                  else delete turned.turned;
                 })
               }
-              note="Whose side they are on now. The app changes it when somebody chooses them."
+              note={`Whose side they are on now. The app changes it when ${seat.role === 'goon' ? 'somebody chooses them' : 'they choose somebody'}.`}
             >
               On the evil side
             </Switch>

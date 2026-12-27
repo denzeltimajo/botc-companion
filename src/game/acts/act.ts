@@ -1,7 +1,7 @@
 import { current, isDraft } from 'immer';
 import type { ShowCard } from '../cards';
 import type { Rng } from '../random';
-import { isImpaired, seatById, seatName, weaknessOf } from '../seating';
+import { can, isDupe, isThe, seatById, seatName, weaknessOf } from '../seating';
 import type { Answer, Game, Registers, RoleId, Seat } from '../types';
 
 /** One thing that happens in a night. Usually somebody is woken for it. */
@@ -25,6 +25,8 @@ export interface Step {
     | 'report'
     /** The Demon hears that the Exorcist has found them. */
     | 'stopped'
+    /** The Boffin and the Demon learn what else the Demon can do. */
+    | 'gift'
     | 'dawn';
   /** The character taking its turn. For a Drunk, the one they believe they are. */
   role: RoleId | null;
@@ -132,11 +134,15 @@ export function weakness(game: Game, step: Step): string | null {
   const seat = seatById(game, step.seats[0]);
   if (!seat) return null;
   const name = seatName(game, seat.id);
-  if (seat.role === 'drunk') return `${name} is the Drunk`;
-  const weak = weaknessOf(game, seat);
+  if (seat.role && isDupe(seat)) return isThe(game, seat, seat.role);
+  // A gift of the Boffin works however drunk or poisoned the Demon is.
+  const weak = isGiven(step, seat) ? null : weaknessOf(game, seat);
   if (weak) return `${name} is ${weak}`;
   return step.impaired ? `${name} is drunk because of the Goon` : null;
 }
+
+/** The Demon takes a turn that is not their own, thanks to the Boffin. */
+export const isGiven = (step: Step, seat: Seat): boolean => step.type === 'role' && !isDupe(seat) && step.role !== seat.role;
 
 export const turnOf = (game: Game, step: Step, answer: Answer): Turn | null => {
   const self = seatById(game, step.seats[0]);
@@ -165,6 +171,7 @@ export function goonAmong(game: Game, key: string, targets: readonly string[]): 
   if (met && met.after !== key) return -1;
   return targets.findIndex((id) => {
     const seat = seatById(game, id);
-    return seat?.role === 'goon' && seat.alive && !isImpaired(game, seat);
+    // A Demon who has it from the Boffin does not trip over their own ability.
+    return seat !== undefined && seat.alive && !key.endsWith(`:${id}`) && can(game, seat, 'goon');
   });
 }

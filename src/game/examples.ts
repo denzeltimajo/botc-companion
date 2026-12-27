@@ -331,7 +331,7 @@ export const EXAMPLES: Record<RoleId, Example> = {
   innkeeper: {
     seats: [
       { name: 'You', role: 'innkeeper' },
-      { name: 'Ana', role: 'tealady', marked: true, badge: 'shield' },
+      { name: 'Ana', role: 'professor', marked: true, badge: 'shield' },
       { name: 'Ben', role: 'fool', marked: true, badge: 'dizzy' },
     ],
     story: [
@@ -552,6 +552,43 @@ export const EXAMPLES: Record<RoleId, Example> = {
     story: [
       'On the second night you shake your head, and nobody dies. On the third night you have to choose three players: Ana, Ben and Dana. In the morning all three are dead.',
       'The night after that you choose one player again, or shake your head once more.',
+    ],
+  },
+
+  ogre: {
+    seats: [
+      { name: 'You', role: 'ogre' },
+      { name: 'Cleo', role: 'poisoner', marked: true },
+      { name: 'Ana', role: 'chef' },
+    ],
+    story: [
+      'On the first night you point at Cleo. Nobody tells you anything. But Cleo is the Poisoner, so you are evil from this moment on.',
+      'The next day you tell Cleo in private, who seems strangely happy about it. You begin to wonder, and vote the way Cleo does. In the end evil wins, and you win with them.',
+    ],
+  },
+  boffin: {
+    seats: [
+      { name: 'You', role: 'boffin' },
+      { name: 'Cleo', role: 'imp', marked: true },
+      { name: 'Ana', role: 'monk' },
+    ],
+    card: { kind: 'role', lead: 'The Demon also has the ability of the', role: 'empath' },
+    story: [
+      'On the first night you and Cleo open your eyes together, and you both see this. So Cleo is the Demon, and is also shown a number every night, like an Empath.',
+      'Cleo tells the town what those numbers were, and they are all true. Then you are executed. From now on Cleo has to make them up.',
+    ],
+  },
+  marionette: {
+    seats: [
+      { name: 'Cleo', role: 'imp', marked: true },
+      { name: 'You', role: 'marionette', believes: 'empath' },
+      { name: 'Ben', role: 'monk', marked: true },
+    ],
+    row: true,
+    card: { kind: 'number', n: 0, note: 'of your two living neighbors are evil' },
+    story: [
+      'You are given the Empath, and shown a 0 on the first night. So you tell everybody that Cleo and Ben are safe.',
+      'But Cleo is the Demon, and has known from the beginning that you are the Marionette. Evil wins with your help, and only then do you find out that you were on that side.',
     ],
   },
 };

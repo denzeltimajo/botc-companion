@@ -1,12 +1,12 @@
 import { pick, sample, type Rng } from './random';
-import { alignmentOf, isDemon, teamOf } from './roles';
+import { ROLES, alignmentOf, isDemon, teamOf } from './roles';
 import { actingRole, isGood, players, seatById } from './seating';
-import { bluffPool, kin, rolesInPlay } from './setup';
+import { bluffPool, canClaim, kin, rolesInPlay } from './setup';
 import type { Answer, Delusion, Game, Grandchild, RoleId, Seat } from './types';
 
 /**
- * More that the storyteller decides before the first night: whom the Grandmother is shown, and what the Lunatic is made to
- * believe. Like the hints, everything is picked at random first, and what is then picked by hand stays.
+ * More that the storyteller decides before the first night: whom the Grandmother is shown, what the Lunatic is made to
+ * believe, and what the Boffin gives the Demon. Like the hints, everything is picked at random first, and what is then picked by hand stays.
  */
 
 const ownerOf = (seat: Seat): string => `${seat.id}/${seat.role}`;
@@ -132,8 +132,42 @@ function settleDelusion(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): voi
   if (now?.for !== self.id || !there || now.bluffs.length < 3) rollDelusion(game, enabled, rng);
 }
 
+// The Boffin --------------------------------------------------------------------------------------
+
+export const boffinSeat = (game: Game): Seat | undefined => players(game).find((s) => s.role === 'boffin');
+
+/** Good abilities that help a Demon, for the app to choose from. The others would do nothing for them, or do them harm. */
+const USEFUL: readonly RoleId[] = [
+  'washerwoman', 'librarian', 'chef', 'empath', 'undertaker', 'virgin', 'slayer', 'mayor',
+  'sailor', 'chambermaid', 'innkeeper', 'gossip', 'courtier', 'professor', 'minstrel', 'pacifist', 'fool',
+];
+
+/** What the Demon could be given: any good character nobody has, except for an Ogre, which the rules leave out. */
+export const giftOptions = (game: Game, enabled: ReadonlySet<RoleId>): RoleId[] => {
+  const taken = new Set(players(game).flatMap((s) => [s.role, s.believes]));
+  const free = (listed: ReadonlySet<RoleId>) => ROLES.filter(({ id }) => canClaim(id) && id !== 'ogre' && listed.has(id) && !taken.has(id)).map((r) => r.id);
+  const listed = free(enabled);
+  return listed.length > 0 ? listed : free(kin(enabled));
+};
+
+export function rollGift(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): void {
+  const others = giftOptions(game, enabled).filter((id) => id !== game.gift);
+  const useful = others.filter((id) => USEFUL.includes(id));
+  const gift = pick(useful.length > 0 ? useful : others, rng) ?? game.gift;
+  if (gift) game.gift = gift;
+}
+
+export function settleGift(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): void {
+  const complete = players(game).every((s) => s.role !== null);
+  if (!boffinSeat(game) || !complete) return void delete game.gift;
+  if (game.gift && !players(game).some((s) => s.role === game.gift || s.believes === game.gift)) return;
+  delete game.gift;
+  rollGift(game, enabled, rng);
+}
+
 /** Everything of this that is still missing, or no longer true. */
 export function settlePlans(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): void {
   settleGrandchild(game, enabled, rng);
   settleDelusion(game, enabled, rng);
+  settleGift(game, enabled, rng);
 }

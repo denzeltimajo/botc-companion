@@ -5,8 +5,8 @@ import { seededRng } from '../../src/game/random';
 import { ROLES } from '../../src/game/roles';
 import { actingRole, knowsCharacter, players, seatById } from '../../src/game/seating';
 import { generateBag } from '../../src/game/setup';
-import { TB_IDS, type Game } from '../../src/game/types';
-import { ALL, seat, table } from './helpers';
+import type { Game } from '../../src/game/types';
+import { ALL, LISTS, seat, table } from './helpers';
 
 const guide = { roles: ROLES.map((r) => r.id), tips: true };
 const view = (game: Game, claims: Claims, device: string, again = true) => viewFor(game, claims, device, { again, guide });
@@ -235,12 +235,13 @@ describe('what reaches players’ phones', () => {
 
   it('never holds a character, whoever joins, looks or leaves, and in whatever order', () => {
     const leaks: string[] = [];
-    for (let seed = 0; seed < 60; seed++) {
+    for (let seed = 0; seed < 80; seed++) {
       const rng = seededRng(seed);
+      const list = LISTS[seed % LISTS.length]!;
       const count = 5 + (seed % 11);
       const game = createGame(Array.from({ length: count }, (_, i) => ({ ...newSeat('player', `Player ${i}`), id: `s${i}` })));
-      game.bag = generateBag(count, ALL, rng);
-      dealBag(game, ALL, ALL, rng);
+      game.bag = generateBag(count, list, rng);
+      dealBag(game, list, list, rng);
       game.mayLook = true;
       const devices = Array.from({ length: count + 3 }, (_, i) => `d${i}`);
       const saw = new Map<string, Set<string>>();
@@ -257,6 +258,8 @@ describe('what reaches players’ phones', () => {
             claims = answer.claims;
             const held = seatOf(claims, device)!;
             expect(answer.role).toBe(actingRole(seatById(game, held)!));
+            // Nobody finds out that they are not who they think they are.
+            expect(['drunk', 'lunatic', 'marionette']).not.toContain(answer.role);
             commitTold(game, held, answer.role);
             saw.set(device, (saw.get(device) ?? new Set()).add(held));
           }
@@ -279,6 +282,7 @@ describe('what reaches players’ phones', () => {
     let looks = 0;
     for (let seed = 0; seed < 80; seed++) {
       const rng = seededRng(seed);
+      const list = LISTS[seed % LISTS.length]!;
       const count = 5 + (seed % 11);
       const some = <T>(from: readonly T[]) => from[Math.floor(rng() * from.length)]!;
       const game = createGame(Array.from({ length: count }, (_, i) => ({ ...newSeat('player', `Player ${i}`), id: `s${i}` })));
@@ -287,11 +291,11 @@ describe('what reaches players’ phones', () => {
       for (let turn = 0; turn < 200; turn++) {
         const target = `s${Math.floor(rng() * count)}`;
         const roll = rng();
-        if (roll < 0.05) assignRole(game, target, rng() < 0.3 ? null : some(TB_IDS), ALL, rng);
-        else if (roll < 0.065) toggleInBag(game, some(TB_IDS), ALL);
-        else if (roll < 0.075) fillBag(game, ALL, ALL, rng, game.picked);
+        if (roll < 0.05) assignRole(game, target, rng() < 0.3 ? null : some([...list]), list, rng);
+        else if (roll < 0.065) toggleInBag(game, some([...list]), list);
+        else if (roll < 0.075) fillBag(game, list, list, rng, game.picked);
         else if (roll < 0.08) takeAllBack(game);
-        else if (roll < 0.16) dealRest(game, ALL, ALL, rng);
+        else if (roll < 0.16) dealRest(game, list, list, rng);
         else if (roll < 0.32) game.mayLook = rng() < 0.85;
         else if (roll < 0.6) claims = pickName(game, claims, some(devices), target) ?? claims;
         else {
@@ -302,6 +306,7 @@ describe('what reaches players’ phones', () => {
             claims = answer.claims;
             const held = seatById(game, seatOf(claims, device))!;
             expect(answer.role).toBe(actingRole(held));
+            expect(['drunk', 'lunatic', 'marionette']).not.toContain(answer.role);
             if (!knowsCharacter(held)) expect(game.mayLook && players(game).every((s) => s.role !== null)).toBe(true);
             commitTold(game, held.id, answer.role);
           }

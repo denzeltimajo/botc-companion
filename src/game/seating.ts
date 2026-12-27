@@ -1,4 +1,4 @@
-import { alignmentOf, isDemon } from './roles';
+import { alignmentOf, isDemon, roleName } from './roles';
 import type { Alignment, Game, RoleId, Seat, Token, TokenKind } from './types';
 
 export const isPlayer = (seat: Seat): boolean => seat.kind === 'player';
@@ -23,10 +23,13 @@ export const seatName = (game: Game, id: string | null | undefined): string => {
 /** Shown in seat order, so that the order never says more than the names do. */
 export const inSeatOrder = (game: Game, ids: readonly string[]): string[] => game.seats.filter((s) => ids.includes(s.id)).map((s) => s.id);
 
-/** Players who are not who they think they are. */
-export const isMistaken = (seat: Seat): boolean => seat.role === 'drunk' || seat.role === 'lunatic';
+/** Take the turns of a character they only believe they are. Whatever they do has no effect. */
+export const isDupe = (seat: Seat): boolean => seat.role === 'drunk' || seat.role === 'marionette';
 
-/** Who this player thinks they are. That is who they are shown, and for a Drunk also whose turn they take at night. */
+/** Players who are not who they think they are. */
+export const isMistaken = (seat: Seat): boolean => isDupe(seat) || seat.role === 'lunatic';
+
+/** Who this player thinks they are, and so who they are shown. */
 export const actingRole = (seat: Seat): RoleId | null => (isMistaken(seat) ? (seat.believes ?? null) : seat.role);
 
 /** Whether this player has seen the character they have now. Swapping it by hand means showing it again. */
@@ -48,13 +51,17 @@ export function holds(game: Game, token: Token, asking: readonly string[] = []):
   if (token.void) return false;
   if (!token.by || asking.includes(token.by)) return true;
   const source = seatById(game, token.by);
-  return source !== undefined && source.alive && weaknessOf(game, source, asking) === null;
+  if (!source?.alive) return false;
+  // Whoever has made themselves drunk is, for as long as it lasts.
+  if (token.kind === 'drunk' && source.tokens.some((t) => t.id === token.id)) return true;
+  if (token.source && isGift(source, token.source)) return giftOf(game, source, asking) === token.source && !isSour(source, token.source);
+  return weaknessOf(game, source, asking) === null;
 }
 
 /** What keeps somebody's ability from working. What they learn may be false then, and what they do has no effect. */
 export function weaknessOf(game: Game, seat: Seat, asking: readonly string[] = []): 'drunk' | 'poisoned' | null {
-  if (seat.role === 'drunk') return 'drunk';
-  const found = seat.tokens.find((t) => (t.kind === 'poisoned' || t.kind === 'drunk') && holds(game, t, [...asking, seat.id]));
+  if (isDupe(seat)) return 'drunk';
+  const found = seat.tokens.find((t) => (t.kind === 'poisoned' || t.kind === 'drunk') && !(t.by === seat.id && t.source && isGift(seat, t.source)) && holds(game, t, [...asking, seat.id]));
   return found ? (found.kind === 'poisoned' ? 'poisoned' : 'drunk') : null;
 }
 export const isImpaired = (game: Game, seat: Seat): boolean => weaknessOf(game, seat) !== null;
@@ -64,8 +71,38 @@ export const hasSign = (game: Game, seat: Seat, kind: TokenKind): boolean => sea
 /** Has used up an ability that only works once. */
 export const hasSpent = (seat: Seat, source: RoleId): boolean => seat.tokens.some((t) => t.kind === 'spent' && t.source === source);
 
-/** Everybody with this character whose ability works right now. */
-export const working = (game: Game, role: RoleId): Seat[] => players(game).filter((s) => s.role === role && s.alive && !isImpaired(game, s));
+// The Boffin --------------------------------------------------------------------------------------
+
+/** A good character's ability that a Demon has on top of their own. */
+const isGift = (seat: Seat, role: RoleId): boolean => isDemon(seat.role) && role !== seat.role;
+
+/** A gift that would make its owner drunk only spoils itself. The Demon goes on being the Demon. */
+const isSour = (seat: Seat, role: RoleId): boolean => seat.tokens.some((t) => t.kind === 'drunk' && t.by === seat.id && t.source === role && !t.void);
+
+/**
+ * The ability that this player has thanks to a Boffin. Only the Demon does, whether drunk, poisoned or neither, but only as
+ * long as the Boffin is alive, sober and healthy. If there are several Demons, one of them has it.
+ */
+export function giftOf(game: Game, seat: Seat, asking: readonly string[] = []): RoleId | null {
+  if (!game.gift || !isDemon(seat.role)) return null;
+  const owner = aliveDemon(game) ?? players(game).find((s) => isDemon(s.role));
+  if (owner?.id !== seat.id) return null;
+  return players(game).some((s) => s.role === 'boffin' && s.alive && (asking.includes(s.id) || weaknessOf(game, s, asking) === null)) ? game.gift : null;
+}
+
+// What somebody can do ----------------------------------------------------------------------------
+
+/** Has this character's ability, be it their own or a gift. Their own may not work right now. */
+export const has = (game: Game, seat: Seat, role: RoleId): boolean => seat.role === role || giftOf(game, seat) === role;
+
+/** Has this character's ability, and it works. */
+export const can = (game: Game, seat: Seat, role: RoleId): boolean => (seat.role === role ? !isImpaired(game, seat) : giftOf(game, seat) === role && !isSour(seat, role));
+
+/** “Ana is the Virgin”, or about a Demon who only has it from the Boffin, “Ana, the Demon, has the ability of the Virgin”. */
+export const isThe = (game: Game, seat: Seat, role: RoleId): string => `${seatName(game, seat.id)}${seat.role === role ? ' is' : ', the Demon, has the ability of'} the ${roleName(role)}`;
+
+/** Everybody with this character's ability for whom it works right now. */
+export const working = (game: Game, role: RoleId): Seat[] => players(game).filter((s) => s.alive && can(game, s, role));
 
 // Around the table --------------------------------------------------------------------------------
 

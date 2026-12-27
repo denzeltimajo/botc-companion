@@ -10,6 +10,7 @@ import { ROLE_IDS, type RoleId } from '../../game/types';
 import { Cta, HoldButton, IconButton, Pill } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { RolePicker } from './RolePicker';
+import { StrayNote } from './Secrets';
 import { BeliefPicker } from './pickers';
 import { RoleChip } from './marks';
 import { openStore } from './session';
@@ -128,6 +129,7 @@ export function AssignSheet({ onClose, unlocked = false }: { onClose: (finished:
             <RoleChip role={seat.believes} onClick={() => setPicking('belief')} />
           </div>
         )}
+        {missing === 0 && <StrayNote game={game} />}
         {seat.role && <p className="fine dim">Tap another. If someone has it, the two trade.</p>}
         <ul className="assign__offer">
           {offered.map((id) => {

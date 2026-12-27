@@ -24,7 +24,7 @@ export interface Other {
   entry: unknown;
 }
 
-export const OFFICIAL: readonly Preset[] = EDITIONS.map(({ id, name, roles }) => ({ id, name, roles: [...roles] }));
+export const OFFICIAL: readonly Preset[] = EDITIONS.filter((e) => e.id !== 'exp').map(({ id, name, roles }) => ({ id, name, roles: [...roles] }));
 export const DEFAULT_PRESET = OFFICIAL[0]!;
 export const isOfficial = (id: string): boolean => OFFICIAL.some((p) => p.id === id);
 

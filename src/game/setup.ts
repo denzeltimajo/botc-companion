@@ -1,7 +1,7 @@
-import { pick, sample, shuffle, type Rng } from './random';
+import { chance, pick, sample, shuffle, type Rng } from './random';
 import { EDITIONS, ROLES, TEAM_LABEL, alignmentOf, isDemon, roleName, teamOf } from './roles';
 import { isGood, players } from './seating';
-import { type Game, type RoleId, type Team } from './types';
+import { type Game, type RoleId, type Seat, type Team } from './types';
 
 export const MIN_PLAYERS = 5;
 export const MAX_PLAYERS = 15;
@@ -131,6 +131,8 @@ export function checkBag(playerCount: number, bag: readonly RoleId[], enabled: R
   if (counts.demon > 1) issues.push(`There are ${counts.demon} Demons. Normally there is only one.`);
   if (bag.includes('drunk') && spareTownsfolk(bag, enabled).length === 0)
     issues.push('The Drunk needs a Townsfolk that is not in play to believe in.');
+  if (bag.includes('marionette') && ![...enabled].some((id) => canClaim(id) && !bag.includes(id)))
+    issues.push('The Marionette needs a good character that is not in play to believe in.');
   for (const id of bag) if (!enabled.has(id)) issues.push(`${roleName(id)} is in the bag but switched off in the players’ guide.`);
   // The Demon learns three good characters nobody has. They work best if the players have heard of them.
   const bluffs = [...enabled].filter((id) => canClaim(id) && !bag.includes(id)).length;
@@ -149,16 +151,24 @@ export function checkBag(playerCount: number, bag: readonly RoleId[], enabled: R
 const spareTownsfolk = (inPlay: readonly RoleId[], enabled: ReadonlySet<RoleId>): RoleId[] =>
   poolOf('townsfolk', enabled).filter((id) => !inPlay.includes(id));
 
-/** A Townsfolk nobody holds, for a Drunk to believe in. Falls back to switched-off ones, then to any. */
-export function pickBelief(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng, not?: RoleId | null): RoleId {
-  const inPlay = rolesInPlay(game);
-  const all = poolOf('townsfolk', kin(enabled));
-  const options = [
-    spareTownsfolk(inPlay, enabled).filter((id) => id !== not),
-    all.filter((id) => !inPlay.includes(id) && id !== not),
-    all.filter((id) => id !== not),
-  ];
-  return pick(options.find((list) => list.length > 0)!, rng)!;
+/**
+ * Characters nobody has or believes they have, for a Drunk or a Marionette to believe in. The Drunk thinks they are a
+ * Townsfolk, and the Marionette can take themselves for any good character.
+ */
+export function beliefPool(game: Game, seat: Seat, enabled: ReadonlySet<RoleId>): RoleId[] {
+  const others = players(game).filter((s) => s.id !== seat.id);
+  const taken = new Set(others.flatMap((s) => [s.role, s.believes]));
+  return [...poolOf('townsfolk', enabled), ...(seat.role === 'marionette' ? poolOf('outsider', enabled).filter(canClaim) : [])].filter((id) => !taken.has(id));
+}
+
+/** One of them at random. Falls back to switched-off ones, then to any. */
+export function pickBelief(game: Game, seat: Seat, enabled: ReadonlySet<RoleId>, rng: Rng, not?: RoleId | null): RoleId {
+  const options = [beliefPool(game, seat, enabled), beliefPool(game, seat, kin(enabled)), poolOf('townsfolk', kin(enabled)), poolOf('townsfolk', new Set(ROLES.map((r) => r.id)))]
+    .map((list) => list.filter((id) => id !== not))
+    .find((list) => list.length > 0)!;
+  // A Marionette takes themselves for an Outsider now and then, so that being one is no proof.
+  const townsfolk = options.filter((id) => teamOf(id) === 'townsfolk');
+  return pick(townsfolk.length > 0 && townsfolk.length < options.length && chance(0.75, rng) ? townsfolk : options, rng)!;
 }
 
 /** Characters actually held by players. */
@@ -172,7 +182,7 @@ export const kin = (listed: ReadonlySet<RoleId>): ReadonlySet<RoleId> => {
 };
 
 /** Good characters that somebody can say they are. Nobody knows that they are the Drunk or the Lunatic. */
-const canClaim = (id: RoleId): boolean => alignmentOf(id) === 'good' && id !== 'drunk' && id !== 'lunatic';
+export const canClaim = (id: RoleId): boolean => alignmentOf(id) === 'good' && id !== 'drunk' && id !== 'lunatic';
 
 /** Good characters that are safe for the Demon to claim: nobody holds them or believes they do. */
 export function bluffPool(game: Game, enabled: ReadonlySet<RoleId>): RoleId[] {

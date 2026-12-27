@@ -1,13 +1,13 @@
 import type { ShowCard } from '../cards';
 import { execute } from '../day';
 import { killSeat } from '../effects';
-import { createGame, newSeat, settleSecrets, startNight } from '../game';
+import { createGame, newSeat, seatMarionette, settleSecrets, startNight } from '../game';
 import { blankAnswer, cardsFor, choiceOf, commitStep, fillAnswer, nightSteps, randomTargets, type Step } from '../night';
 import { pick, seededRng, shuffle, type Rng } from '../random';
 import { editionOf, isDemon, roleName } from '../roles';
-import { players, seatById, seatName } from '../seating';
+import { isDupe, players, seatById, seatName } from '../seating';
 import { EVIL_INFO_FROM, MAX_PLAYERS, MIN_PLAYERS, generateBag } from '../setup';
-import type { Game, RoleId } from '../types';
+import { TB_IDS, type Game, type RoleId } from '../types';
 import type { Chair, Play, Slide, WakeScene } from './scene';
 
 /**
@@ -16,11 +16,14 @@ import type { Chair, Play, Slide, WakeScene } from './scene';
  * ones that will come up later.
  */
 
-/** A character is practiced among those it was published with, which everybody at the table will see again. */
-const company = (role: RoleId): ReadonlySet<RoleId> => new Set(editionOf(role).roles);
+/** A character is practiced among those it was published with, which everybody at the table will see again, or among the best known. */
+const company = (role: RoleId): ReadonlySet<RoleId> => {
+  const { id, roles } = editionOf(role);
+  return new Set(id === 'exp' ? [...TB_IDS, role] : roles);
+};
 const NAMES = ['Ana', 'Ben', 'Cleo', 'Dana', 'Eli', 'Farah', 'Gus'];
 
-/** What the Drunk believes in, in a practice night. */
+/** What the Drunk and the Marionette believe in, in a practice night. */
 const BELIEF: RoleId = 'empath';
 
 /** The people who are really here, or a made-up table as long as there are not enough of them for a game. */
@@ -32,7 +35,7 @@ export function practiceTable(chairs: readonly Chair[]): readonly Chair[] {
 /** One time the storyteller wakes this character. */
 interface Wake {
   night: 1 | 2;
-  step: 'minions' | 'demon' | 'fooled' | 'become' | 'turned' | 'role';
+  step: 'gift' | 'minions' | 'demon' | 'fooled' | 'become' | 'turned' | 'role';
 }
 const first = (...steps: Array<Wake['step']>): Wake[] => steps.map((step) => ({ night: 1, step }));
 const later = (...steps: Array<Wake['step']>): Wake[] => steps.map((step) => ({ night: 2, step }));
@@ -73,6 +76,10 @@ const WAKES: Partial<Record<RoleId, Wake[]>> = {
   pukka: first('demon', 'role'),
   shabaloth: [...first('demon'), ...later('role')],
   po: [...first('demon'), ...later('role')],
+
+  ogre: first('role'),
+  boffin: first('gift', 'minions'),
+  marionette: first('role'),
 };
 
 /** Characters the storyteller wakes at some point, for any reason. */
@@ -90,14 +97,18 @@ function deal(role: RoleId, play: Play, chairs: readonly Chair[]): { game: Game;
   const actor = everyone.find((s) => s.id === play.actor) ?? everyone[0]!;
   // Everybody needs somebody to find: the Librarian an Outsider, which a Baron brings, and the others a Townsfolk, which the
   // Baron would take away from a small table. Nobody else holds what the Drunk believes in.
-  const pool = new Set([...all].filter((id) => id !== 'drunk' && id !== 'baron' && (role !== 'drunk' || id !== BELIEF)));
+  const deceived = role === 'drunk' || role === 'marionette';
+  const pool = new Set([...all].filter((id) => id !== 'drunk' && id !== 'baron' && (!deceived || id !== BELIEF)));
   const chosen: RoleId[] = [role, ...(WITH[role] ?? [])];
   const bag = shuffle(
     generateBag(everyone.length, pool, rng, { chosen, believable: all }).filter((id) => id !== role),
     rng,
   );
   for (const seat of everyone) seat.role = seat === actor ? role : bag.shift()!;
-  if (role === 'drunk') actor.believes = BELIEF;
+  if (isDupe(actor)) actor.believes = BELIEF;
+  // Whoever plays the Marionette stays where they are, so the Demon moves next to them.
+  actor.given = true;
+  seatMarionette(game, rng);
   // A small table can see how the evil team meets as well, even though the storyteller decides whether it will.
   game.tellEvil = true;
   settleSecrets(game, all, rng);
@@ -135,6 +146,7 @@ function wordsFor(role: RoleId, step: Step, card: ShowCard): string {
   if (step.type === 'demon')
     return card.kind === 'roles' ? 'Nobody has these three characters. The Demon can safely pretend to be one of them.' : 'On the first night I wake the Demon and show them who their Minions are.';
   if (step.type === 'become') return 'The Demon was executed, so the Scarlet Woman takes over. That night I wake them and show them this.';
+  if (step.type === 'gift') return 'I wake the Boffin and the Demon together, and show both of them this. From now on the Demon can do what that character does as well.';
   if (step.type === 'fooled')
     return card.kind === 'roles' ? 'And three characters they could pretend to be. A Lunatic sees exactly what a Demon sees.' : 'The Lunatic thinks they are the Demon, so I wake them like one. These players are not really their Minions.';
   if (step.type === 'turned') return 'Tonight the Demon was the first to choose the Goon. The Goon survives, but is evil now, so I wake them and show them this.';
@@ -161,6 +173,8 @@ function wordsFor(role: RoleId, step: Step, card: ShowCard): string {
       pukka: 'Open your eyes and point at a player. They are poisoned from now on, and tomorrow night they die.',
       shabaloth: 'From the second night on, open your eyes and point at two players you want to kill.',
       po: 'Open your eyes and point at a player you want to kill. Or shake your head, and tomorrow you choose three.',
+
+      ogre: 'Open your eyes and point at another player. From now on you are on their side, and I will not tell you which one that is.',
     }[role as 'imp'];
   if (card.kind === 'guess')
     return role === 'courtier'
@@ -175,6 +189,8 @@ function wordsFor(role: RoleId, step: Step, card: ShowCard): string {
       return 'Open your eyes. This is how many pairs of evil players sit side by side. You see it once.';
     case 'empath':
       return 'Open your eyes. This is how many of the two living players next to you are evil. You get a new number every night.';
+    case 'marionette':
+      return 'The Marionette thinks they are somebody else, here the Empath. The screen looks the same for them, but what it shows may be wrong. Only the Demon knows.';
     case 'drunk':
       return 'The Drunk thinks they are somebody else, here the Empath. The screen looks the same for them, but what it shows may be wrong. Nobody ever tells them.';
     case 'fortuneteller':

@@ -1,4 +1,4 @@
-import { actOf, goonAmong, namesOf, trial, turnOf, type Choice, type Decision, type Outcome, type Step, type Turn } from './acts';
+import { actOf, goonAmong, isGiven, namesOf, trial, turnOf, type Choice, type Decision, type Outcome, type Step, type Turn } from './acts';
 import { awake } from './acts/bmr';
 import { blowsOf, pukkaStrikes, pukkaVictim } from './acts/demons';
 import type { ShowCard } from './cards';
@@ -9,7 +9,7 @@ import { plannedGrandchild } from './plans';
 import { pick, type Rng } from './random';
 import { PAIRS, rollRegisters, type PairTeam } from './readings';
 import { ROLES, isDemon, isMinion, isRole, roleName, roleOf } from './roles';
-import { actingRole, hasSign, inSeatOrder, isAlive, isImpaired, knowsCharacter, players, seatById, seatName, sideOf, weaknessOf } from './seating';
+import { actingRole, can, giftOf, hasSign, inSeatOrder, isAlive, isDupe, isImpaired, knowsCharacter, players, seatById, seatName, sideOf, weaknessOf } from './seating';
 import { evilLearns } from './setup';
 import type { Answer, Game, RoleId, Seat } from './types';
 
@@ -21,8 +21,14 @@ const EVERYBODY: ReadonlySet<RoleId> = new Set(ROLES.map((r) => r.id));
 
 const plain = (key: string, type: Step['type'], seats: string[] = [], role: RoleId | null = null): Step => ({ key, type, role, seats, impaired: false });
 
-/** Whose turn this player takes. A Drunk takes the one they believe in, and a Lunatic has one of their own. */
-const plays = (seat: Seat): RoleId | null => (seat.role === 'drunk' ? seat.believes : seat.role);
+/** Whose turn this player takes. A Drunk or a Marionette takes the one they believe in, and a Lunatic has one of their own. */
+const plays = (seat: Seat): RoleId | null => (isDupe(seat) ? seat.believes : seat.role);
+
+/** The Minions who know that they are one, so they meet the Demon and each other. */
+const awareMinions = (game: Game): string[] =>
+  players(game)
+    .filter((s) => isMinion(s.role) && s.role !== 'marionette')
+    .map((s) => s.id);
 
 /** The Exorcist has found them, so they do not act tonight. */
 const isStopped = (game: Game, seat: Seat): boolean => hasSign(game, seat, 'exorcised');
@@ -56,11 +62,14 @@ export function nightSteps(game: Game): Step[] {
     const act = actOf(role);
     const quiet = act?.quiet === true;
     const chosen = !quiet && act?.choice ? (game.night.answers[key]?.targets ?? []) : [];
-    return { key, type: 'role', role, seats: [seat.id], impaired: isImpaired(game, seat) || goonAmong(game, key, chosen) >= 0, ...(quiet ? { quiet: true as const } : {}) };
+    const weak = plays(seat) === role ? isImpaired(game, seat) : !can(game, seat, role);
+    return { key, type: 'role', role, seats: [seat.id], impaired: weak || goonAmong(game, key, chosen) >= 0, ...(quiet ? { quiet: true as const } : {}) };
   };
   const isDue = (role: RoleId, seat: Seat): boolean => {
     const act = actOf(role);
-    return act !== undefined && plays(seat) === role && (seat.alive || act.dead === true) && (act.due?.(game, seat) ?? true);
+    // What the Demon has from the Boffin comes on top. If the Exorcist has found them, they do not wake up for that either.
+    const takes = plays(seat) === role || (giftOf(game, seat) === role && !isStopped(game, seat));
+    return act !== undefined && takes && (seat.alive || act.dead === true) && (act.due?.(game, seat) ?? true);
   };
   const become = (seat: Seat): Step => plain(`become:${seat.id}`, 'become', [seat.id], seat.role);
 
@@ -72,14 +81,19 @@ export function nightSteps(game: Game): Step[] {
   const actor = seatById(game, acted?.slice(acted.indexOf(':') + 1));
 
   for (const slot of first ? FIRST_NIGHT_ORDER : OTHER_NIGHT_ORDER) {
+    if (slot === 'boffin') {
+      const demon = everyone.find((s) => isDemon(s.role));
+      for (const seat of everyone) if (seat.role === 'boffin' && game.gift && demon) add(plain(`gift:${seat.id}`, 'gift', [seat.id, demon.id], 'boffin'));
+      continue;
+    }
     if (slot === 'minioninfo') {
-      const minions = everyone.filter((s) => isMinion(s.role)).map((s) => s.id);
+      const minions = awareMinions(game);
       if (first && evilLearns(game) && minions.length > 0) add(plain('minions', 'minions', minions));
       continue;
     }
     if (slot === 'demoninfo') {
       const demons = everyone.filter((s) => isDemon(s.role)).map((s) => s.id);
-      if (first && demons.length > 0 && (evilLearns(game) || everyone.some((s) => s.role === 'lunatic'))) add(plain('demon', 'demon', demons));
+      if (first && demons.length > 0 && (evilLearns(game) || everyone.some((s) => s.role === 'lunatic' || s.role === 'marionette'))) add(plain('demon', 'demon', demons));
       continue;
     }
     if (slot === 'scarletwoman') {
@@ -128,7 +142,7 @@ export function nightSteps(game: Game): Step[] {
 }
 
 awake.tonight = (game, id) =>
-  nightSteps(game).some((s) => s.seats[0] === id && !s.quiet && game.night.skipped?.[s.key] === undefined && (s.type === 'role' || (s.type === 'become' && becameByOwnAbility(game, id))));
+  nightSteps(game).some((s) => s.seats[0] === id && !s.quiet && game.night.skipped?.[s.key] === undefined && (s.type === 'role' || s.type === 'gift' || (s.type === 'become' && becameByOwnAbility(game, id))));
 const becameByOwnAbility = (game: Game, id: string): boolean => seatById(game, id)?.tokens.some((t) => t.kind === 'newdemon' && t.source === 'scarletwoman') ?? false;
 
 /** What a step is called, for a button or the history. */
@@ -147,6 +161,8 @@ export function stepName(step: Step): string {
       return 'Lunatic';
     case 'turned':
       return 'Goon';
+    case 'gift':
+      return 'Boffin';
     case 'role':
       return step.role ? roleName(step.role) : '';
     default:
@@ -205,7 +221,8 @@ export const blankAnswer = (): Answer => ({
 export function autoAnswer(game: Game, step: Step, enabled: ReadonlySet<RoleId>, rng: Rng): Answer {
   const answer = { ...blankAnswer(), truthful: !step.impaired, registers: rollRegisters(rng) };
   // What the storyteller has seen, and maybe changed, before the game began.
-  const plan = game.cycle !== 1 ? null : isPairRole(step.role) ? plannedAnswer(game, step.role, step.impaired) : step.role === 'grandmother' ? plannedGrandchild(game, step.impaired) : null;
+  const planned = game.cycle === 1 && !step.seats.some((id) => isGiven(step, seatById(game, id)!));
+  const plan = !planned ? null : isPairRole(step.role) ? plannedAnswer(game, step.role, step.impaired) : step.role === 'grandmother' ? plannedGrandchild(game, step.impaired) : null;
   if (!plan) return fillAnswer(game, step, answer, enabled, rng);
   // The right player, but still a wrong character to go with them.
   const open = step.role === 'grandmother' && plan.role === null;
@@ -258,7 +275,8 @@ export function cardsFor(game: Game, step: Step, answer: Answer | undefined, lis
       return cards;
     }
     case 'demon': {
-      const cards = evilLearns(game) ? meeting(players(game).filter((s) => isMinion(s.role)).map((s) => s.id), game.bluffs) : [];
+      const minions = evilLearns(game) ? awareMinions(game) : [];
+      const cards: ShowCard[] = [...(minions.length > 0 ? [theirMinions(minions)] : []), ...puppets(game, self), ...(evilLearns(game) ? [notInPlay(game.bluffs)] : [])];
       for (const lunatic of players(game).filter((s) => s.role === 'lunatic')) {
         cards.push({ kind: 'seats', lead: 'They think they are you. This is the', role: 'lunatic', seats: [lunatic.id] });
         cards.push(...lunaticChose(game, lunatic.id));
@@ -267,16 +285,20 @@ export function cardsFor(game: Game, step: Step, answer: Answer | undefined, lis
     }
     case 'fooled': {
       const told = game.delusion;
-      return told ? meeting(told.minions, told.bluffs) : [];
+      return told ? [theirMinions(told.minions), notInPlay(told.bluffs)] : [];
     }
+    case 'gift':
+      return game.gift ? [{ kind: 'role', lead: 'The Demon also has the ability of the', role: game.gift }] : [];
     case 'report':
       return lunaticChose(game, step.key.slice('report:'.length));
     case 'stopped': {
       const exorcist = seatById(game, self?.tokens.find((t) => t.kind === 'exorcised')?.by);
       return [{ kind: 'seats', lead: 'You do nothing tonight. You were found by the', role: 'exorcist', seats: exorcist ? [exorcist.id] : [] }];
     }
-    case 'become':
-      return [{ kind: 'role', lead: 'You are now the', role: self?.role ?? 'imp', own: true }];
+    case 'become': {
+      const gift = self && giftOf(game, self);
+      return [{ kind: 'role', lead: 'You are now the', role: self?.role ?? 'imp', own: true }, ...puppets(game, self), ...(gift ? [{ kind: 'role' as const, lead: 'You also have the ability of the', role: gift }] : [])];
+    }
     case 'turned':
       return self ? [{ kind: 'text', lead: `You are ${sideOf(self)} now`, note: `You win with the ${sideOf(self)} team. You are still the Goon.` }] : [];
     case 'role': {
@@ -294,11 +316,15 @@ export function cardsFor(game: Game, step: Step, answer: Answer | undefined, lis
   }
 }
 
-/** What a Demon is told on the first night, and what a Lunatic is made to believe. */
-const meeting = (minions: readonly string[], bluffs: readonly RoleId[]): ShowCard[] => [
-  { kind: 'seats', lead: minions.length === 1 ? 'This is your Minion' : 'These are your Minions', seats: [...minions] },
-  { kind: 'roles', lead: 'These characters are not in play', roles: [...bluffs] },
-];
+// What a Demon is told on the first night, and what a Lunatic is made to believe.
+const theirMinions = (minions: readonly string[]): ShowCard => ({ kind: 'seats', lead: minions.length === 1 ? 'This is your Minion' : 'These are your Minions', seats: [...minions] });
+const notInPlay = (bluffs: readonly RoleId[]): ShowCard => ({ kind: 'roles', lead: 'These characters are not in play', roles: [...bluffs] });
+
+/** The Marionette, for whoever is the Demon. */
+const puppets = (game: Game, demon: Seat | undefined): ShowCard[] =>
+  players(game)
+    .filter((s) => s.role === 'marionette' && s.id !== demon?.id)
+    .map((s) => ({ kind: 'seats', lead: 'They do not know it, but this is your', role: 'marionette', seats: [s.id] }));
 
 /** Whom the Lunatic has attacked tonight, for the real Demon. Nothing as long as they have not been asked. */
 function lunaticChose(game: Game, lunatic: string): ShowCard[] {
@@ -335,9 +361,12 @@ export function commitStep(game: Game, step: Step): void {
     case 'minions':
       return log(game, `Minions (${who}) met the Demon.`);
     case 'demon': {
-      const told = evilLearns(game) ? `${who} was shown the Minions, and ${game.bluffs.map(roleName).join(', ')} as not in play.` : `${who} was told who the Lunatic is.`;
+      const others = players(game).filter((s) => s.role === 'lunatic' || s.role === 'marionette');
+      const told = evilLearns(game) ? `${who} was shown the Minions, and ${game.bluffs.map(roleName).join(', ')} as not in play.` : `${who} was told who the ${others.map((s) => roleName(s.role!)).join(' and the ')} is.`;
       return log(game, told);
     }
+    case 'gift':
+      return log(game, `${who} were shown that the Demon also has the ability of the ${game.gift ? roleName(game.gift) : ''}.`);
     case 'fooled':
       return log(game, `${who}, the Lunatic, was told that ${namesOf(game, game.delusion?.minions ?? [])} would be their Minions.`);
     case 'report':
@@ -364,11 +393,12 @@ export function commitStep(game: Game, step: Step): void {
 function commitTurn(turn: Turn, role: RoleId): void {
   const { game, step, self, who, answer } = turn;
   const act = actOf(role);
-  const weak = self.role === 'drunk' ? 'drunk' : (weaknessOf(game, self) ?? (step.impaired ? 'drunk' : null));
+  const given = isGiven(step, self);
+  const weak = (given ? null : weaknessOf(game, self)) ?? (step.impaired ? 'drunk' : null);
   const goon = act?.choice && !act.quiet ? goonAmong(game, step.key, answer.targets) : -1;
   const before = [...game.night.deaths];
 
-  act?.commit?.(turn, (line) => log(game, `${who}, ${roleName(role)}${weak ? ` (${weak})` : ''}, ${line}`));
+  act?.commit?.(turn, (line) => log(game, `${who}, ${given && self.role ? `${roleName(self.role)} with the ability of the ` : ''}${roleName(role)}${weak ? ` (${weak})` : ''}, ${line}`));
 
   game.memory = {
     ...game.memory,
@@ -381,12 +411,15 @@ function commitTurn(turn: Turn, role: RoleId): void {
 function meetGoon(game: Game, step: Step, chooser: Seat, id: string): void {
   const goon = seatById(game, id);
   if (!goon) return;
-  const [before, side] = [sideOf(goon), sideOf(chooser)];
-  if (side === 'good') delete goon.turned;
-  else goon.turned = side;
+  // A Demon who has this from the Boffin stays evil.
+  const [before, side] = [sideOf(goon), goon.role === 'goon' ? sideOf(chooser) : sideOf(goon)];
+  if (side !== before) {
+    if (side === 'good') delete goon.turned;
+    else goon.turned = side;
+  }
   if (goon.alive) placeToken(game, chooser.id, 'drunk', 'goon', { by: id, until: game.cycle + 1 });
   game.night.goon = { seat: id, after: step.key, changed: before !== side };
-  log(game, `${seatName(game, id)}, the Goon, made ${seatName(game, chooser.id)} drunk${before !== side ? `, and is ${side} now` : ''}.`);
+  log(game, `${seatName(game, id)}, ${goon.role === 'goon' ? 'the Goon' : 'with the ability of the Goon'}, made ${seatName(game, chooser.id)} drunk${before !== side ? `, and is ${side} now` : ''}.`);
 }
 
 // The Mayor ---------------------------------------------------------------------------------------

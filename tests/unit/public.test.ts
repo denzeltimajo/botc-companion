@@ -18,7 +18,7 @@ import {
   startNight,
 } from '../../src/game/game';
 import { GUIDE_NAME, decodeGuide, encodeGuide, guideTitle, guideUrl } from '../../src/game/guideLink';
-import { fillAnswer } from '../../src/game/night';
+import { choiceOf, fillAnswer } from '../../src/game/night';
 import type { ShowCard } from '../../src/game/cards';
 import type { Lesson } from '../../src/game/lessons';
 import { defaultControls, toPublicState, type ScreenControls } from '../../src/game/publicState';
@@ -28,7 +28,7 @@ import { nearestFraction, ringPoint, screenFraction } from '../../src/game/ring'
 import { alivePlayers } from '../../src/game/seating';
 import { generateBag } from '../../src/game/setup';
 import { BMR_IDS, ROLE_IDS, TB_IDS, type Game, type RoleId } from '../../src/game/types';
-import { ALL, seat, table } from './helpers';
+import { ALL, LISTS, seat, table } from './helpers';
 
 const guide = 'https://example.github.io/botc-companion/#/guide/1abc';
 const snapshot = (game: Game, card: Parameters<typeof toPublicState>[2]['card'] = null) =>
@@ -52,22 +52,24 @@ function expectNoSecrets(game: Game) {
 
 describe('public screen privacy', () => {
   it('never carries a character or a reminder while the game is running', () => {
-    for (let seed = 0; seed < 60; seed++) {
+    for (let seed = 0; seed < 88; seed++) {
       const rng = seededRng(seed);
+      const list = LISTS[seed % LISTS.length]!;
       const game = createGame(Array.from({ length: 5 + (seed % 11) }, (_, i) => newSeat('player', `Player ${i}`)));
-      game.bag = generateBag(game.seats.length, ALL, rng);
-      dealBag(game, ALL, ALL, rng);
+      game.bag = generateBag(game.seats.length, list, rng);
+      dealBag(game, list, list, rng);
       expectNoSecrets(game);
       for (let night = 0; night < 3 && alivePlayers(game).length > 3; night++) {
-        startNight(game, ALL, rng);
+        startNight(game, list, rng);
         while (currentStep(game).type !== 'dawn') {
           const step = currentStep(game);
           const answer = game.night.answers[step.key];
-          if (answer) {
-            const targets = alivePlayers(game).slice(0, step.role === 'fortuneteller' ? 2 : 1).map((s) => s.id);
-            game.night.answers[step.key] = fillAnswer(game, step, { ...answer, targets }, ALL, rng);
+          const choice = choiceOf(game, step);
+          if (answer && choice) {
+            const targets = alivePlayers(game).filter((s) => !choice.blocked.includes(s.id)).slice(0, choice.count).map((s) => s.id);
+            game.night.answers[step.key] = { ...fillAnswer(game, step, { ...answer, targets }, list, rng), ...(choice.guess ? { role: [...list][seed % list.size]! } : {}) };
           }
-          finishStep(game, ALL, rng);
+          finishStep(game, list, rng);
           expectNoSecrets(game);
         }
         startDay(game);
@@ -76,17 +78,18 @@ describe('public screen privacy', () => {
         expectNoSecrets(game);
         openDay(game);
         const [by, target] = alivePlayers(game);
-        setNominee(game, by!.id, target!.id);
-        toggleVote(game, by!.id);
+        if (!by || !target) break;
+        setNominee(game, by.id, target.id);
+        toggleVote(game, by.id);
         expectNoSecrets(game);
         game.day.vote = null;
-        closeDay(game, target!.id);
+        closeDay(game, target.id);
         expectNoSecrets(game);
         game.day.goesOn = true;
         expectNoSecrets(game);
       }
     }
-  });
+  }, 30000);
 
   it('keeps a night death off the screen until it is announced', () => {
     const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');

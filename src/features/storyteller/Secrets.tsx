@@ -1,26 +1,26 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { act, enabledRoles, useGame } from '../../app/store';
 import { explainGrandchild, explainHint } from '../../game/coach';
-import { setBelief, setHerring } from '../../game/game';
+import { seatMarionette, setBelief, setHerring, settleSecrets, strayMarionette } from '../../game/game';
 import { PAIR_ROLES, hintSeat, rollHint, settleHints } from '../../game/hints';
-import { grandmother, lunaticSeat, pickDelusion, rollDelusion, rollGrandchild, settlePlans } from '../../game/plans';
+import { boffinSeat, grandmother, lunaticSeat, pickDelusion, rollDelusion, rollGift, rollGrandchild, settlePlans } from '../../game/plans';
 import { pick, secureRng } from '../../game/random';
 import { isDemon, roleName, teamOf } from '../../game/roles';
-import { players, seatById, seatName } from '../../game/seating';
+import { giftOf, isDupe, isThe, players, seatById, seatName } from '../../game/seating';
 import { EVIL_INFO_FROM, evilLearns, pickBelief, pickBluffs, pickHerring } from '../../game/setup';
-import type { Game, PairRole, RoleId } from '../../game/types';
-import { IconButton, Switch } from '../../ui/Controls';
+import type { Game, PairRole, RoleId, Seat } from '../../game/types';
+import { IconButton, Pill, Switch } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
-import { BeliefPicker, BluffPicker, FakeBluffPicker, FakeMinionPicker, GrandchildPicker, GrandchildRolePicker, HerringPicker, HintPlayerPicker, HintRolePicker } from './pickers';
+import { BeliefPicker, BluffPicker, FakeBluffPicker, FakeMinionPicker, GiftPicker, GrandchildPicker, GrandchildRolePicker, HerringPicker, HintPlayerPicker, HintRolePicker } from './pickers';
 
 /** Decisions the rules leave to the storyteller. All made at random, all replaceable. */
 export function Secrets() {
   const game = useGame((g) => g);
-  const [picking, setPicking] = useState<'belief' | 'herring' | number | null>(null);
+  const [picking, setPicking] = useState<'herring' | number | null>(null);
   const everyone = players(game);
   const name = (id: string) => seatName(game, id);
-  const drunk = everyone.find((s) => s.role === 'drunk');
-  const teller = everyone.find((s) => s.role === 'fortuneteller');
+  // The Demon can have that ability from the Boffin.
+  const teller = everyone.find((s) => s.role === 'fortuneteller') ?? everyone.find((s) => giftOf(game, s) === 'fortuneteller');
   const herring = everyone.find((s) => s.tokens.some((t) => t.kind === 'herring'));
   // Whoever is the Demon later on may have been a Minion when these were shown.
   const demon = game.stage === 'setup' ? everyone.find((s) => isDemon(s.role)) : undefined;
@@ -30,7 +30,7 @@ export function Secrets() {
   // A game that was dealt before this existed has none yet.
   const planned = PAIR_ROLES.filter((which) => game.stage === 'setup' && hintSeat(game, which));
   const setup = game.stage === 'setup';
-  const missing = planned.some((which) => !game.hints?.[which]) || (setup && ((grandmother(game) && !game.grandchild) || (lunaticSeat(game) && !game.delusion)) ? true : false);
+  const missing = planned.some((which) => !game.hints?.[which]) || (setup && ((grandmother(game) && !game.grandchild) || (lunaticSeat(game) && !game.delusion) || (boffinSeat(game) && !game.gift)) ? true : false);
   useEffect(() => {
     if (!missing) return;
     act(null, (g) => {
@@ -41,33 +41,10 @@ export function Secrets() {
 
   return (
     <div className="secrets">
-      {drunk && (
-        <Secret
-          role="drunk"
-          title={
-            <>
-              {name(drunk.id)} <em>is the Drunk</em>
-            </>
-          }
-          text="Thinks they are the"
-        >
-          <Pick
-            dice="Pick another Townsfolk at random"
-            onDice={() =>
-              act('Change what the Drunk thinks', (g) => setBelief(g, drunk.id, pickBelief(g, enabledRoles(), secureRng, seatById(g, drunk.id)!.believes), enabledRoles(), secureRng))
-            }
-          >
-            <button type="button" className="slot" data-team="townsfolk" onClick={() => setPicking('belief')}>
-              <RoleIcon role={drunk.believes ?? 'drunk'} line={4.4} />
-              <span className="caps">{drunk.believes ? roleName(drunk.believes) : 'Choose'}</span>
-              <Icon name="pencil" />
-            </button>
-          </Pick>
-          {game.stage === 'setup' && drunk.told !== null && drunk.told === drunk.believes && (
-            <p className="fine">{name(drunk.id)} has seen this already. If you change it now, they notice.</p>
-          )}
-        </Secret>
-      )}
+      {everyone.filter(isDupe).map((seat) => (
+        <DupeSecret key={seat.id} game={game} seat={seat} />
+      ))}
+      <BoffinSecret game={game} />
 
       {(small || evilLearns(game)) && (
         <Secret
@@ -110,7 +87,7 @@ export function Secrets() {
           role="fortuneteller"
           title={
             <>
-              {name(teller.id)} <em>is the Fortune Teller</em>
+              {name(teller.id)} <em>{teller.role === 'fortuneteller' ? 'is' : 'has the ability of'} the Fortune Teller</em>
             </>
           }
           text="Red herring: always looks like the Demon to them"
@@ -134,10 +111,109 @@ export function Secrets() {
       {setup && <GrandmotherSecret game={game} />}
       <LunaticSecret game={game} />
 
-      {picking === 'belief' && drunk && <BeliefPicker id={drunk.id} onClose={done} />}
       {picking === 'herring' && <HerringPicker onClose={done} />}
       {typeof picking === 'number' && <BluffPicker index={picking} onClose={done} />}
     </div>
+  );
+}
+
+/** Who a Drunk or a Marionette thinks they are. */
+function DupeSecret({ game, seat }: { game: Game; seat: Seat }) {
+  const [picking, setPicking] = useState(false);
+  const { id, role, believes } = seat;
+  const name = seatName(game, id);
+  const which = roleName(role!);
+  return (
+    <>
+      <Secret
+        role={role!}
+        title={
+          <>
+            {name} <em>is the {which}</em>
+          </>
+        }
+        text="Thinks they are the"
+      >
+        <Pick
+          dice={role === 'drunk' ? 'Pick another Townsfolk at random' : 'Pick another good character at random'}
+          onDice={() =>
+            act(`Change what the ${which} thinks`, (g) => {
+              const now = seatById(g, id)!;
+              setBelief(g, id, pickBelief(g, now, enabledRoles(), secureRng, now.believes), enabledRoles(), secureRng);
+            })
+          }
+        >
+          <button type="button" className="slot" data-team={teamOf(believes ?? 'chef')} onClick={() => setPicking(true)}>
+            <RoleIcon role={believes ?? role!} line={4.4} />
+            <span className="caps">{believes ? roleName(believes) : 'Choose'}</span>
+            <Icon name="pencil" />
+          </button>
+        </Pick>
+        {game.stage === 'setup' && seat.told !== null && seat.told === believes && <p className="fine">{name} has seen this already. If you change it now, they notice.</p>}
+        {role === 'marionette' && <StrayNote game={game} />}
+      </Secret>
+      {picking && <BeliefPicker id={id} onClose={() => setPicking(false)} />}
+    </>
+  );
+}
+
+/** The Marionette sits next to the Demon. If they do not, because of what was given out by hand or who has moved, two players can trade. */
+export function StrayNote({ game }: { game: Game }) {
+  const stray = game.stage === 'setup' ? strayMarionette(game) : null;
+  if (!stray) return null;
+  return (
+    <div className="stray">
+      <p className="issues">
+        {isThe(game, stray.puppet, 'marionette')}, and should sit next to {seatName(game, stray.demon.id)}, the Demon.
+      </p>
+      <Pill
+        icon="turn"
+        onClick={() =>
+          act('Seat the Marionette next to the Demon', (g) => {
+            seatMarionette(g, secureRng, true);
+            settleSecrets(g, enabledRoles(), secureRng);
+          })
+        }
+      >
+        Let two players trade
+      </Pill>
+    </div>
+  );
+}
+
+/** What the Demon can do as well. The Boffin and the Demon are shown it at the very beginning of the first night. */
+function BoffinSecret({ game }: { game: Game }) {
+  const [picking, setPicking] = useState(false);
+  const seat = boffinSeat(game);
+  const { gift } = game;
+  if (!seat || !gift) return null;
+  return (
+    <>
+      <Secret
+        role="boffin"
+        title={
+          <>
+            {seatName(game, seat.id)} <em>is the Boffin</em>
+          </>
+        }
+        text="Gives the Demon the ability of the"
+      >
+        <Pick dice="Pick another good character at random" onDice={() =>
+            act('Change what the Demon can do', (g) => {
+              rollGift(g, enabledRoles(), secureRng);
+              if (g.stage === 'setup') settleSecrets(g, enabledRoles(), secureRng);
+            })
+          }
+        >
+          <button type="button" className="slot" data-team={teamOf(gift)} onClick={() => setPicking(true)}>
+            <RoleIcon role={gift} line={4.4} />
+            <span className="caps">{roleName(gift)}</span>
+            <Icon name="pencil" />
+          </button>
+        </Pick>
+      </Secret>
+      {picking && <GiftPicker onClose={() => setPicking(false)} />}
+    </>
   );
 }
 
@@ -155,7 +231,7 @@ function HintSecret({ game, which }: { game: Game; which: PairRole }) {
         role={which}
         title={
           <>
-            {seatName(game, seat.id)} <em>{seat.role === 'drunk' ? 'thinks they are' : 'is'} the {roleName(which)}</em>
+            {seatName(game, seat.id)} <em>{isDupe(seat) ? 'thinks they are' : 'is'} the {roleName(which)}</em>
           </>
         }
         text={hint.role ? 'Learns that one of the two is the' : which === 'librarian' ? 'Learns that there are' : 'There is nobody to show them. Think of something yourself'}
@@ -200,7 +276,7 @@ function GrandmotherSecret({ game }: { game: Game }) {
   const plan = game.grandchild;
   const seat = seatById(game, plan?.seat);
   if (!self || !plan || !seat) return null;
-  const drunk = self.role === 'drunk';
+  const drunk = isDupe(self);
   const reason = explainGrandchild(game);
   return (
     <>

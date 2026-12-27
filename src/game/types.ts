@@ -53,11 +53,14 @@ export const BMR_IDS = [
   'po',
 ] as const;
 
+/** Characters from other scripts. The publisher calls them experimental. */
+export const EXP_IDS = ['ogre', 'boffin', 'marionette'] as const;
+
 /**
  * Every character this app knows, by the ids that all tools for the game use. The guide link stores characters by position in
  * this list, so never reorder it, and only ever add at its end.
  */
-export const ROLE_IDS = [...TB_IDS, ...BMR_IDS] as const;
+export const ROLE_IDS = [...TB_IDS, ...BMR_IDS, ...EXP_IDS] as const;
 
 export type RoleId = (typeof ROLE_IDS)[number];
 export type Team = 'townsfolk' | 'outsider' | 'minion' | 'demon';
@@ -90,7 +93,11 @@ export type TokenKind =
   /** The Moonchild has chosen them. */
   | 'cursed'
   /** Lives, although everybody thinks they are dead. */
-  | 'undead';
+  | 'undead'
+  /** The Ogre has chosen them. */
+  | 'friend'
+  /** What the Demon has from the Boffin. Never placed on a seat, because it follows from who is what. */
+  | 'gift';
 
 export interface Token {
   id: string;
@@ -113,9 +120,9 @@ export interface Seat {
   kind: 'player' | 'empty';
   name: string;
   role: RoleId | null;
-  /** The Townsfolk a Drunk believes they are, or the Demon a Lunatic does. */
+  /** The Townsfolk a Drunk believes they are, the Demon a Lunatic does, or the good character a Marionette does. */
   believes: RoleId | null;
-  /** The character this player has been shown as their own. For a Drunk or a Lunatic, the one they believe in. */
+  /** The character this player has been shown as their own. For those who are mistaken, the one they believe in. */
   told: RoleId | null;
   /** The storyteller chose this player's character by hand, so dealing again leaves it alone. */
   given: boolean;
@@ -304,6 +311,8 @@ export interface Game {
   hints?: Partial<Record<PairRole, Hint>>;
   grandchild?: Grandchild;
   delusion?: Delusion;
+  /** The good character whose ability the Demon has as well, if there is a Boffin. */
+  gift?: RoleId;
   /** With five or six players the evil team normally learns nothing on the first night. The storyteller may tell them anyway. */
   tellEvil: boolean;
   night: NightState;
