@@ -2532,6 +2532,95 @@ input[type='range']::-moz-range-thumb {
 .show__foot .hold {
   padding-inline: 4px;
 }
+.show__tap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+.show__tap .icon {
+  font-size: 19px;
+}
+/* A knob in a track, and words that shimmer from left to right, as on the lock screen of an old phone. Dim, like all of this. */
+.slide {
+  position: relative;
+  flex: 1;
+  max-width: 330px;
+  height: 52px;
+  padding: 0 8px 0 62px;
+  border: 1px solid #3f4239;
+  border-radius: 15px;
+  text-align: center;
+  touch-action: none;
+}
+.slide__knob {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  /* The way from one end to the other, without the knob and the room around it. */
+  left: calc(4px + var(--way) * (100% - 62px));
+  display: grid;
+  place-items: center;
+  width: 54px;
+  border: 1px solid #7a7f70;
+  border-radius: 11px;
+  background: #1d1f1a;
+  color: #b4bca4;
+  font-size: 23px;
+  transition: left 0.3s var(--ease);
+}
+.slide[data-sliding] .slide__knob {
+  transition: none;
+  border-color: #b4bca4;
+}
+.slide__knob[data-nudge] {
+  animation: slide-nudge 0.5s var(--ease);
+}
+@keyframes slide-nudge {
+  40% {
+    translate: 16px 0;
+  }
+}
+.slide__words {
+  display: grid;
+  gap: 1px;
+  /* Gone before the knob gets there. */
+  opacity: calc(1 - var(--way) * 2.2);
+  transition: opacity 0.3s;
+}
+.slide[data-sliding] .slide__words {
+  transition: none;
+}
+.slide__who {
+  font-size: 11px;
+}
+.slide__what {
+  font-size: 13px;
+  background: linear-gradient(100deg, #7a7f70 0 42%, #c9d1b9 50%, #7a7f70 58% 100%) 100% 0 / 320% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: slide-shimmer 4.5s linear infinite;
+}
+@keyframes slide-shimmer {
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slide__what {
+    background: none;
+    color: inherit;
+  }
+}
+@media (max-width: 359px) {
+  .show__glow {
+    width: 92px;
+  }
+  .slide__what {
+    font-size: 12px;
+  }
+}
 
 /* A card, on a phone or on the public screen. Sizes follow the card's own box. */
 .card {

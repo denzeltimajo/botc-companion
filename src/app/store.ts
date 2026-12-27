@@ -188,6 +188,8 @@ export interface Settings {
   count: 'hand' | 'clock';
   /** Brightness of the dark cards, 0.2 to 1. */
   glow: number;
+  /** How a card on this phone is closed: slid like the lock screen of an old phone, held for a moment, or with a tap. */
+  closeBy: 'slide' | 'hold' | 'tap';
   /** A time for the day's timer that the storyteller has set once and may want again, in seconds. */
   ownTime: number | null;
   /** Turns the storyteller's own ring, 0 to 1 clockwise. */
@@ -215,6 +217,7 @@ const defaultSettings = (): Settings => ({
   pickOn: 'phone',
   count: 'hand',
   glow: 0.6,
+  closeBy: 'slide',
   ownTime: null,
   turn: 0,
   links: [],

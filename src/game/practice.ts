@@ -37,7 +37,7 @@ export function practiceHint(game: Game, step: Step | null): string {
         if (done) return 'This is over. Go on with the big button.';
         if (isWaiting(game, step, game.night.answers[step.key])) return `You play ${who} as well. Tap somebody they could point at.`;
         return cardsFor(game, step, game.night.answers[step.key]).some((c) => c.kind !== 'choose')
-          ? `Show the card and read it as ${who} would. Hold to close it, then go on.`
+          ? `Show the card and read it as ${who} would. Close it again at the bottom, then go on.`
           : 'They have chosen. Go on with the big button.';
     }
   }

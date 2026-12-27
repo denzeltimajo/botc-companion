@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { setControls, setSettings, useGame, usePreset, useSettings } from '../../app/store';
+import { setControls, setSettings, useGame, usePreset, useSettings, type Settings } from '../../app/store';
 import { nearestFraction, ringPoint, screenFraction, wrap } from '../../game/ring';
 import { actOf, and } from '../../game/acts';
 import { roleName } from '../../game/roles';
@@ -131,6 +131,8 @@ export function ScreenPage() {
                 </p>
               </>
             )}
+            <h3 className="micro dim block__more">Closing a card on this phone</h3>
+            <Closing />
           </section>
 
           <Placement />
@@ -150,11 +152,42 @@ export function ScreenPage() {
       ) : (
         <>
           <JoinForm key={status === 'idle' ? 'idle' : 'try'} status={status} initial={code} />
+          <section className="block">
+            <h2 className="micro dim">Without a screen</h2>
+            <p>Woken players look at cards on this phone. How do you close one?</p>
+            <Closing />
+          </section>
           <Placement />
         </>
       )}
       {status === 'linked' && !asked && <WhereCards />}
     </div>
+  );
+}
+
+const CLOSING: Record<Settings['closeBy'], string> = {
+  slide: 'Slide to the right, as on the lock screen of an old phone. No player does that by accident.',
+  hold: 'Keep your finger on it for a moment. No player does that by accident.',
+  tap: 'The quickest way. But a player may tap it as well, and then they see the Grimoire.',
+};
+
+/** How the storyteller closes a card that a player has looked at on this phone. */
+function Closing() {
+  const closeBy = useSettings((s) => s.closeBy);
+  return (
+    <>
+      <Segments
+        label="How a card on this phone is closed"
+        value={closeBy}
+        options={[
+          { value: 'slide', label: 'Slide', name: 'Slide to close' },
+          { value: 'hold', label: 'Hold', name: 'Hold to close' },
+          { value: 'tap', label: 'Tap', name: 'Tap to close' },
+        ]}
+        onChange={(value) => setSettings({ closeBy: value })}
+      />
+      <p className="fine dim">{CLOSING[closeBy]}</p>
+    </>
   );
 }
 

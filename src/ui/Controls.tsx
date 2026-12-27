@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { useHeld, useHoldToConfirm } from '../app/hooks';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { ignoreLift, useHeld, useHoldToConfirm } from '../app/hooks';
 import { Icon, type IconName } from './Icon';
 
 /** The one main action of a view. */
@@ -139,6 +139,76 @@ export function HoldButton(props: { children: ReactNode; onDone: () => void; ms?
       {...hold}
     >
       <span>{props.children}</span>
+    </button>
+  );
+}
+
+/** So much of the way is enough. Nobody has to hit the very end. */
+const FAR_ENOUGH = 0.94;
+/** Around the knob, in pixels. The style sheet has the same. */
+const INSET = 4;
+
+/**
+ * A knob to slide to the right, like the lock screen of an old phone. It works as soon as it gets there. Let go before that,
+ * and it glides back. Nobody does this by accident, least of all with a tap: that only makes the knob show what it wants.
+ */
+export function SlideButton({ who, children, onDone }: { who: string; children: string; onDone: () => void }) {
+  const knob = useRef<HTMLSpanElement>(null);
+  /** Where the finger went down, and how far the knob can go from there. */
+  const start = useRef<{ x: number; room: number } | null>(null);
+  const [way, setWay] = useState(0);
+  const [sliding, setSliding] = useState(false);
+  const [nudges, setNudges] = useState(0);
+
+  const letGo = () => {
+    start.current = null;
+    setSliding(false);
+    setWay(0);
+  };
+  const follow = (e: React.PointerEvent) => {
+    if (!start.current) return;
+    const { x, room } = start.current;
+    const share = Math.max(0, Math.min(1, (e.clientX - x) / room));
+    if (share < FAR_ENOUGH) return setWay(share);
+    letGo();
+    // The finger is still on the glass, above whatever comes next.
+    ignoreLift();
+    onDone();
+  };
+
+  return (
+    <button
+      type="button"
+      className="slide"
+      aria-label={`${who}: ${children}`}
+      data-sliding={sliding ? '' : undefined}
+      style={{ '--way': way } as React.CSSProperties}
+      onPointerDown={(e) => {
+        if (e.button !== 0 || !knob.current) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        start.current = { x: e.clientX, room: e.currentTarget.clientWidth - knob.current.offsetWidth - 2 * INSET };
+        setSliding(true);
+      }}
+      onPointerMove={follow}
+      onPointerUp={(e) => {
+        // A quick finger can be further than the last movement said.
+        follow(e);
+        if (start.current && Math.abs(e.clientX - start.current.x) < 8) setNudges(nudges + 1);
+        letGo();
+      }}
+      onPointerCancel={letGo}
+      onLostPointerCapture={letGo}
+      onContextMenu={(e) => e.preventDefault()}
+      // Without a finger or a mouse, so with a keyboard.
+      onClick={(e) => e.detail === 0 && onDone()}
+    >
+      <span className="slide__words">
+        <span className="slide__who micro">{who}</span>
+        <span className="slide__what micro">{children}</span>
+      </span>
+      <span ref={knob} key={nudges} className="slide__knob" data-nudge={nudges > 0 ? '' : undefined}>
+        <Icon name="arrow" />
+      </span>
     </button>
   );
 }

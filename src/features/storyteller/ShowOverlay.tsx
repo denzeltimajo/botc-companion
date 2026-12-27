@@ -5,7 +5,8 @@ import type { ShowCard } from '../../game/cards';
 import { currentStep } from '../../game/game';
 import { alignmentOf, roleName } from '../../game/roles';
 import { isAlive, seatName, sideOf } from '../../game/seating';
-import { HoldButton } from '../../ui/Controls';
+import { ignoreTaps, useReady } from '../../app/hooks';
+import { HoldButton, SlideButton } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { PlayerCard, type CardSeat } from '../../ui/PlayerCard';
 import type { Game, RoleId } from '../../game/types';
@@ -123,12 +124,42 @@ function OpenCard({ showing, card }: { showing: Showing; card: ShowCard }) {
             Next {showing.index + 1}/{showing.cards.length} <Icon name="arrow" />
           </button>
         ) : (
-          <HoldButton onDone={closeCard} ms={600}>
-            Storyteller: hold to close
-          </HoldButton>
+          <Close />
         )}
       </footer>
     </>
+  );
+}
+
+/** The way out of a card. It says whom it is for: behind it is the Grimoire, and a player may still be holding the phone. */
+function Close() {
+  const by = useSettings((s) => s.closeBy);
+  // It turns up where “Show” or “Next” has just been tapped.
+  const ready = useReady(500);
+  if (by === 'hold')
+    return (
+      <HoldButton onDone={closeCard} ms={600}>
+        Storyteller: hold to close
+      </HoldButton>
+    );
+  if (by === 'tap')
+    return (
+      <button
+        type="button"
+        className="show__tap micro"
+        onClick={() => {
+          if (!ready) return;
+          ignoreTaps(350);
+          closeCard();
+        }}
+      >
+        Storyteller: tap to close <Icon name="close" />
+      </button>
+    );
+  return (
+    <SlideButton who="Storyteller" onDone={closeCard}>
+      slide to close
+    </SlideButton>
   );
 }
 

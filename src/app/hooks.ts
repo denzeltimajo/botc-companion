@@ -77,6 +77,16 @@ export function ignoreLift(): void {
   addEventListener('keydown', stop, true);
 }
 
+/** The second half of a double tap was meant for something that is gone by now, not for what has turned up in its place. */
+export function ignoreTaps(ms: number): void {
+  const drop = (event: Event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  addEventListener('click', drop, true);
+  setTimeout(() => removeEventListener('click', drop, true), ms);
+}
+
 /** True while a finger, mouse button, Space or Enter is held on the element. Releasing or sliding off ends it. */
 export function useHeld(): { held: boolean; props: HoldProps } {
   const [held, setHeld] = useState(false);
