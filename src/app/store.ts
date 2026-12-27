@@ -9,6 +9,7 @@ import { PRACTICE_LIST } from '../game/practice';
 import { defaultControls, type ScreenControls } from '../game/publicState';
 import { secureRng, uid } from '../game/random';
 import { isDemon, isRole } from '../game/roles';
+import { LONGEST } from '../game/time';
 import type { Game, RoleId } from '../game/types';
 import { videoOf } from '../game/youtube';
 
@@ -181,10 +182,14 @@ export interface Settings {
   showOn: 'phone' | 'screen';
   /** The storyteller has been asked about that. */
   asked: boolean;
+  /** Where a player names a character if cards are on the public screen. Tapping one on the phone is easier than pointing at it from afar. */
+  pickOn: 'phone' | 'screen';
   /** Who counts the votes: the storyteller, by pointing at everyone, or a hand that goes round by itself. */
   count: 'hand' | 'clock';
   /** Brightness of the dark cards, 0.2 to 1. */
   glow: number;
+  /** A time for the day's timer that the storyteller has set once and may want again, in seconds. */
+  ownTime: number | null;
   /** Turns the storyteller's own ring, 0 to 1 clockwise. */
   turn: number;
   /** Music from YouTube, listed after the app's own. */
@@ -207,8 +212,10 @@ const defaultSettings = (): Settings => ({
   lookAgain: true,
   showOn: 'phone',
   asked: false,
+  pickOn: 'phone',
   count: 'hand',
   glow: 0.6,
+  ownTime: null,
   turn: 0,
   links: [],
   controls: defaultControls(),
@@ -227,6 +234,14 @@ const onList = (list: readonly RoleId[], saved: unknown): RoleId[] => (Array.isA
 /** There is no game without a Demon, so at least one stays, whatever is switched off. */
 const keepDemon = (list: readonly RoleId[], chosen: readonly RoleId[]): RoleId[] => (chosen.some(isDemon) ? [...chosen] : inOrder([...chosen, ...list.filter(isDemon)]));
 
+const isTime = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= LONGEST;
+
+/** A phone that dozes off while everybody talks may load the page again. The clock goes on, unless it has run out by now. */
+function savedTimer(timer: ScreenControls['timer'] | undefined): ScreenControls['timer'] {
+  const left = (timer?.endsAt ?? 0) - Date.now();
+  return timer && left > 0 && left <= LONGEST * 1000 ? { endsAt: timer.endsAt, left: 0 } : null;
+}
+
 function loadSettings(): Settings {
   const base = defaultSettings();
   const saved = read(SETTINGS_KEY, (v): v is Partial<Settings> => isObject(v));
@@ -243,7 +258,8 @@ function loadSettings(): Settings {
     enabled: keepDemon(roles, onList(roles, saved.enabled)),
     leftOut: roles.filter(isDemon).every((id) => leftOut.includes(id)) ? leftOut.filter((id) => !isDemon(id)) : leftOut,
     links: Array.isArray(saved.links) ? saved.links.filter((l) => isObject(l) && typeof l.id === 'string' && typeof l.name === 'string' && videoOf(l.id) !== null) : base.links,
-    controls: { ...base.controls, ...saved.controls, music: savedMusic(saved.controls), volumes: savedVolumes(saved.controls), timer: null },
+    controls: { ...base.controls, ...saved.controls, music: savedMusic(saved.controls), volumes: savedVolumes(saved.controls), timer: savedTimer(saved.controls?.timer) },
+    ownTime: isTime(saved.ownTime) ? saved.ownTime : null,
   };
 }
 

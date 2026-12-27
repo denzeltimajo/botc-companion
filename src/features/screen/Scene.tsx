@@ -6,7 +6,7 @@ import { GrimoireSpot, PlayerCard, fitName, fitWhole, linesUnder, type CardSeat 
 import { QrCode } from '../../ui/QrCode';
 import { SeatRing, roomFor } from '../../ui/SeatRing';
 import { Burst, Cut, Marquee } from '../../ui/Type';
-import { formatTime } from '../../ui/time';
+import { formatTime } from '../../game/time';
 import { LessonShow } from '../lesson/LessonShow';
 
 const nameOf = (state: PublicState, id: string | null): string => {

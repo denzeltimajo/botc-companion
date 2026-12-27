@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { setControls, setSettings, useGame, usePreset, useSettings } from '../../app/store';
 import { nearestFraction, ringPoint, screenFraction, wrap } from '../../game/ring';
+import { actOf, and } from '../../game/acts';
+import { roleName } from '../../game/roles';
 import { ROLE_IDS, TB_IDS } from '../../game/types';
 import { CODE_LENGTH, cleanCode } from '../../net/protocol';
 import type { LinkStatus } from '../../net/screenLink';
@@ -9,8 +11,8 @@ import { Icon } from '../../ui/Icon';
 import { useSize } from '../../app/hooks';
 import { Music } from './Music';
 import { PageTitle } from './PageTitle';
-import { Timer } from './DayDock';
 import { linkStore, screenLink } from './session';
+import { Timer } from './Timer';
 
 const STATUS: Record<LinkStatus, string> = {
   idle: 'Not connected',
@@ -27,10 +29,12 @@ export function ScreenPage() {
   const { status, code, info } = linkStore.use((l) => l);
   const controls = useSettings((s) => s.controls);
   const showOn = useSettings((s) => s.showOn);
+  const pickOn = useSettings((s) => s.pickOn);
   const asked = useSettings((s) => s.asked);
   // It was opened before the app got more characters. Those it does not know would be missing from its cards.
   const { roles } = usePreset();
   const outdated = info !== null && roles.some((id) => ROLE_IDS.indexOf(id) >= (info.characters ?? TB_IDS.length));
+  const naming = roles.filter((id) => actOf(id)?.tap).map(roleName);
   const connected = status === 'linked' || status === 'retrying' || (status === 'offline' && info !== null);
 
   return (
@@ -81,7 +85,7 @@ export function ScreenPage() {
               <Pill icon="bell" onClick={() => setControls({ bell: controls.bell + 1 })}>
                 Ring the bell
               </Pill>
-              <Timer />
+              <Timer theme="night" />
             </div>
           </section>
 
@@ -110,6 +114,23 @@ export function ScreenPage() {
               onChange={(value) => setSettings({ showOn: value, asked: true })}
             />
             <p className="fine dim">On the public screen, cards only appear at night, until you hide them again, and the picture stays dark.</p>
+            {showOn === 'screen' && naming.length > 0 && (
+              <>
+                <h3 className="micro dim block__more">Choosing a character</h3>
+                <Segments
+                  label="Where a character is chosen"
+                  value={pickOn}
+                  options={[
+                    { value: 'phone', label: <><Icon name="phone" /> This phone</>, name: 'Choose characters on this phone' },
+                    { value: 'screen', label: <><Icon name="screen" /> Public screen</>, name: 'Choose characters on the public screen' },
+                  ]}
+                  onChange={(value) => setSettings({ pickOn: value })}
+                />
+                <p className="fine dim">
+                  The {and(naming)} {naming.length > 1 ? 'choose' : 'chooses'} from a list of all characters. On your phone they tap one, on the public screen they point at it.
+                </p>
+              </>
+            )}
           </section>
 
           <Placement />

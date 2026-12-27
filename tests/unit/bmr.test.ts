@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { actOf } from '../../src/game/acts';
 import type { ShowCard } from '../../src/game/cards';
 import { cueFor, explain, meaningOf, recap, skipNote, tonight } from '../../src/game/coach';
 import { checkWin, curse, curseNote, execute, executionNote, fateOf, gossipNote, hearGossip, votesNeeded } from '../../src/game/day';
 import { killSeat, placeToken, shieldOf, strike, teaLadyGuards } from '../../src/game/effects';
 import { announceDeaths, currentStep, dealBag, finishStep, markTold, skipStep, startDay, startNight } from '../../src/game/game';
-import { blankAnswer, cardsFor, choiceOf, decisionOf, fillAnswer, isWaiting, nightSteps, outcomeOf, type Step } from '../../src/game/night';
+import { blankAnswer, cardsFor, choiceOf, decisionOf, fillAnswer, isWaiting, namesCharacter, nightSteps, outcomeOf, type Step } from '../../src/game/night';
 import { setBelief } from '../../src/game/game';
 import { rollDelusion, rollGrandchild, setGrandchild } from '../../src/game/plans';
 import { seededRng } from '../../src/game/random';
 import { alignmentOf, isDemon, teamOf } from '../../src/game/roles';
 import { alivePlayers, isImpaired, players, seatById, sideOf, weaknessOf } from '../../src/game/seating';
 import { countTeams, generateBag, outsiderCounts } from '../../src/game/setup';
-import type { Answer, Game, RoleId } from '../../src/game/types';
+import { ROLE_IDS, type Answer, type Game, type RoleId } from '../../src/game/types';
 import { ALL, BMR, seat, table } from './helpers';
 
 /** Bad Moon Rising, played through with the examples of the official rules. Players are P0, P1 and so on, in seat order. */
@@ -886,6 +887,32 @@ describe('dealing Bad Moon Rising', () => {
 });
 
 describe('what the storyteller reads', () => {
+  it('whoever names a character is handed the phone, and nobody else is', () => {
+    const naming: RoleId[] = [];
+    for (const role of ROLE_IDS) {
+      const game = made(role, 'po', 'minstrel', 'pacifist', 'godfather', 'gossip', 'professor');
+      const choice = actOf(role)?.choice?.(game, { key: `${role}:s0`, type: 'role', role, seats: ['s0'], impaired: false });
+      expect([role, actOf(role)?.tap !== undefined]).toEqual([role, choice?.guess !== undefined]);
+      if (choice?.guess) naming.push(role);
+    }
+    expect(naming).toEqual(['gambler', 'courtier']);
+
+    const game = made('courtier', 'gambler', 'po', 'minstrel', 'godfather', 'pacifist', 'sailor');
+    night(game);
+    startDay(game);
+    startNight(game, BMR, seededRng(1));
+    const [courtier, gambler, sailor] = (['courtier', 'gambler', 'sailor'] as const).map((role) => stepFor(game, role)!);
+    expect([courtier, gambler, sailor].map((step) => namesCharacter(step!))).toEqual([true, true, false]);
+    expect(cueFor(game, courtier!, 'wake')).toBe('Wake P0. They point at a character, or shake their head to wait.');
+    expect(cueFor(game, courtier!, 'wake', true)).toBe('Wake P0 and show them this phone. They tap a character, or “Not tonight”.');
+    expect(cueFor(game, gambler!, 'wake', true)).toBe('Wake P1 and show them this phone. They tap a player, and then the character they think it is.');
+    // The storyteller has tapped the player they pointed at.
+    game.night.answers[gambler!.key] = { ...blankAnswer(), targets: ['s2'] };
+    expect(cueFor(game, gambler!, 'wake', true)).toBe('Now show P1 this phone. They tap the character they think it is.');
+    expect(cueFor(game, gambler!, 'sleep', true)).toBe('Wait until P1 has closed their eyes.');
+    expect(cueFor(game, sailor!, 'wake', true)).toBe(cueFor(game, sailor!, 'wake'));
+  });
+
   it('there is something to say about every turn, in every state', () => {
     for (let seed = 1; seed <= 40; seed++) {
       const count = 7 + (seed % 9);

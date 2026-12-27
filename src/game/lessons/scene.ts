@@ -125,6 +125,8 @@ export interface Play {
   guess: RoleId | null;
   /** They have shaken their head. */
   pass: boolean;
+  /** Whoever names a character points at the public screen. Otherwise they are handed the storyteller's phone, as usual. */
+  pointing?: boolean;
 }
 
 /** Somebody at the table: where they sit and what they are called. A practice night never gets to know more than that. */

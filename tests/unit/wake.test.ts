@@ -66,12 +66,35 @@ describe('practice nights', () => {
     for (const [count, said] of [[5, true], [6, true], [7, false]] as const) expect([count, night('imp', {}, chairs(count)).some((s) => /fewer than seven/.test(s.say))]).toEqual([count, said]);
   });
 
+  it('hand the phone to whoever names a character, unless they point at the public screen', () => {
+    for (const role of WOKEN) {
+      const asked = (pointing: boolean) => night(role, { pointing, picks: ['p3'] }).filter((s) => s.scene.card?.kind === 'choose' || s.scene.card?.kind === 'guess');
+      const [handed, pointed] = [asked(false), asked(true)];
+      expect(handed.map((s) => s.scene.card!.kind)).toEqual(pointed.map((s) => s.scene.card!.kind));
+      for (const { title, say, pick, scene } of pointed) {
+        expect(title).toBe('The screen asks Vera');
+        expect(pick!.hint).toContain('Vera points at');
+        expect(`${say} ${JSON.stringify(scene.card)}`).not.toMatch(/phone|tapped/);
+      }
+      // Everybody else points at people, as ever.
+      if (role !== 'gambler' && role !== 'courtier') expect(handed.map(({ title, say, pick, scene }) => [title, say, pick, scene.card])).toEqual(pointed.map(({ title, say, pick, scene }) => [title, say, pick, scene.card]));
+      else
+        for (const { title, say, pick, scene } of handed) {
+          expect(title).toBe('The phone asks Vera');
+          expect(pick!.hint).toContain('Vera chooses');
+          expect(say).toContain('tap');
+          expect(say).not.toContain('point');
+          expect(scene.card).toMatchObject({ tapped: true });
+        }
+    }
+  });
+
   it('put the same pictures on the public screen as a real night with the same people', () => {
     const picture = (state: PublicState) => ({ ...state, practice: null, music: null });
     for (const role of WOKEN)
       for (const count of [7, 11]) {
         const picks = ['fortuneteller', 'chambermaid', 'innkeeper', 'shabaloth'].includes(role) ? ['p2', 'p4'] : ['p3'];
-        const slides = night(role, { picks, seed: 5 }, chairs(count));
+        const slides = night(role, { picks, seed: 5, pointing: true }, chairs(count));
         for (const { scene } of slides) {
           const { game, card } = scene;
           // A real game, dealt by hand to the same people and played up to this night by the storyteller's own functions.

@@ -1,9 +1,9 @@
-import { act, asideStore, createStore, enabledRoles, gameStore, guideConfig, realGame, setSettings, settingsStore, showingStore, type MusicLink, type Showing } from '../../app/store';
+import { act, asideStore, createStore, enabledRoles, gameStore, guideConfig, realGame, setSettings, settingsStore, showingStore, useSettings, type MusicLink, type Settings, type Showing } from '../../app/store';
 import type { ShowCard } from '../../game/cards';
 import { TOKEN_LABEL } from '../../game/effects';
 import { guideUrl } from '../../game/guideLink';
 import { currentStep, finishStep } from '../../game/game';
-import { blankAnswer, cardsFor, fillAnswer, nightSteps, type Step } from '../../game/night';
+import { blankAnswer, cardsFor, fillAnswer, namesCharacter, nightSteps, type Step } from '../../game/night';
 import { toPracticeState, toPublicState } from '../../game/publicState';
 import { secureRng } from '../../game/random';
 import { seatName } from '../../game/seating';
@@ -102,8 +102,21 @@ export const useScreenLinked = (): boolean => {
 
 // Cards for players -----------------------------------------------------------------------------
 
-/** Whether cards go to the public screen right now. */
-const usesScreen = (): boolean => settingsStore.get().showOn === 'screen' && screenLinked() && gameStore.get().game.stage === 'night';
+type Place = Settings['showOn'];
+
+/** Where the storyteller wants the cards of a turn. With everything on the phone, that includes naming a character. */
+const placeOf = (step: Step | undefined, { showOn, pickOn }: Settings): Place => (showOn === 'screen' && step && namesCharacter(step) ? pickOn : showOn);
+
+/** Whether the cards of this turn go to the public screen right now, or any other card without a turn. */
+const usesScreen = (step?: Step): boolean => placeOf(step, settingsStore.get()) === 'screen' && screenLinked() && gameStore.get().game.stage === 'night';
+
+export const usePlaceOf = (step: Step): Place => useSettings((s) => placeOf(step, s));
+
+/** The switch at the top of a turn. For somebody who names a character it is only about that, and about nobody else's cards. */
+export function placeCards(step: Step, place: Place): void {
+  stopShowing();
+  setSettings({ ...(namesCharacter(step) ? { pickOn: place } : {}), ...(!namesCharacter(step) || place === 'screen' ? { showOn: place } : {}), asked: true });
+}
 
 type Part = NonNullable<Showing['part']>;
 
@@ -148,21 +161,25 @@ export function cardOnScreen(): ShowCard | null {
 let showings = 0;
 
 /** Shows cards to a woken player, on the public screen if the storyteller prefers that and one is connected. */
-export function showCards(cards: ShowCard[], options: { step?: string; part?: Part; viewer?: string } = {}): void {
+export function showCards(cards: ShowCard[], options: { step?: Step; part?: Part; viewer?: string; index?: number } = {}): void {
   if (cards.length === 0) return;
+  const { step } = options;
   showingStore.set({
     id: ++showings,
     cards,
-    index: 0,
-    on: usesScreen() ? 'screen' : 'phone',
-    step: options.step ?? null,
+    index: options.index ?? 0,
+    on: usesScreen(step) ? 'screen' : 'phone',
+    step: step?.key ?? null,
     part: options.part ?? null,
-    viewer: options.viewer ?? null,
+    viewer: options.viewer ?? step?.seats[0] ?? null,
   });
 }
 
 export function showStep(step: Step, part: Part): void {
-  showCards(stepCards(step, part), { step: step.key, part, ...(step.seats[0] ? { viewer: step.seats[0] } : {}) });
+  const cards = stepCards(step, part);
+  // The storyteller may have tapped a player for them already. Then only the character is left to ask for.
+  const open = part === 'question' ? cards.findIndex((card) => !isAnswered(card)) : 0;
+  showCards(cards, { step, part, index: Math.max(0, open) });
 }
 
 export const stopShowing = (): void => showingStore.set(null);
@@ -200,19 +217,19 @@ export function editAnswer(step: Step, patch: Partial<Answer>, refill: boolean, 
 export function pickTargets(step: Step, targets: string[]): void {
   const { game } = gameStore.get();
   editAnswer(step, { targets, pass: false }, true, targets.length > 0 ? `Choose ${targets.map((id) => seatName(game, id)).join(' and ')}` : 'Clear the choice');
-  if (usesScreen()) showStep(step, 'question');
+  if (usesScreen(step)) showStep(step, 'question');
 }
 
 /** The same for a character they point at. */
 export function pickGuess(step: Step, role: RoleId): void {
   editAnswer(step, { role, pass: false }, true, `Choose the ${roleName(role)}`);
-  if (usesScreen()) showStep(step, 'question');
+  if (usesScreen(step)) showStep(step, 'question');
 }
 
 /** They shake their head: nobody tonight. */
 export function passTonight(step: Step): void {
   editAnswer(step, { targets: [], role: null, pass: true }, true, 'Nobody tonight');
-  if (usesScreen()) showStep(step, 'question');
+  if (usesScreen(step)) showStep(step, 'question');
 }
 
 /** A choice nobody made: drawn at random, or cleared again. Only touches the public screen if this player is already looking at it. */

@@ -124,7 +124,7 @@ export function PublicScreen() {
         </p>
       )}
 
-      {state?.practice && <p className="screen__practice micro">Practice</p>}
+      {state?.practice && <p className="screen__practice micro">Practice{onPhone(state) && ', on the storyteller’s phone'}</p>}
 
       {state && status === 'lost' && (
         <p className="screen__lost micro" role="status">
@@ -163,6 +163,9 @@ export function PublicScreen() {
     </main>
   );
 }
+
+/** In a real night the player would be holding the phone, and there would be nothing to see here. */
+const onPhone = ({ card }: PublicState): boolean => (card?.kind === 'choose' || card?.kind === 'guess') && card.tapped === true;
 
 function Join({ link }: { link: HostSnapshot }) {
   const { status, code } = link;

@@ -191,6 +191,7 @@ export const BMR_ACTS: Partial<Record<RoleId, Act>> = {
   gambler: {
     choice: () => ({ count: 1, lead: 'Choose a player', blocked: [], guess: 'Who are they?' }),
     ask: 'They point at a player, and then at a character.',
+    tap: 'They tap a player, and then the character they think it is.',
     outcome: ({ game, step, self, who, answer }) => {
       const seat = seatById(game, answer.targets[0]);
       if (!seat?.role || !answer.role) return [];
@@ -236,6 +237,7 @@ export const BMR_ACTS: Partial<Record<RoleId, Act>> = {
     asleep: (_, seat) => (hasSpent(seat, 'courtier') ? USED : null),
     choice: () => ({ count: 0, lead: '', blocked: [], guess: 'Choose a character to make drunk', optional: true }),
     ask: 'They point at a character, or shake their head to wait.',
+    tap: 'They tap a character, or “Not tonight”.',
     outcome: ({ game, step, answer }) => {
       if (answer.pass) return [{ text: 'They keep their ability for later.' }];
       if (!answer.role) return [];

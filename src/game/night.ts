@@ -235,6 +235,9 @@ export function fillAnswer(game: Game, step: Step, answer: Answer, enabled: Read
   return (turn && actOf(step.role)?.fill?.(turn, enabled, rng)) ?? answer;
 }
 
+/** Somebody has to name a character in this turn. That has a setting of its own for where they do it. */
+export const namesCharacter = (step: Step): boolean => step.type === 'role' && actOf(step.role)?.tap !== undefined;
+
 /** Whether the storyteller still has to do something before moving on. */
 export function isWaiting(game: Game, step: Step, answer: Answer | undefined): boolean {
   const choice = choiceOf(game, step);

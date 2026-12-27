@@ -108,6 +108,11 @@ export interface Act {
   wake?: (who: string) => string;
   /** What they do once they are awake, after “Wake Ana.” */
   ask?: string | ((game: Game, step: Step) => string);
+  /**
+   * The same with the storyteller's phone in their hands, for whoever has to name a character. One of twenty or more is easy
+   * to tap, and hard to point at across a dark room.
+   */
+  tap?: string;
   /** What the storyteller does with the answer, in place of “Now show Ana the answer.” */
   tell?: (who: string) => string;
   /** What the choice does, as far as nobody would see it otherwise. */

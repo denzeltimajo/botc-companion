@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { act, createStore, enabledRoles, setControls, setSettings, settingsStore, useGame, usePracticing, useSettings } from '../../app/store';
-import { useNow, useReady } from '../../app/hooks';
+import { useReady } from '../../app/hooks';
 import {
   MERCY,
   butlerNote,
@@ -34,7 +34,7 @@ import { alivePlayers, players, seatById, seatName } from '../../game/seating';
 import type { Game, RoleId } from '../../game/types';
 import { Cta, IconButton, Pill, Segments, Whisper } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
-import { formatTime } from '../../ui/time';
+import { Timer } from './Timer';
 import { Headline, MuteDay } from './MuteDay';
 import { linkStore } from './session';
 
@@ -225,11 +225,11 @@ export function DayDock() {
   const quietSoFar = day.nominations.length === 0;
   return (
     <Panel>
-      <header className="dock__head">
+      <header className="dock__head dock__head--day">
         <span className="micro">
           Day {game.cycle} <span className="dim">· {alivePlayers(game).length} alive</span>
         </span>
-        <Timer />
+        <Timer theme="day" />
       </header>
       <Headline>
         {quietSoFar ? (
@@ -793,38 +793,3 @@ function EndingPanel({ game, pick }: { game: Game; pick: string | null }) {
     </Panel>
   );
 }
-
-// Timer -----------------------------------------------------------------------------------------
-
-/** Discussion clock, mirrored on the public screen. */
-export function Timer() {
-  const timer = useSettings((s) => s.controls.timer);
-  const running = timer?.endsAt != null;
-  const now = useNow(running);
-  if (!timer)
-    return (
-      <span className="timer">
-        <span className="micro dim">Timer</span>
-        {[1, 3, 5].map((minutes) => (
-          <button key={minutes} type="button" className="micro" onClick={() => setControls({ timer: { endsAt: Date.now() + minutes * 60000, left: 0 } })} aria-label={`Start a ${minutes} minute timer`}>
-            {minutes} min
-          </button>
-        ))}
-      </span>
-    );
-  const left = timer.endsAt === null ? timer.left : Math.max(0, timer.endsAt - now);
-  return (
-    <span className="timer" data-done={left === 0 ? '' : undefined}>
-      <b className="numeral">{formatTime(left)}</b>
-      {left > 0 && (
-        <IconButton
-          icon={running ? 'pause' : 'play'}
-          label={running ? 'Pause timer' : 'Resume timer'}
-          onClick={() => setControls({ timer: running ? { endsAt: null, left } : { endsAt: Date.now() + left, left: 0 } })}
-        />
-      )}
-      <IconButton icon="close" label="Clear timer" onClick={() => setControls({ timer: null })} />
-    </span>
-  );
-}
-

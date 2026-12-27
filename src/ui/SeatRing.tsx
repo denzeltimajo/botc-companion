@@ -40,7 +40,8 @@ interface Props<T extends { id: string }> {
   labels?: Size | ((width: number, height: number) => Size);
   /** Smaller labels to fall back to when the full ones would squeeze the tokens. */
   tightLabels?: Size;
-  max?: number;
+  /** The largest token, fixed or depending on the space available. */
+  max?: number | ((width: number, height: number) => number);
   min?: number;
   /** Largest token as a share of the shorter side, to keep the middle of a wide screen free. */
   share?: number;
@@ -67,8 +68,9 @@ interface Props<T extends { id: string }> {
 
 export function SeatRing<T extends { id: string }>(props: Props<T>) {
   const { seats, place, render, children, ray, hand, onMove, className } = props;
-  const { max = 96, min = 30, share = 1, squareness = 2.3, gap = 4 } = props;
+  const { min = 30, share = 1, squareness = 2.3, gap = 4 } = props;
   const [ref, size] = useSize<HTMLDivElement>();
+  const max = typeof props.max === 'function' ? props.max(size.width, size.height) : (props.max ?? 96);
   const [middle, content] = useSizeOf<HTMLDivElement>();
   const [drag, setDrag] = useState<{ id: string; order: string[]; x: number; y: number } | null>(null);
   const start = useRef<{ id: string; x: number; y: number } | null>(null);

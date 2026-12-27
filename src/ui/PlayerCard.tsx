@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { useSize } from '../app/hooks';
 import type { ShowCard } from '../game/cards';
 import { TEAMS, TEAM_LABEL, isEvilTeam, roleOf, teamOf } from '../game/roles';
 import type { Alignment, RoleId } from '../game/types';
@@ -61,7 +62,7 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], onGuess, g
       <SeatRing
         seats={seats}
         place={place}
-        max={large ? 150 : 84}
+        max={large ? 150 : (width, height) => Math.max(84, Math.min(width, height) * 0.17)}
         min={large ? 60 : mirror && !onPick ? 28 : 38}
         squareness={2.3}
         {...(large ? { aspect: (w: number, h: number) => (w > h * 1.2 ? 1.36 : 0.96) } : {})}
@@ -180,12 +181,12 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], onGuess, g
         // Always two lines at the top, so the ring stays put while names come and go.
         <div className="card card--map" data-complete={complete ? '' : undefined}>
           <div className="card__head">
-            <p className="caps card__lead">{complete ? 'Is this right?' : card.lead}</p>
+            <p className="caps card__lead">{complete && !card.tapped ? 'Is this right?' : card.lead}</p>
             <p className="caps card__names" aria-live="polite">
               {card.pass ? (
                 <em>Nobody</em>
               ) : chosen.length === 0 ? (
-                <i>{card.optional ? 'Or shake your head' : `Point at ${card.count > 1 ? 'them' : 'someone'}`}</i>
+                <i>{card.tapped ? ON_PHONE : card.optional ? 'Or shake your head' : `Point at ${card.count > 1 ? 'them' : 'someone'}`}</i>
               ) : (
                 <>
                   <Names seats={seats} ids={chosen} join=" + " />
@@ -219,7 +220,7 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], onGuess, g
             </div>
           ) : (
             <div className="card__head">
-              <p className="caps card__lead">{done ? 'Is this right?' : card.lead}</p>
+              <p className="caps card__lead">{done && !card.tapped ? 'Is this right?' : card.lead}</p>
               <p className="caps card__names" aria-live="polite">
                 {card.pass ? (
                   <em>Not tonight</em>
@@ -230,34 +231,12 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], onGuess, g
                     {chosen ? <em>{roleOf(chosen).name}</em> : <i>…</i>}
                   </>
                 ) : (
-                  <i>{card.optional ? 'Or shake your head' : 'Point at one'}</i>
+                  <i>{card.tapped ? ON_PHONE : card.optional ? 'Or shake your head' : 'Point at one'}</i>
                 )}
               </p>
             </div>
           )}
-          {/* Together with their own kind, as on a character sheet, but without a word about it. */}
-          <ul className="card__cast">
-            {TEAMS.flatMap((team) => card.roles.filter((id) => teamOf(id) === team)).map((id) => {
-              const face = (
-                <>
-                  <RoleIcon role={id} line={large ? 3.4 : 4.4} />
-                  <span className="caps">{roleOf(id).name}</span>
-                </>
-              );
-              const state = { 'data-marked': id === chosen ? '' : undefined };
-              return (
-                <li key={id}>
-                  {onGuess ? (
-                    <button type="button" {...state} aria-pressed={id === chosen} onClick={() => onGuess(id)}>
-                      {face}
-                    </button>
-                  ) : (
-                    <span {...state}>{face}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <Cast roles={card.roles} chosen={chosen} onGuess={onGuess} large={large} />
         </div>
       );
     }
@@ -281,6 +260,61 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], onGuess, g
   }
 }
 
+/** Where the player really looks, for a table that watches a practice night on the public screen. */
+const ON_PHONE = 'On the storyteller’s phone';
+
+/** Every character there is to choose from. */
+function Cast({ roles, chosen, onGuess, large }: { roles: readonly RoleId[]; chosen: RoleId | null; onGuess?: ((role: RoleId) => void) | undefined; large?: boolean | undefined }) {
+  const [ref, size] = useSize<HTMLUListElement>();
+  return (
+    <ul ref={ref} className="card__cast" style={large || size.width === 0 ? undefined : handGrid(roles.length, size.width, size.height)}>
+      {/* Together with their own kind, as on a character sheet, but without a word about it. */}
+      {TEAMS.flatMap((team) => roles.filter((id) => teamOf(id) === team)).map((id) => {
+        const face = (
+          <>
+            <RoleIcon role={id} line={large ? 3.4 : 4.4} />
+            <span className="caps" data-long={roleOf(id).name.length > 12 ? '' : undefined}>
+              {roleOf(id).name}
+            </span>
+          </>
+        );
+        const state = { 'data-marked': id === chosen ? '' : undefined };
+        return (
+          <li key={id}>
+            {onGuess ? (
+              <button type="button" {...state} aria-pressed={id === chosen} onClick={() => onGuess(id)}>
+                {face}
+              </button>
+            ) : (
+              <span {...state}>{face}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Between two of them, the lowest a finger can hit, and the smallest letters an eye can read in the dark. All in pixels. */
+const [GAP, LOWEST, SMALLEST] = [5, 42, 11];
+
+/**
+ * For a phone or tablet in somebody's hands: as large as all of them fit at once. If they cannot, the list scrolls, and has as
+ * many next to each other as can still be read. Washerwoman is up to 7.2 times as wide as its letters are high, and the few
+ * names that are longer get smaller letters.
+ */
+function handGrid(count: number, width: number, height: number): CSSProperties {
+  const options = Array.from({ length: 12 }, (_, i) => {
+    const columns = i + 1;
+    const rows = Math.ceil(count / columns);
+    const [w, h] = [(width - GAP * i) / columns, (height - GAP * (rows - 1)) / rows];
+    return { columns, fits: h >= LOWEST, letters: Math.min((w - 6) / 7.2, Math.max(h, LOWEST) * 0.3, 30), icon: Math.min(w * 0.5, Math.max(h, LOWEST) * 0.48) };
+  }).filter((o) => o.columns === 1 || o.letters >= SMALLEST);
+  const fitting = options.filter((o) => o.fits);
+  const best = fitting.length > 0 ? fitting.reduce((a, b) => (b.letters > a.letters ? b : a)) : options[options.length - 1]!;
+  return { '--columns': best.columns, '--letters': `${best.letters.toFixed(1)}px`, '--icon': `${best.icon.toFixed(1)}px` } as CSSProperties;
+}
+
 /**
  * The number of columns that leaves the most room for letters, for a space that is so many times as wide as it is high. The
  * style sheet has the same two limits: Washerwoman has to fit across, and Devil’s Advocate on two lines below its picture.
@@ -296,8 +330,11 @@ const castGrid = (count: number): CSSProperties => {
   return { '--wide': wide, '--wide-rows': Math.ceil(count / wide), '--tall': tall, '--tall-rows': Math.ceil(count / tall) } as CSSProperties;
 };
 
-/** Smaller type for a long name on the public screen, so that it can be read to its end. */
-export const fitWhole = (name: string): CSSProperties => ({ '--fit': Math.max(0.6, Math.min(1, 8.4 / Math.max(1, name.length))) }) as CSSProperties;
+/** Smaller type for a long name, so that it can be read to its end: on the public screen, and on a phone, where seats are narrower. */
+export const fitWhole = (name: string): CSSProperties => {
+  const fit = (letters: number) => Math.max(0.6, Math.min(1, letters / Math.max(1, name.length)));
+  return { '--fit': fit(8.4), '--fit-hand': fit(7.5) } as CSSProperties;
+};
 
 /** Smaller type for long words, so that even the Washerwoman fits across a phone. */
 export const fitName = (name: string): CSSProperties => ({ '--fit': Math.min(1, 9 / Math.max(...name.split(' ').map((word) => word.length))) }) as CSSProperties;

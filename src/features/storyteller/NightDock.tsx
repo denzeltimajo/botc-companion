@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { act, createStore, enabledRoles, setSettings, showingStore, useGame, useSettings } from '../../app/store';
+import { act, createStore, enabledRoles, showingStore, useGame } from '../../app/store';
 import { actOf, isGiven, namesOf, type Act, type Outcome } from '../../game/acts';
 import { pukkaOutcome } from '../../game/acts/demons';
 import type { ShowCard } from '../../game/cards';
@@ -17,6 +17,7 @@ import {
   mayorAttacked,
   mayorWasAttacked,
   moveDeath,
+  namesCharacter,
   nightSteps,
   outcomeOf,
   pairTeamOf,
@@ -36,7 +37,7 @@ import { AboutSheet, TonightSheet, topicOf, type Topic } from './About';
 import { RolePicker } from './RolePicker';
 import { BluffPicker, GiftPicker } from './pickers';
 import { NamePills, RoleChip } from './marks';
-import { editAnswer, isQuestion, openStore, passTonight, pickGuess, setTargets, showStep, stopShowing, tonightStore, useScreenLinked } from './session';
+import { editAnswer, isQuestion, openStore, passTonight, pickGuess, placeCards, setTargets, showStep, stopShowing, tonightStore, usePlaceOf, useScreenLinked } from './session';
 
 /** Cards that have been shown, so the main button can move on to Next. Once anything on them changes, they have not. */
 const shownStore = createStore<ReadonlySet<string>>(new Set());
@@ -47,9 +48,9 @@ export function NightDock() {
   const game = useGame((g) => g);
   const shown = shownStore.use((s) => s);
   const linked = useScreenLinked();
-  const showOn = useSettings((s) => s.showOn);
   const steps = nightSteps(game);
   const step = currentStep(game);
+  const place = usePlaceOf(step);
   const at = steps.findIndex((s) => s.key === step.key);
   const answer = game.night.answers[step.key];
   const done = game.night.done.includes(step.key);
@@ -94,7 +95,9 @@ export function NightDock() {
   const naming = waiting && choiceOf(game, step)?.guess !== undefined && (answer?.targets.length ?? 0) >= (choiceOf(game, step)?.count ?? 0);
   const infoKey = shownKey(game, step, answers);
   const infoShown = shown.has(infoKey) || done;
-  const onScreen = showOn === 'screen' && linked;
+  const onScreen = place === 'screen' && linked;
+  // Somebody who names a character is handed the phone, unless the storyteller wants them to point at the screen.
+  const tapping = namesCharacter(step) && !onScreen;
   const showing = showingStore.use((s) => (s?.step === step.key ? s : null));
   // The question is up on the public screen, and the player is pointing. The storyteller's part is to tap those seats.
   const asking = showing?.on === 'screen' && showing.part === 'question';
@@ -111,8 +114,8 @@ export function NightDock() {
   // What to do in the room, right above the button that goes with it.
   const telling = tells && !infoShown;
   const phase: Phase = waiting || (telling && !choosesFirst(game, step)) ? 'wake' : telling ? 'tell' : 'sleep';
-  const cue = missed || done ? null : waiting && asking ? (naming ? 'The screen marks the character you tap.' : 'The screen marks every seat you tap.') : cueFor(game, step, phase);
-  const cueIcon: IconName = waiting && asking ? 'screen' : phase === 'wake' ? 'eye' : phase === 'tell' ? (onScreen ? 'screen' : 'phone') : 'eye-closed';
+  const cue = missed || done ? null : waiting && asking ? (naming ? 'The screen marks the character you tap.' : 'The screen marks every seat you tap.') : cueFor(game, step, phase, tapping);
+  const cueIcon: IconName = waiting && asking ? 'screen' : phase === 'wake' ? (tapping && naming && answer?.targets.length ? 'phone' : 'eye') : phase === 'tell' ? (onScreen ? 'screen' : 'phone') : 'eye-closed';
 
   let main: ReactNode;
   if (step.type === 'dusk')
@@ -150,7 +153,7 @@ export function NightDock() {
     );
   else if (waiting)
     main = (
-      <Cta icon={onScreen ? 'screen' : 'hand'} onClick={() => showStep(step, 'question')}>
+      <Cta icon={onScreen ? 'screen' : tapping ? 'phone' : 'hand'} onClick={() => showStep(step, 'question')}>
         {onScreen ? (
           <>
             Ask <em>{names}</em>
@@ -187,18 +190,15 @@ export function NightDock() {
     <>
       {linked && (
         <header className="dock__head">
-          <span className="micro dim">Show cards on</span>
+          <span className="micro dim">{namesCharacter(step) ? 'They choose on' : 'Show cards on'}</span>
           <Segments
             label="Where to show cards"
-            value={showOn}
+            value={place}
             options={[
               { value: 'phone', label: 'Phone', name: 'Cards on this phone' },
               { value: 'screen', label: 'Screen', name: 'Cards on the public screen' },
             ]}
-            onChange={(value) => {
-              stopShowing();
-              setSettings({ showOn: value, asked: true });
-            }}
+            onChange={(value) => placeCards(step, value)}
           />
         </header>
       )}
@@ -339,7 +339,8 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
   const [picking, setPicking] = useState<'role' | 'guess' | 'gift' | number | null>(null);
   const name = (id: string) => seatName(game, id);
   const linked = useScreenLinked();
-  const onScreen = useSettings((s) => s.showOn) === 'screen' && linked;
+  const onScreen = usePlaceOf(step) === 'screen' && linked;
+  const tapping = namesCharacter(step) && !onScreen;
 
   if (step.type === 'dawn') return null;
   if (step.type === 'dusk')
@@ -435,9 +436,11 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
     <>
       {choice && count > 0 && answer.targets.length === 0 && !answer.pass && (
         <>
-          <p className="picked">
-            Tap {count === 3 ? 'the three seats' : count === 2 ? 'both seats' : 'the seat'} they point at{onScreen ? '.' : ', or let them tap on your phone.'}
-          </p>
+          {!tapping && (
+            <p className="picked">
+              Tap {count === 3 ? 'the three seats' : count === 2 ? 'both seats' : 'the seat'} they point at{onScreen ? '.' : ', or let them tap on your phone.'}
+            </p>
+          )}
           {/* Only for somebody who really cannot decide. The choice is the player's, so this must not look like the way to do it. */}
           {!choice.optional && (
             <button type="button" className="aside" onClick={random}>
@@ -464,7 +467,7 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
       )}
       {choice?.guess && !answer.pass && answer.targets.length >= count && (count > 0 || !answer.role) && (
         <div className="line">
-          <span className="micro dim">{count > 0 ? 'They say it is the' : 'The character they point at'}</span>
+          <span className="micro dim">{count > 0 ? 'They say it is the' : tapping ? 'Or enter it for them' : 'The character they point at'}</span>
           <RoleChip role={answer.role} onClick={() => setPicking('guess')} />
         </div>
       )}
@@ -566,7 +569,7 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
 
       {picking === 'guess' && (
         <RolePicker
-          title={count > 0 ? `${name(self)} thinks ${name(answer.targets[0]!)} is the…` : `${name(self)} points at the…`}
+          title={count > 0 ? `${name(self)} thinks ${name(answer.targets[0]!)} is the…` : `${name(self)} chooses the…`}
           value={answer.role}
           onClose={() => setPicking(null)}
           onPick={(role) => {

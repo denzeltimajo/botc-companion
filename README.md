@@ -49,9 +49,11 @@ If you have played a few games and now want to run one, the app takes you throug
 - **What is up to you** is asked right there, with a suggestion: which of the two is drunk, who dies because the Gossip told the truth, whether the Pacifist saves somebody, when the Tinker dies.
 - **Skipping** a turn says what that means before you do it, and the history says that it was skipped. If you showed something with your fingers instead, that counts as done.
 - **Cards for woken players.** Instead of pointing or giving a thumbs up, show the phone. Cards are dim outlines on pure black, players can tap their own choice, and closing one takes a deliberate hold.
+- **Choosing a character.** The Gambler and the Courtier choose from a list of all characters. That is easier to tap than to point at, so they get your phone, even if all other cards are on the public screen. A switch in their turn puts the list on the screen as well, for those who would rather have them point.
 - **Days.** Nominations, dead votes, ties, executions, the Virgin, the Slayer, the Gossip, the Moonchild and every way the game can end. Before a count you hold a box to read which rule applies, and one big button does what the box says. If somebody might survive their execution, there is such a box for that, too.
 - **Counting votes.** You point at everyone in turn and tap the seats of those who vote. The public screen follows every tap. If you would rather have a hand go round the table by itself, turn it on during any count and choose how fast it moves.
 - **The Butler's vote.** If the Butler keeps their hand down although their master votes, a private box tells you, and **+1** raises the count by one. The table sees the higher number, but not whose vote it is. Both are there at every count, so they never say that there is a Butler.
+- **A timer for the day.** One, three or five minutes, or any time of your own, which is one tap away from then on. It runs on the public screen as well, rings when the time is up, and ends at nightfall.
 - **Undo** for everything.
 
 ### Teaching the game
@@ -62,7 +64,7 @@ Open **Tutorials** on the page with the players, or next to their QR code. For t
 
 - **Pictures first.** Slides are animated scenes at a made-up table with a handful of words. What you could say is on your phone, and never on the slide. A test keeps every headline short enough for one line on a television.
 - **Your phone is the remote.** With a public screen connected, the slides appear there, and you turn them with the buttons, a swipe, the arrow keys or a presentation clicker. Without one they fill your phone. You can also keep a tutorial on your phone on purpose, for a player with a question of their own.
-- **Practice nights.** Every character that you ever wake at night comes with a rehearsal. The public screen shows exactly what it shows in a real night, with your players' names: everybody asleep, the question, the players you tap as somebody points at them, the answer, asleep again. It runs on the code of the real night, and only a small label tells the two apart. You can let anyone play the character, and show any answer.
+- **Practice nights.** Every character that you ever wake at night comes with a rehearsal. The public screen shows exactly what it shows in a real night, with your players' names: everybody asleep, the question, the players you tap as somebody points at them, the answer, asleep again. For a character who would be handed your phone, it says so. It runs on the code of the real night, and only a small label tells the two apart. You can let anyone play the character, and show any answer.
 - **Nothing is given away.** Tutorials and practice nights know who sits where, and nothing about who is who. The characters are made up.
 
 ### Players join with their own phone
@@ -89,9 +91,9 @@ Open the site on a TV, laptop or tablet, choose **This is the public screen**, a
 - One picture for every size: on a 4K screen, names and lines are as large as on a smaller television, only sharper.
 - The right code to scan: the players' guide while people arrive, and the one for their own character as soon as you let everyone look.
 - Who is dead, who still has a dead vote, who has nominated and who was nominated.
-- Nightfall, wake-up, deaths, every vote as it is counted, executions, a discussion timer and messages.
+- Nightfall, wake-up, deaths, every vote as it is counted, executions, the timer and messages.
 - After every execution the screen says who has won, or that the game goes on. If you like, it asks “Is it over?” first and lets three heartbeats pass. The question is the same whatever the answer, so it gives nothing away.
-- Cards for woken players at night, if you would rather not carry the phone around. When a player has to choose, they point, you tap those seats in the grimoire, and the screen marks them at once. The player can check that you got it right before you show the result.
+- Cards for woken players at night, if you would rather not carry the phone around. Only the Gambler and the Courtier still get it, unless you switch that off, too. When a player has to choose, they point, you tap those seats in the grimoire, and the screen marks them at once. The player can check that you got it right before you show the result.
 - Music for the nights and for the days, each your own choice or silent, and each with its own volume. The screen changes over by itself at nightfall and in the morning. The music is generated by the app. You can add your own songs on the screen itself, or paste a link to YouTube on your phone.
 - **Mute** for the day's music, one tap away on every page: while people arrive, from the first “Good morning” until nightfall, and after the game. Bells still ring, and the night keeps its music.
 - Sound cues and optional spoken announcements.

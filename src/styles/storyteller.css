@@ -1739,10 +1739,77 @@ button.corner--tr {
   align-items: center;
   gap: 2px;
 }
+.timer > .icon {
+  margin-right: 4px;
+  font-size: 17px;
+  opacity: 0.55;
+}
 .timer button.micro {
-  min-width: 48px;
+  min-width: 46px;
   min-height: 40px;
   text-align: center;
+}
+.timer .timer__other {
+  display: grid;
+  place-items: center;
+}
+.timer__other .icon {
+  font-size: 17px;
+}
+@media (max-width: 359px) {
+  .timer button.micro {
+    min-width: 40px;
+  }
+}
+/* One line high. How many are alive wraps out of sight if the timer needs the room: the middle of the ring says it as well. */
+.dock__head--day > .micro {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.35em;
+  height: 1.2em;
+  overflow: hidden;
+  white-space: nowrap;
+}
+/* Two numbers, each with a way up above and a way down below. */
+.dials {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  justify-items: center;
+}
+.dials > .numeral {
+  align-self: center;
+  padding-bottom: 0.42em;
+  font-size: 58px;
+  line-height: 1;
+}
+.dial {
+  display: grid;
+  justify-items: stretch;
+  gap: 4px;
+  width: min(100%, 150px);
+  text-align: center;
+}
+.dial .icon-button {
+  width: 100%;
+  height: 50px;
+  border: 1px solid var(--hair);
+}
+.dial input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 0 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 84px;
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 0.95;
+  text-align: center;
+}
+.dial > .micro {
+  margin-bottom: 8px;
 }
 /* A small choice with its name in front. */
 .setting {
@@ -2094,6 +2161,10 @@ button.corner--tr {
   padding-top: 16px;
   border-top: 1px solid var(--hair);
 }
+/* Another question within the same block. */
+.block__more {
+  margin-top: 10px;
+}
 .howto {
   counter-reset: how;
   display: grid;
@@ -2405,6 +2476,16 @@ input[type='range']::-moz-range-thumb {
   flex: 1;
   min-width: 0;
 }
+/* Another player after all, before a character is chosen. */
+.show__back {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  border: 1px solid currentColor;
+  font-size: 25px;
+  opacity: calc(var(--glow) * 0.8);
+}
 /* A shake of the head, for whoever may also choose nobody. */
 .show__pass {
   flex: none;
@@ -2536,7 +2617,14 @@ input[type='range']::-moz-range-thumb {
 .card__roles .icon {
   font-size: 1.9em;
 }
-/* Every character somebody could name. */
+/* Every character somebody could name. The list is what matters, so on a phone the question above it is small. */
+.show__card .card--guess .card__names,
+.wake .card--guess .card__names {
+  font-size: calc(var(--u) * 7.2);
+}
+.card--guess .card__head {
+  text-wrap: balance;
+}
 .card--guess {
   justify-content: flex-start;
   align-items: stretch;
@@ -2549,8 +2637,8 @@ input[type='range']::-moz-range-thumb {
   overflow: hidden auto;
   overscroll-behavior: contain;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(102px, 1fr));
-  grid-auto-rows: minmax(min-content, 1fr);
+  grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
+  grid-auto-rows: minmax(42px, 1fr);
   gap: 5px;
   /* room for the line around the marked one, which would be cut off at the edge */
   margin: -2px;
@@ -2564,15 +2652,22 @@ input[type='range']::-moz-range-thumb {
 .card__cast li > * {
   align-content: center;
   justify-items: center;
-  gap: 4px;
-  min-height: 54px;
-  padding: 5px 2px;
+  gap: 3px;
+  padding: 2px;
   border: 1px solid rgb(222 235 200 / 0.28);
-  font-size: 15px;
+  font-size: var(--letters, 12px);
   line-height: 0.95;
 }
 .card__cast .icon {
-  font-size: 25px;
+  font-size: var(--icon, 20px);
+}
+.show__card .card__cast .caps,
+.wake .card__cast .caps {
+  white-space: nowrap;
+}
+.show__card .card__cast [data-long],
+.wake .card__cast [data-long] {
+  font-size: 0.88em;
 }
 .card__cast [data-marked] {
   border-color: currentColor;
@@ -2597,6 +2692,10 @@ input[type='range']::-moz-range-thumb {
   background: #000;
   color: inherit;
   border-color: rgb(222 235 200 / 0.42);
+}
+.show__card .spot > span,
+.wake .spot > span {
+  font-size: calc(clamp(9.5px, calc(var(--t) * 0.165), 24px) * var(--fit-hand, 1));
 }
 /* The dead: the name steps back a little, the line through it does not. Seen across a dark room, so it is thick. */
 .card .spot[data-dead] > span {

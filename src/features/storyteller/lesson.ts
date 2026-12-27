@@ -1,4 +1,4 @@
-import { createStore, gameStore } from '../../app/store';
+import { createStore, gameStore, settingsStore } from '../../app/store';
 import type { ShowCard } from '../../game/cards';
 import { canPlay, isDeck, slidesOf, type Chair, type DeckId, type Lesson, type Play, type Slide } from '../../game/lessons';
 import { sample, secureRng } from '../../game/random';
@@ -67,12 +67,15 @@ function save(lesson: Teaching | null): void {
 /** Who sits where. The only thing a practice night is told about the real table. */
 const chairsOf = (seats: readonly Seat[]): Chair[] => seats.map(({ id, name, kind }) => ({ id, name, empty: kind === 'empty' }));
 
-let latest: { lesson: Teaching; seats: readonly Seat[]; slides: Slide[] } | null = null;
+let latest: { lesson: Teaching; seats: readonly Seat[]; pointing: boolean; slides: Slide[] } | null = null;
 
 /** All slides of a tutorial. Remembered until something changes, so that the phone and the public screen get the same night. */
 export function slidesFor(lesson: Teaching): Slide[] {
   const { seats } = gameStore.get().game;
-  if (latest?.lesson !== lesson || latest.seats !== seats) latest = { lesson, seats, slides: slidesOf(lesson.deck, lesson, chairsOf(seats)) };
+  // A rehearsal has to be like the real night at this table.
+  const { showOn, pickOn } = settingsStore.get();
+  const pointing = showOn === 'screen' && pickOn === 'screen';
+  if (latest?.lesson !== lesson || latest.seats !== seats || latest.pointing !== pointing) latest = { lesson, seats, pointing, slides: slidesOf(lesson.deck, { ...lesson, pointing }, chairsOf(seats)) };
   return latest.slides;
 }
 

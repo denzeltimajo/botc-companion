@@ -61,11 +61,11 @@ export function Storyteller() {
   }, [waiting, linked]);
 
   // A card never outlives the moment it was shown for, and neither does a QR code or a message on the public screen:
-  // left up at nightfall it would light the room.
+  // left up at nightfall it would light the room. The same goes for the day's timer, which would ring in the dark.
   const realStage = aside?.game.stage ?? stage;
   const phase = useRef(realStage);
   useEffect(() => {
-    if (phase.current !== realStage) setControls({ scene: 'auto' });
+    if (phase.current !== realStage) setControls({ scene: 'auto', timer: null });
     phase.current = realStage;
   }, [realStage]);
   useEffect(() => stopShowing, [stage]);
