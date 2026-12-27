@@ -18,14 +18,10 @@ describe('the storyteller’s own tutorial', () => {
 
   it('is short, and has as few words as the others', () => {
     expect(slides).toHaveLength(8);
-    for (const { title, line = '', say, scene } of slides) {
+    for (const { title, line = '', say } of slides) {
       expect([title, title.length <= 28 && words(title) <= 6]).toEqual([title, true]);
       expect([line, line.length <= 34 && words(line) <= 6]).toEqual([line, true]);
       expect([say, say.length <= 130 && !/example|\p{Extended_Pictographic}/iu.test(say)]).toEqual([say, true]);
-      if (scene.kind !== 'table') continue;
-      for (const view of scene.views) if (view.line) expect([view.line.text, words(view.line.text) <= 6]).toEqual([view.line.text, true]);
-      // Whatever goes on and on stays black, or stays paper.
-      expect(new Set(scene.views.map((v) => v.sky)).size).toBe(1);
     }
     expect(slides.at(-1)!.next).toBe('Try it');
   });

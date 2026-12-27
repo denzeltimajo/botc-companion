@@ -75,6 +75,8 @@ export interface ScreenInfo {
   aspect: number;
   /** How many characters it can draw. Missing on a screen that runs an older version, which only knows Trouble Brewing. */
   characters?: number;
+  /** Which tutorial slides it has. Missing on a screen that runs an older version, with other ones. */
+  slides?: number;
 }
 
 /**

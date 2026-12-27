@@ -200,6 +200,9 @@ interface Extras {
   tokenLabel: (kind: string) => string;
 }
 
+/** Which slide it is, and nothing else that the phone may know about it. */
+const onlyTheSlide = ({ deck, at, picks, roles }: Lesson): Lesson => ({ deck, at, picks: [...picks], ...(roles ? { roles: [...roles] } : {}) });
+
 /**
  * A practice night. It goes through the same function as a real one, so the screen cannot tell the two apart except by the
  * label and the silence: somebody is explaining. `game` was made up for it and has never been near the real one.
@@ -273,7 +276,7 @@ export function toPublicState(game: Game, controls: ScreenControls, extras: Extr
     tips: extras.tips,
     join: scene === 'join' ? { url: extras.joinUrl!, ready: everyone.filter(knowsCharacter).map((s) => s.id) } : null,
     message: scene === 'message' ? controls.message : '',
-    lesson: scene === 'lesson' ? { deck: extras.lesson!.deck, at: extras.lesson!.at, picks: [...extras.lesson!.picks] } : null,
+    lesson: scene === 'lesson' ? onlyTheSlide(extras.lesson!) : null,
     practice: false,
     timer: timer
       ? {

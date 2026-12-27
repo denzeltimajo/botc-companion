@@ -178,6 +178,9 @@ describe('tutorials on the public screen', () => {
     seat(game, 1).believes = 'empath';
     const { lesson: sent, ...rest } = picture(game);
     expect(Object.keys(sent!).sort()).toEqual(['at', 'deck', 'picks']);
+    // Slides about characters need the list everybody can read in the guide, and nothing else the phone knows about a tutorial.
+    const general = { deck: 'types', at: 1, picks: [], roles: ['chef', 'imp'], seed: 7, actor: 's1' } as Lesson;
+    expect(picture(game, {}, null, general).lesson).toEqual({ deck: 'types', at: 1, picks: [], roles: ['chef', 'imp'] });
     const text = JSON.stringify(rest).toLowerCase();
     for (const secret of SECRETS) expect(text).not.toContain(secret);
   });

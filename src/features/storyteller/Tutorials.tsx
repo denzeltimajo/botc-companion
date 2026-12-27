@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { setSettings, usePreset, useSettings } from '../../app/store';
-import { deckTitle, pictureSlides, wakesUp, type DeckId, type WakeScene } from '../../game/lessons';
+import { BASICS, SLIDES_VERSION, deckTitle, pictureSlides, wakesUp, type DeckId, type WakeScene } from '../../game/lessons';
 import { TEAMS, roleName, teamOf, teamTitle } from '../../game/roles';
 import { seatName } from '../../game/seating';
 import type { RoleId } from '../../game/types';
@@ -64,6 +64,14 @@ function closeTutorials(): void {
   placeStore.set('screen');
 }
 
+/** Which of the two pages has been open since before the slides were changed. Everybody would see others than the ones on this phone. */
+const useOlder = (): 'screen' | 'phone' | null =>
+  linkStore.use(({ status, info }) => {
+    if (status !== 'linked' || !info) return null;
+    const theirs = info.slides ?? 0;
+    return theirs < SLIDES_VERSION ? 'screen' : theirs > SLIDES_VERSION ? 'phone' : null;
+  });
+
 /** A screen that has been there before counts as there. It comes back by itself. */
 const useHasScreen = (): boolean => linkStore.use(({ status, info }) => info !== null && (status === 'linked' || status === 'retrying' || status === 'offline'));
 
@@ -74,6 +82,7 @@ function Choose() {
   const { name: preset, roles } = usePreset();
   const place = placeStore.use((p) => p);
   const screen = useHasScreen();
+  const older = useOlder();
   useEscape(closeTutorials);
   const hidden = roles.some((id) => !enabled.includes(id));
 
@@ -108,9 +117,14 @@ function Choose() {
             onChange={(value) => placeStore.set(value)}
           />
         )}
+        {place === 'screen' && older && (
+          <p className="issues">{older === 'screen' ? 'The page on the screen has older slides than this phone. Reload it there first.' : 'This page has older slides than the screen. Reload it first.'}</p>
+        )}
         <div className="decks">
-          <Deck deck="intro" icon="tower" note="For a table that has never played" />
-          <Deck deck="game" icon="moon" note="Nights, days and votes" />
+          <Deck deck="genre" icon="wolf" note="What games like this are about" />
+          <Deck deck="intro" icon="tower" note="What is different here, and how each side wins" />
+          <Deck deck="types" icon="token" note="Townsfolk, Outsiders, Minions and Demons" />
+          <Deck deck="game" icon="moon" note="Night and day, step by step" />
         </div>
         {TEAMS.map((team) => ({ team, cast: roles.filter((id) => teamOf(id) === team) })).map(
           ({ team, cast }) =>
@@ -162,7 +176,9 @@ function Presenter({ lesson }: { lesson: Teaching }) {
   const { deck, picks } = lesson;
   const screen = useHasScreen();
   const answering = linkStore.use((l) => l.status === 'linked');
+  const older = useOlder();
   const turn = useSettings((s) => s.turn);
+  const { roles } = usePreset();
   // With a screen this phone is the remote. Without one, the slides are on this phone, and so are the players' eyes.
   const own = deck === 'host';
   const remote = placeStore.use((p) => p) === 'screen' && screen && !own;
@@ -203,13 +219,13 @@ function Presenter({ lesson }: { lesson: Teaching }) {
       </nav>
 
       <div className="teach__slide" {...swipe}>
-        {wake ? <WakeView key={at} scene={wake} turn={turn} over={last} onTap={tapPerson} onGuess={tapCharacter} mirror={remote} /> : <LessonSlide slide={slide} id={`${deck}/${at}/${picks.join()}`} onPick={tapPerson} />}
+        {wake ? <WakeView key={at} scene={wake} turn={turn} over={last} onTap={tapPerson} onGuess={tapCharacter} mirror={remote} /> : <LessonSlide slide={slide} id={`${deck}/${at}/${picks.join()}`} roles={roles} onPick={tapPerson} />}
       </div>
 
       <div className="teach__side">
-        {remote && !answering && (
+        {remote && (!answering || older) && (
           <p className="issues teach__lost">
-            The screen is not answering.
+            {!answering ? 'The screen is not answering.' : older === 'screen' ? 'The page on the screen has older slides. Reload it there.' : 'This page has older slides than the screen. Reload it.'}
             <button type="button" className="pill micro" onClick={() => placeStore.set('phone')}>
               Show it here
             </button>
@@ -329,8 +345,9 @@ function Tune({ tune }: { tune: NonNullable<WakeScene['tune']> }): ReactNode {
 function useFollowing(deck: DeckId): DeckId | null {
   const enabled = useSettings((s) => s.enabled);
   const { roles } = usePreset();
-  if (deck === 'intro') return 'game';
-  if (deck === 'game' || deck === 'host') return null;
+  const basic = BASICS.findIndex((id) => id === deck);
+  if (basic >= 0) return BASICS[basic + 1] ?? null;
+  if (deck === 'host') return null;
   return roles.slice(roles.indexOf(deck as RoleId) + 1).find((id) => enabled.includes(id)) ?? null;
 }
 

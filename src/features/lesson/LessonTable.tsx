@@ -1,29 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { useSize } from '../../app/hooks';
-import type { Middle, Person, Scene, TableView } from '../../game/lessons';
+import type { Middle, Person, TableView } from '../../game/lessons';
 import { isEvilTeam, roleName, teamOf } from '../../game/roles';
+import type { Team } from '../../game/types';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { SeatRing } from '../../ui/SeatRing';
-
-type TableScene = Extract<Scene, { kind: 'table' }>;
-
-/** Which moment of the scene is up. Starts from the beginning whenever `id` changes. */
-export function useMoment(scene: TableScene, id: string): TableView {
-  const [at, setAt] = useState(0);
-  const [was, setWas] = useState(id);
-  if (was !== id) {
-    setWas(id);
-    setAt(0);
-  }
-  const count = scene.views.length;
-  const { ms, loop } = scene;
-  useEffect(() => {
-    if (count < 2) return;
-    const timer = setInterval(() => setAt((n) => (loop ? (n + 1) % count : Math.min(n + 1, count - 1))), ms);
-    return () => clearInterval(timer);
-  }, [id, count, ms, loop]);
-  return scene.views[was === id ? Math.min(at, count - 1) : 0]!;
-}
 
 /** A longer headline gives the table another place on the slide. It moves there with the people round it, instead of jumping. */
 function useGlide(ref: RefObject<HTMLElement | null>): void {
@@ -40,7 +21,7 @@ function useGlide(ref: RefObject<HTMLElement | null>): void {
     const before = last.current;
     last.current = now;
     if (!before || (before.x === now.x && before.y === now.y) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    element.animate([{ transform: `translate(${before.x - now.x}px, ${before.y - now.y}px)` }, { transform: 'none' }], { duration: 800, easing: 'cubic-bezier(0.2, 0.75, 0.15, 1)' });
+    element.animate([{ transform: `translate(${before.x - now.x}px, ${before.y - now.y}px)` }, { transform: 'none' }], { duration: 400, easing: 'cubic-bezier(0.2, 0.75, 0.15, 1)' });
   });
 }
 
@@ -51,10 +32,9 @@ export function LessonTable({ view, onPick, blocked = [] }: { view: TableView; o
   // Neither tall nor wide: people are close to the middle from every side, and give it some room.
   const square = ring.width > ring.height * 0.85 && ring.width < ring.height * 1.7;
   useGlide(ref);
-  const faces = new Map(view.people.map((p) => [p.id, p.face]));
   const evil = (id: string) => {
-    const face = faces.get(id);
-    return face ? isEvilTeam(teamOf(face)) : false;
+    const team = teamFor(view.people.find((p) => p.id === id));
+    return team !== undefined && isEvilTeam(team);
   };
   return (
     <div className="ltable" ref={ref} data-open={view.people.length % 2 === 1 ? '' : undefined}>
@@ -90,10 +70,12 @@ export function LessonTable({ view, onPick, blocked = [] }: { view: TableView; o
   );
 }
 
+const teamFor = (p: Person | undefined): Team | undefined => (p?.face ? teamOf(p.face) : p?.team);
+
 const state = (p: Person, x: number) => ({
   // Hands and voices are on the side that faces the table, where there is room.
   'data-side': x > 1 ? 'right' : x < -1 ? 'left' : undefined,
-  'data-team': p.face ? teamOf(p.face) : p.team,
+  'data-team': teamFor(p),
   'data-eyes': p.eyes,
   'data-lit': p.lit ? '' : undefined,
   'data-dead': p.dead ? '' : undefined,
@@ -101,18 +83,23 @@ const state = (p: Person, x: number) => ({
 });
 
 function Face({ person }: { person: Person }) {
-  const { face, name, eyes, badge, hand, talks } = person;
+  const { face, figure, also, name, eyes, badge, hand, talks } = person;
   return (
     <>
       <span className="who__oval">
         {/* A new face turns over like a card. */}
-        <span className="who__face" key={face ?? '?'}>
-          {face ? <RoleIcon role={face} line={4} label={roleName(face)} /> : <b className="numeral">?</b>}
+        <span className="who__face" key={face ?? figure ?? '?'}>
+          {face ? <RoleIcon role={face} line={4} label={roleName(face)} /> : figure ? <Icon name={figure} line={4.4} /> : <b className="numeral">?</b>}
         </span>
       </span>
       {eyes && (
         <i className="who__eyes" key={eyes}>
           <Icon name={eyes === 'open' ? 'eye' : 'eye-closed'} line={8} />
+        </i>
+      )}
+      {also && (
+        <i className="who__also" data-team={teamOf(also)}>
+          <RoleIcon role={also} line={6} label={roleName(also)} />
         </i>
       )}
       {badge && (

@@ -1,6 +1,6 @@
-import { createStore, gameStore, settingsStore } from '../../app/store';
+import { createStore, currentPreset, gameStore, settingsStore } from '../../app/store';
 import type { ShowCard } from '../../game/cards';
-import { canPlay, isDeck, slidesOf, type Chair, type DeckId, type Lesson, type Play, type Slide } from '../../game/lessons';
+import { BASICS, canPlay, isDeck, slidesOf, type Chair, type DeckId, type Lesson, type Play, type Slide } from '../../game/lessons';
 import { sample, secureRng } from '../../game/random';
 import type { Game, RoleId, Seat } from '../../game/types';
 
@@ -90,7 +90,8 @@ export function tutorialOnScreen(): { lesson: Lesson | null; night: { game: Game
   if (!lesson || lesson.deck === 'host') return { lesson: null, night: null };
   const { scene } = slideNow(lesson);
   if (scene.kind === 'wake') return { lesson: null, night: { game: scene.game, card: scene.card } };
-  return { lesson: { deck: lesson.deck, at: lesson.at, picks: [...lesson.picks] }, night: null };
+  const general = BASICS.some((id) => id === lesson.deck);
+  return { lesson: { deck: lesson.deck, at: lesson.at, picks: [...lesson.picks], ...(general ? { roles: currentPreset().roles } : {}) }, night: null };
 }
 
 // The remote ------------------------------------------------------------------------------------

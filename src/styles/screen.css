@@ -621,6 +621,16 @@
     opacity: 0;
   }
 }
+/* In a practice night nobody's eyes have to get used to the light, and somebody is waiting to explain what is on the card. */
+.screen[data-practice],
+.screen[data-practice] .town,
+.screen[data-practice] .scene__card {
+  transition-duration: 0.4s;
+  animation-duration: 0.4s;
+}
+.screen[data-practice] .marquee__track {
+  animation: none;
+}
 .scene__card > .card {
   --u: min(calc(var(--w) * 0.62), var(--h));
 }

@@ -4,7 +4,7 @@ import { alignmentOf, roleName, roleOf, teamOf, type Role } from '../roles';
 import { alivePlayers } from '../seating';
 import type { RoleId } from '../types';
 import type { Slide } from './scene';
-import { holderOf, look, loop, nameOf, point, roleAt, seatPeople, steps, still, type Cast } from './table';
+import { holderOf, look, nameOf, point, roleAt, seatPeople, still, type Cast } from './table';
 
 /** One line for each character, as short as it can be said. */
 const SHORT: Record<RoleId, string> = {
@@ -154,10 +154,7 @@ const soldier: Show = () => {
       id: 'table-attack',
       title: 'The Demon attacks',
       say: 'At night the Demon chooses the Soldier. The attack does nothing.',
-      scene: steps([
-        look(game, { sky: 'night', awake: [demon], known: ['s0', demon] }),
-        look(game, { sky: 'night', awake: [demon], known: ['s0', demon], lit: ['s0'], badges: { s0: 'shield' }, links: [{ from: demon, to: 's0', kind: 'kill', stopped: true }] }),
-      ]),
+      scene: still(look(game, { sky: 'night', awake: [demon], known: ['s0', demon], lit: ['s0'], badges: { s0: 'shield' }, links: [{ from: demon, to: 's0', kind: 'kill', stopped: true }] })),
     },
     {
       id: 'table-morning',
@@ -175,8 +172,6 @@ const mayor: Show = () => {
   const other = holderOf(game, 'chef');
   const end = seatPeople(cast);
   for (const id of ['s1', 's3', 's4', 's6']) killSeat(end, id);
-  const after = seatPeople(cast);
-  killSeat(after, other);
   const alive = alivePlayers(end).map((s) => s.id);
   return [
     {
@@ -195,11 +190,7 @@ const mayor: Show = () => {
       id: 'table-night',
       title: 'At night, often lucky',
       say: `When the Demon attacks the Mayor, I may let somebody else die instead. Here it is ${nameOf(game, other)}.`,
-      scene: steps([
-        look(game, { sky: 'night', awake: [demon], known: ['s0', demon], lit: ['s0'], links: [{ from: demon, to: 's0', kind: 'kill', stopped: true }] }),
-        look(game, { sky: 'night', awake: [demon], known: ['s0', demon], lit: [other], links: [{ from: demon, to: 's0', kind: 'kill', stopped: true }, { from: 's0', to: other, kind: 'kill' }] }),
-        look(after, { sky: 'day', known: ['s0', demon], lit: [other], middle: { icon: 'sun' } }),
-      ], 1700),
+      scene: still(look(game, { sky: 'night', awake: [demon], known: ['s0', demon], lit: [other], links: [{ from: demon, to: 's0', kind: 'kill', stopped: true }, { from: 's0', to: other, kind: 'kill' }] })),
     },
   ];
 };
@@ -211,7 +202,7 @@ const recluse: Show = () => {
       id: 'table-looks',
       title: 'Good, but may look evil',
       say: 'The Recluse is on the good team. But when somebody checks them, I may let them look like a Minion or the Demon.',
-      scene: loop([look(game, { sky: 'day', known: ['s0'], lit: ['s0'] }), look(game, { sky: 'day', known: ['s0'], as: { s0: 'imp' }, lit: ['s0'] })]),
+      scene: still(look(game, { sky: 'day', known: ['s0'], also: { s0: 'imp' }, lit: ['s0'] })),
     },
   ];
 };
@@ -222,13 +213,14 @@ const saint: Show = () => {
   const after = seatPeople(cast);
   after.stage = 'day';
   execute(after, 's0', 'vote');
-  const voters = ['s1', 's2', 's4', 's5'];
+  // Not the two at the bottom, whose hands would be up in the number.
+  const voters = ['s1', 's2', 's5', 's6'];
   return [
     {
       id: 'table-vote',
       title: 'The town votes them out',
       say: 'The Saint says who they are, but nobody believes them.',
-      scene: steps([look(game, { sky: 'day', known: ['s0'], lit: ['s0'] }), ...voters.map((_, i) => look(game, { sky: 'day', known: ['s0'], lit: ['s0'], up: voters.slice(0, i + 1), middle: { number: i + 1, word: 'of 4' } }))], 600),
+      scene: still(look(game, { sky: 'day', known: ['s0'], lit: ['s0'], up: voters, middle: { number: 4, word: 'votes' } })),
     },
     {
       id: 'table-end',
@@ -248,7 +240,7 @@ const baron: Show = () => {
       id: 'table-swap',
       title: 'Two more Outsiders',
       say: 'This happens before the game begins, while I choose the characters. There are fewer helpers and more trouble for the good team.',
-      scene: loop([look(without, { sky: 'day' }), look(without, { sky: 'day', as: added, lit: changed })]),
+      scene: still(look(without, { sky: 'day', as: added, lit: changed })),
     },
     {
       id: 'table-count',
@@ -271,12 +263,14 @@ const grandmother: Show = () => {
     {
       id: 'table-family',
       title: 'Two who belong together',
-      say: 'The Grandmother knows one good player for certain. If the Demon kills that player, the Grandmother dies as well.',
-      scene: steps([
-        look(game, { sky: 'night', awake: [demon], known: ['s0', child, demon], lit: ['s0', child], links: [{ from: 's0', to: child, kind: 'bond' }] }),
-        look(game, { sky: 'night', awake: [demon], known: ['s0', child, demon], lit: [child], links: [{ from: demon, to: child, kind: 'kill' }] }),
-        look(after, { sky: 'day', known: ['s0', child, demon], lit: ['s0', child], middle: { icon: 'sun' } }),
-      ], 1700),
+      say: 'The Grandmother knows one good player for certain: their grandchild. The two can trust each other from the first day on.',
+      scene: still(look(game, { sky: 'day', known: ['s0', child], lit: ['s0', child], links: [{ from: 's0', to: child, kind: 'bond' }] })),
+    },
+    {
+      id: 'table-both',
+      title: 'They die together',
+      say: 'If the Demon kills the grandchild, the Grandmother dies as well. If the grandchild is executed, the Grandmother lives.',
+      scene: still(look(after, { sky: 'night', awake: [demon], known: ['s0', child, demon], lit: ['s0', child], links: [{ from: demon, to: child, kind: 'kill' }] })),
     },
   ];
 };
@@ -285,7 +279,7 @@ const gossip: Show = () => {
   const cast: Cast = ['gossip', 'exorcist', 'fool', 'po', 'assassin', 'tinker', 'innkeeper'];
   const game = seatPeople(cast);
   const after = seatPeople(cast);
-  const [victim, demon] = [holderOf(game, 'exorcist'), holderOf(game, 'po')];
+  const victim = holderOf(game, 'exorcist');
   killSeat(after, victim);
   return [
     {
@@ -298,7 +292,7 @@ const gossip: Show = () => {
       id: 'table-true',
       title: 'True? Then somebody dies',
       say: 'If it was true, somebody dies that night, whatever the Demon does. I decide who. If it was not true, nothing happens.',
-      scene: steps([look(game, { sky: 'night', awake: [demon], known: ['s0', demon] }), look(after, { sky: 'day', known: ['s0', demon], lit: [victim], middle: { icon: 'sun' } })]),
+      scene: still(look(after, { sky: 'day', known: ['s0'], lit: [victim], middle: { icon: 'sun' } })),
     },
   ];
 };
@@ -347,24 +341,25 @@ const tealady: Show = () => {
 };
 
 const pacifist: Show = () => {
-  const cast: Cast = ['pacifist', 'courtier', 'exorcist', 'po', 'fool', 'godfather', 'gossip'];
+  const cast: Cast = ['pacifist', 'po', 'exorcist', 'courtier', 'fool', 'godfather', 'gossip'];
   const game = seatPeople(cast);
   const after = seatPeople(cast);
+  const victim = holderOf(game, 'courtier');
   after.stage = 'day';
-  execute(after, 's1', 'vote', true);
-  const voters = ['s2', 's3', 's4', 's5'];
+  execute(after, victim, 'vote', true);
+  const voters = ['s1', 's2', 's5', 's6'];
   return [
     {
       id: 'table-vote',
       title: 'A good player is executed',
       say: 'The town has made a mistake, as it often does.',
-      scene: steps(voters.map((_, i) => look(game, { sky: 'day', known: ['s0', 's1'], lit: ['s1'], up: voters.slice(0, i + 1), middle: { number: i + 1, word: 'of 4' } })), 600),
+      scene: still(look(game, { sky: 'day', known: ['s0', victim], lit: [victim], up: voters, middle: { number: 4, word: 'votes' } })),
     },
     {
       id: 'table-lives',
       title: 'But they may survive',
       say: 'If there is a Pacifist, I may let a good player live. I say that they were executed and are still alive, but not why.',
-      scene: still(look(after, { sky: 'day', known: ['s0', 's1'], lit: ['s1'], badges: { s1: 'shield' } })),
+      scene: still(look(after, { sky: 'day', known: ['s0', victim], lit: [victim], badges: { [victim]: 'shield' } })),
     },
   ];
 };
@@ -380,10 +375,7 @@ const fool: Show = () => {
       id: 'table-once',
       title: 'The first time, they live',
       say: 'Whatever would kill the Fool the first time does nothing. At night nobody is told about it, not even the Fool.',
-      scene: steps([
-        look(game, { sky: 'night', awake: [demon], known: ['s0', demon] }),
-        look(game, { sky: 'night', awake: [demon], known: ['s0', demon], lit: ['s0'], badges: { s0: 'shield' }, links: [{ from: demon, to: 's0', kind: 'kill', stopped: true }] }),
-      ]),
+      scene: still(look(game, { sky: 'night', awake: [demon], known: ['s0', demon], lit: ['s0'], badges: { s0: 'shield' }, links: [{ from: demon, to: 's0', kind: 'kill', stopped: true }] })),
     },
     {
       id: 'table-twice',
@@ -396,7 +388,6 @@ const fool: Show = () => {
 
 const tinker: Show = () => {
   const cast: Cast = ['tinker', 'courtier', 'exorcist', 'po', 'chambermaid', 'godfather', 'gossip'];
-  const game = seatPeople(cast);
   const after = seatPeople(cast);
   killSeat(after, 's0');
   return [
@@ -404,7 +395,7 @@ const tinker: Show = () => {
       id: 'table-gone',
       title: 'Alive, and suddenly dead',
       say: 'I may let the Tinker die at any moment, by day or by night. Nobody did it, and it means nothing.',
-      scene: steps([look(game, { sky: 'day', known: ['s0'], lit: ['s0'] }), look(after, { sky: 'day', known: ['s0'], lit: ['s0'], middle: { icon: 'help' } })]),
+      scene: still(look(after, { sky: 'day', known: ['s0'], lit: ['s0'], middle: { icon: 'help' } })),
     },
   ];
 };
@@ -521,7 +512,7 @@ const boffin: Show = () => {
       id: 'table-both',
       title: 'The Demon can do more',
       say: 'On top of killing, the Demon has the ability of a good character that nobody has. Here it is the Empath.',
-      scene: loop([look(game, { sky: 'night', awake: ['s0', demon], known: ['s0', demon], lit: [demon] }), look(game, { sky: 'night', awake: ['s0', demon], known: ['s0', demon], as: { [demon]: 'empath' }, lit: [demon] })]),
+      scene: still(look(game, { sky: 'night', awake: ['s0', demon], known: ['s0', demon], also: { [demon]: 'empath' }, lit: [demon], links: [{ from: 's0', to: demon, kind: 'bond' }] })),
     },
     {
       id: 'table-over',
@@ -539,7 +530,7 @@ const marionette: Show = () => {
       id: 'table-thinks',
       title: 'They think they are good',
       say: 'The Marionette is given a good character, here the Empath, and believes it. Really they are a Minion, and nothing they do works.',
-      scene: loop([look(game, { sky: 'day', known: ['s0'], as: { s0: 'empath' }, lit: ['s0'] }), look(game, { sky: 'day', known: ['s0'], lit: ['s0'] })]),
+      scene: still(look(game, { sky: 'day', known: ['s0'], also: { s0: 'empath' }, lit: ['s0'] })),
     },
     {
       id: 'table-knows',

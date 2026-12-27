@@ -1,234 +1,260 @@
+import { execute } from '../day';
 import { killSeat } from '../effects';
 import type { Slide } from './scene';
-import { darkLoop, holderOf, idsOf, look, loop, point, seatPeople, steps, still } from './table';
+import { WOLVES, holderOf, look, point, seatPeople, still, village, type Cast } from './table';
 
-/** For people who have never played. In this order, and about as much as anybody can take in before the first game. */
+/** For anybody who has never played a game of this kind. Wolves and villagers, and nothing yet about ours. */
+export function deduction(): Slide[] {
+  return [
+    {
+      id: 'games',
+      title: 'Do you know one of these?',
+      line: 'They share one idea',
+      say: 'Has anybody played one of these, or watched it on TV? They all work the same way: somebody at the table is secretly against you, and you have to find out who.',
+      scene: { kind: 'picture', picture: 'games' },
+    },
+    {
+      id: 'table-sides',
+      title: 'A few against the many',
+      line: 'Only the few know',
+      say: 'Everybody gets a secret role. Most are villagers, who know nothing about each other. A few are wolves. They know each other, and pretend to be villagers.',
+      scene: still(village({ sky: 'night', lit: WOLVES, links: [{ from: WOLVES[0]!, to: WOLVES[1]!, kind: 'bond' }] })),
+    },
+    {
+      id: 'table-night',
+      title: 'At night, the wolves strike',
+      line: 'Everybody else is asleep',
+      say: 'At night everybody closes their eyes. Then only the wolves open theirs, and without a word they agree on somebody to kill.',
+      scene: still(village({ sky: 'night', awake: WOLVES, lit: ['s0'], links: WOLVES.map((from) => ({ from, to: 's0', kind: 'kill' })) })),
+    },
+    {
+      id: 'table-day',
+      title: 'By day, everybody talks',
+      line: 'And somebody is lying',
+      say: 'In the morning one of you is out. Now you talk it over: who was it? The wolves talk as well, and try to make you suspect the wrong person.',
+      scene: still(village({ sky: 'day', dead: ['s0'], talk: ['s1', 's2', 's4', 's7'] })),
+    },
+    {
+      id: 'table-vote',
+      title: 'Then you vote somebody out',
+      line: 'Right or wrong',
+      say: 'When you have talked enough, you vote one player out of the game. With luck it is a wolf. Quite often it is not. Then the next night begins.',
+      scene: still(village({ sky: 'day', dead: ['s0'], lit: ['s2'], up: ['s1', 's3', 's5', 's7'] })),
+    },
+    {
+      id: 'ending',
+      title: 'Until one side has won',
+      say: 'The villagers win once all the wolves are out. The wolves win as soon as there are as many of them as of the others, because then nobody can vote them out any more.',
+      scene: { kind: 'picture', picture: 'ending' },
+    },
+  ];
+}
+
+// What each side is after, word for word the same wherever it is said ------------------------------
+
+const goodGoal = (say: string): Slide => {
+  const table = seatPeople(['imp', 'monk', 'chef', 'empath', 'poisoner', 'virgin', 'saint']);
+  const demon = holderOf(table, 'imp');
+  table.stage = 'day';
+  execute(table, demon, 'vote', false);
+  return {
+    id: 'table-good',
+    title: 'Good wins if the Demon dies',
+    line: 'So vote to execute them',
+    team: 'townsfolk',
+    say,
+    scene: still(look(table, { sky: 'day', known: [demon], lit: [demon], up: ['s1', 's2', 's5', 's6'], middle: { icon: 'blade' } })),
+  };
+};
+
+const evilGoal = (say: string): Slide => {
+  const table = seatPeople(['imp', 'empath', 'chef', 'virgin', 'saint', 'monk', 'mayor']);
+  for (const id of ['s1', 's2', 's3', 's5', 's6']) killSeat(table, id);
+  return {
+    id: 'table-evil',
+    title: 'Evil wins when two are left',
+    line: 'The Demon and one other',
+    team: 'demon',
+    say,
+    scene: still(look(table, { sky: 'night', known: ['s0'], lit: ['s0'] })),
+  };
+};
+
+/** For people who have never played this one: what is different, who is on which side, and how each side wins. */
 export function introduction(): Slide[] {
-  // All seven good ones are Townsfolk. A second shade of blue would only raise a question that comes later.
-  const many = seatPeople(['chef', 'poisoner', 'empath', 'monk', 'imp', 'virgin', 'soldier', 'spy', 'mayor', 'slayer']);
-  const evil = ['s1', 's4', 's7'];
-  const bonds = [
-    { from: 's1', to: 's4', kind: 'bond' },
-    { from: 's4', to: 's7', kind: 'bond' },
-    { from: 's7', to: 's1', kind: 'bond' },
-  ] as const;
-
   return [
     {
       id: 'similar',
       title: 'Like Werewolf. Like Mafia.',
-      say: 'Who has played Werewolf or Mafia? Then you know half of this already: secret roles, a killer among us, and a vote every day.',
+      say: 'This works like Werewolf or Mafia: secret roles, somebody who kills at night, and a vote every day. But two things are different.',
       scene: { kind: 'picture', picture: 'similar' },
     },
     {
       id: 'everyone',
       title: 'But here, everyone plays',
-      say: 'There are no plain villagers. Every one of you gets a character with an ability of its own. And if you die, you are still in the game: you keep talking, and you can still vote once more.',
+      say: 'There are no plain villagers. Every one of you has a character with an ability of its own. And if you die, you are still in the game: you keep talking, and you can still vote.',
       scene: { kind: 'picture', picture: 'everyone' },
-    },
-    // One thing at a time: first the few who are connected, and then the many who are not.
-    {
-      id: 'evil-knows',
-      title: 'Evil knows each other',
-      say: 'There are two teams, good and evil. Only a few of you are evil, and they know each other from the first night.',
-      scene: steps(
-        [
-          look(many, { sky: 'night', awake: [], known: [], line: { text: 'Two teams, good and evil' } }),
-          look(many, { sky: 'night', awake: evil, known: evil, lit: evil, links: [...bonds], line: { text: 'Only a few, but a team', team: 'demon' }, middle: { number: 3, team: 'demon' } }),
-        ],
-        2400,
-      ),
-    },
-    {
-      id: 'good-many',
-      title: 'Good is the majority',
-      line: 'But they know nobody',
-      team: 'townsfolk',
-      say: 'Most of you are good. But you do not know who else is, so anybody who says that they are on your side may be lying.',
-      scene: still(look(many, { sky: 'night', awake: [], known: [], teams: true, lit: idsOf(many).filter((id) => !evil.includes(id)), middle: { number: 7, team: 'townsfolk' } })),
-    },
-    {
-      id: 'kinds',
-      title: 'Four kinds of characters',
-      say: 'Good players are Townsfolk, who have helpful abilities, or Outsiders, who make life harder for their own team. Evil players are Minions, who help the Demon, and the Demon, who kills at night.',
-      scene: { kind: 'picture', picture: 'kinds' },
     },
     {
       id: 'good',
-      title: 'Vote, and execute the Demon',
-      line: 'The goal of good',
+      title: 'The good side',
+      line: 'They have to find the Demon',
       team: 'townsfolk',
-      say: 'If you are good, talk to each other, find out who the Demon is, and vote to execute them. When the Demon dies, good wins.',
-      scene: goodWins(),
+      say: 'Townsfolk and Outsiders are the good side. Townsfolk have abilities that help. Outsiders are good as well, but their abilities get in the way. They win together.',
+      scene: { kind: 'picture', picture: 'good' },
     },
+    goodGoal('There is a Demon among you. Talk to each other, find out who it is, and vote to execute them. As soon as the Demon is dead, good wins.'),
     {
       id: 'evil',
-      title: 'Kill until two are left',
-      line: 'The goal of evil',
+      title: 'The evil side',
+      line: 'They have to hide the Demon',
       team: 'demon',
-      say: 'If you are evil, stay hidden. The Demon kills almost every night, and the town executes the wrong people by day. When only two players are alive, the Demon and one other, evil wins.',
-      scene: evilWins(),
+      say: 'Minions and the Demon are the evil side. The Demon kills at night. The Minions have abilities that help the Demon, and they lie for them. They win together, too.',
+      scene: { kind: 'picture', picture: 'evil' },
+    },
+    evilGoal('If only two players are still alive and the Demon is one of them, evil wins. So every wrong execution brings them closer.'),
+  ];
+}
+
+/** The four types of characters: all at once, and then one after the other. */
+export function characterTypes(): Slide[] {
+  return [
+    {
+      id: 'kinds',
+      title: 'Four types of characters',
+      say: 'Every character belongs to one of four types. Townsfolk and Outsiders are good. Minions and Demons are evil. So your type already tells you which side you are on.',
+      scene: { kind: 'picture', picture: 'kinds' },
+    },
+    {
+      id: 'townsfolk',
+      title: 'Townsfolk',
+      line: 'Good, with a helpful ability',
+      team: 'townsfolk',
+      say: 'Most of you are Townsfolk. Some learn something at night, some protect others, and a few can strike themselves. Share what you know, but think about who is listening.',
+      scene: { kind: 'picture', picture: 'townsfolk' },
+    },
+    {
+      id: 'outsider',
+      title: 'Outsiders',
+      line: 'Good, but a burden',
+      team: 'outsider',
+      say: 'Outsiders are on the good side, too. But their ability makes things harder for their own team. There are never many of them, and in some games there are none.',
+      scene: { kind: 'picture', picture: 'outsider' },
+    },
+    {
+      id: 'minion',
+      title: 'Minions',
+      line: 'Evil, and helping the Demon',
+      team: 'minion',
+      say: 'Minions are evil, and know who the Demon is. Each has an ability that helps the Demon, and all of them lie. If one is executed, so what? The Demon is still there.',
+      scene: { kind: 'picture', picture: 'minion' },
+    },
+    {
+      id: 'demon',
+      title: 'The Demon',
+      line: 'Evil, and the one to find',
+      team: 'demon',
+      say: 'There is one Demon, and everything is about them. They kill almost every night, and pretend to be good by day. When they die, good wins. If they last until two are left, evil wins.',
+      scene: { kind: 'picture', picture: 'demon' },
     },
   ];
 }
 
-function goodWins() {
-  const cast = ['empath', 'monk', 'chef', 'imp', 'poisoner', 'virgin', 'saint'] as const;
-  const before = seatPeople(cast);
-  const demon = holderOf(before, 'imp');
-  const after = seatPeople(cast);
-  killSeat(after, demon);
-  const voters = ['s5', 's6', 's0', 's1'];
-  return loop(
-    [
-      look(before, { sky: 'day', known: [], talk: ['s0', 's2'] }),
-      look(before, { sky: 'day', known: [], lit: [demon], links: point('s0', demon) }),
-      ...voters.map((_, i) => look(before, { sky: 'day', known: [], lit: [demon], up: voters.slice(0, i + 1), middle: { number: i + 1 } })),
-      look(after, { sky: 'day', known: [demon], lit: [demon], badges: { [demon]: 'blade' }, middle: { word: 'Good wins', team: 'townsfolk' } }),
-      look(after, { sky: 'day', known: [demon], lit: [demon], badges: { [demon]: 'blade' }, middle: { word: 'Good wins', team: 'townsfolk' } }),
-      look(after, { sky: 'day', known: [demon], lit: [demon], badges: { [demon]: 'blade' }, middle: { word: 'Good wins', team: 'townsfolk' } }),
-    ],
-    1100,
-  );
-}
-
-function evilWins() {
-  const cast = ['imp', 'empath', 'chef', 'virgin', 'saint', 'monk', 'mayor'] as const;
-  const views = [];
-  const game = seatPeople(cast);
-  views.push(look(game, { sky: 'day', known: [], middle: { number: 7 } }));
-  for (const [i, id] of ['s2', 's5', 's3', 's6', 's1'].entries()) {
-    const byNight = i % 2 === 0;
-    views.push(look(game, byNight ? { sky: 'night', awake: ['s0'], known: ['s0'], lit: [id], links: [{ from: 's0', to: id, kind: 'kill' }] } : { sky: 'day', known: [], lit: [id], badges: { [id]: 'blade' } }));
-    killSeat(game, id);
-    views.push(look(game, { sky: byNight ? 'night' : 'day', known: [], ...(byNight ? { awake: [] } : {}), middle: { number: 6 - i } }));
-  }
-  const end = look(game, { sky: 'night', awake: ['s0'], known: ['s0'], lit: ['s0'], middle: { word: 'Evil wins', team: 'demon' } });
-  return darkLoop([...views, end, end, end], 1150);
-}
-
-/** What happens in a game, in the order it happens. */
+/** What somebody at the table has to do, step by step, with a screen that tells them. */
 export function gameplay(): Slide[] {
-  const table = seatPeople(['empath', 'monk', 'imp', 'chef', 'poisoner', 'virgin', 'saint']);
-  const ids = idsOf(table);
-  const dead = seatPeople(['empath', 'monk', 'imp', 'chef', 'poisoner', 'virgin', 'saint']);
-  killSeat(dead, 's5');
-  const ghosts = seatPeople(['empath', 'monk', 'imp', 'chef', 'poisoner', 'virgin', 'saint']);
-  for (const id of ['s1', 's5']) killSeat(ghosts, id);
-  const voters = ['s4', 's5', 's6', 's0'];
+  const cast: Cast = ['empath', 'monk', 'chef', 'imp', 'poisoner', 'virgin', 'saint'];
+  const without = (...dead: string[]) => {
+    const game = seatPeople(cast);
+    for (const id of dead) killSeat(game, id);
+    return game;
+  };
 
   return [
     {
-      id: 'secret',
-      title: 'Your character is a secret',
-      say: 'You will see your character once. Never show it to anybody. But you may say whatever you like about it, true or not.',
-      scene: { kind: 'picture', picture: 'secret' },
+      id: 'join',
+      title: 'First, see who you are',
+      line: 'And keep it a secret',
+      say: 'Scan the code with your phone, tap your name, and read your character. Do not show it to anybody. If you have no phone with you, I show you your character myself.',
+      scene: { kind: 'picture', picture: 'join' },
     },
     {
-      id: 'cycle',
-      title: 'Night, day, and again',
-      say: 'The game goes from night to day and back, until one team has won.',
-      scene: { kind: 'picture', picture: 'cycle' },
+      id: 'sleep',
+      title: 'Night: close your eyes',
+      line: 'Not a word, no peeking',
+      say: 'When the screen says so, close your eyes and be quiet. Keep them closed until I tap your shoulder, or until I wish everybody a good morning.',
+      scene: { kind: 'picture', picture: 'sleep', sky: 'night' },
     },
     {
-      id: 'table-night',
-      title: 'At night, some wake up',
-      line: 'Point. Never speak.',
-      say: 'At night everybody closes their eyes. I wake some of you, one at a time. You see something, or you point at somebody. No sounds, please.',
-      scene: loop(
-        [
-          look(table, { sky: 'night', awake: [], known: [] }),
-          look(table, { sky: 'night', awake: ['s0'], known: ['s0'], lit: ['s0'], links: point('s0', 's1', 's6'), middle: { number: 1 } }),
-          look(table, { sky: 'night', awake: [], known: [] }),
-          look(table, { sky: 'night', awake: ['s4'], known: ['s4'], lit: ['s4'], links: point('s4', 's1') }),
-        ],
-        2000,
-      ),
+      id: 'learn',
+      title: 'Woken? Look at the screen',
+      line: 'Then go back to sleep',
+      say: 'If I tap your shoulder, open your eyes and look at the screen, or at my phone. It tells you something that only you may know. Nod, and close your eyes again.',
+      scene: { kind: 'picture', picture: 'learn', sky: 'night' },
     },
     {
-      id: 'table-morning',
-      title: 'By morning, someone is dead',
-      say: 'The Demon kills at night. When you wake up, I tell you who died, but not who they were.',
-      scene: steps(
-        [
-          look(table, { sky: 'night', awake: ['s2'], known: ['s2'] }),
-          look(table, { sky: 'night', awake: ['s2'], known: ['s2'], lit: ['s5'], links: [{ from: 's2', to: 's5', kind: 'kill' }] }),
-          look(dead, { sky: 'day', known: [], lit: ['s5'], middle: { icon: 'sun' } }),
-        ],
-        1900,
-      ),
+      id: 'point',
+      title: 'Or point at somebody',
+      line: 'Point, but never speak',
+      say: 'Some characters choose a player. Then the screen asks you to point at somebody, and shows whom I understood. Nod if that is right, and close your eyes again.',
+      scene: { kind: 'picture', picture: 'point', sky: 'night' },
+    },
+    {
+      id: 'truth',
+      title: 'What you see may be false',
+      line: 'Nobody will tell you',
+      say: 'If you are drunk or poisoned, your ability does not work, and the screen may show you something wrong. I never tell you. So somebody who is wrong is not always lying.',
+      scene: { kind: 'picture', picture: 'truth', sky: 'night' },
+    },
+    {
+      id: 'morning',
+      title: 'Morning: who has died?',
+      line: 'The screen shows it',
+      say: 'When I wish you a good morning, everybody opens their eyes. The screen shows who died in the night. It does not say who they were, or who did it.',
+      scene: { kind: 'picture', picture: 'morning', sky: 'day' },
     },
     {
       id: 'table-talk',
-      title: 'By day: talk, whisper, lie',
-      say: 'Get up and talk to anyone, in a group or in a corner. Compare what you know. Evil players will lie, and good players sometimes should too.',
-      scene: loop(
-        [
-          look(dead, { sky: 'day', known: [], talk: ['s0', 's3'], links: [{ from: 's0', to: 's3', kind: 'bond' }] }),
-          look(dead, { sky: 'day', known: [], talk: ['s2', 's6'], links: [{ from: 's2', to: 's6', kind: 'bond' }] }),
-          look(dead, { sky: 'day', known: [], talk: ['s1', 's4', 's5'], links: [{ from: 's1', to: 's4', kind: 'bond' }] }),
-        ],
-        1700,
-      ),
+      title: 'Day: talk in private',
+      line: 'Whisper, share, or lie',
+      say: 'Now you have time. Get up and talk in pairs or small groups, wherever you like. Tell them who you are and what you know, or lie about it. Evil players certainly will.',
+      scene: still(look(without('s5'), { sky: 'day', known: [], talk: ['s0', 's1', 's3', 's4'], links: [{ from: 's0', to: 's1', kind: 'bond' }, { from: 's3', to: 's4', kind: 'bond' }] })),
+    },
+    {
+      id: 'table-meet',
+      title: 'Then talk all together',
+      line: 'Back at the table',
+      say: 'When I call, everybody comes back and sits down. Say out loud what you have found out, and ask each other questions. Whose story does not fit?',
+      scene: still(look(without('s5'), { sky: 'day', known: [], talk: ['s0', 's1', 's2', 's3', 's4', 's6'] })),
     },
     {
       id: 'table-nominate',
-      title: 'Nominate who you suspect',
+      title: 'Nominate a suspect',
       line: 'Once a day each',
-      say: 'Later in the day I ask for nominations. Each living player may nominate one person a day, and nobody can be nominated twice on the same day.',
-      scene: loop([look(table, { sky: 'day', known: [] }), look(table, { sky: 'day', known: [], lit: ['s2'], talk: ['s0'], links: point('s0', 's2') }), look(table, { sky: 'day', known: [], lit: ['s2'], talk: ['s0'], links: point('s0', 's2') })], 1500),
+      say: 'Then I ask for nominations. Say out loud whom you want to execute. Everybody who is alive may nominate one player a day, and nobody can be nominated twice on the same day.',
+      scene: still(look(without('s5'), { sky: 'day', known: [], lit: ['s2'], talk: ['s0'], links: point('s0', 's2') })),
     },
     {
       id: 'table-vote',
-      title: 'Half the living must agree',
-      say: 'I point at each of you in turn. Have your hand up when I get to you, if you want this player executed. With seven alive, it takes four votes.',
-      scene: loop(
-        [
-          look(table, { sky: 'day', known: [], lit: ['s2'], middle: { number: 0, word: 'of 4' } }),
-          ...voters.map((_, i) => look(table, { sky: 'day', known: [], lit: ['s2'], up: voters.slice(0, i + 1), middle: { number: i + 1, word: 'of 4' } })),
-          look(table, { sky: 'day', known: [], lit: ['s2'], up: voters, middle: { number: 4, word: 'enough', team: 'demon' } }),
-        ],
-        1000,
-      ),
+      title: 'Raise your hand to vote',
+      line: 'At least half of the living',
+      say: 'I point at each of you in turn. Have your hand up when I get to you, if you want this player executed. With six alive, it takes three votes.',
+      scene: still(look(without('s5'), { sky: 'day', known: [], lit: ['s2'], up: ['s0', 's1', 's6'], middle: { number: 3, word: 'of 6' } })),
     },
     {
       id: 'table-execute',
       title: 'Most votes? Executed.',
       line: 'One a day at most',
-      say: 'At the end of the day, whoever had the most votes is executed. If two are tied, nobody dies. Then the next night begins.',
-      scene: loop(
-        [
-          look(table, { sky: 'day', known: [], lit: ['s3'], badges: { s3: 'blade' } }),
-          look(deadAlso(), { sky: 'day', known: [], lit: ['s3'], badges: { s3: 'blade' } }),
-        ],
-        2600,
-      ),
+      say: 'At the end of the day, whoever has the most votes is executed. If two are tied, nobody is. Then you close your eyes, and the next night begins.',
+      scene: still(look(without('s5', 's2'), { sky: 'day', known: [], lit: ['s2'], badges: { s2: 'blade' } })),
     },
     {
       id: 'table-dead',
-      title: 'The dead vote once more',
-      say: 'When you die, you no longer nominate and your ability is gone. But you keep talking, you win and lose with your team, and you have one last vote for the rest of the game.',
-      scene: loop([look(ghosts, { sky: 'day', known: [], lit: ['s1', 's5'], talk: ['s1', 's5'] }), look(ghosts, { sky: 'day', known: [], lit: ['s5'], up: ['s5'], middle: { number: 1, word: 'last vote' } })], 2200),
+      title: 'Dead? You still play',
+      line: 'Keep talking, vote once more',
+      say: 'When you die, your ability is gone and you no longer nominate. But you keep talking, you win with your team, and you have one last vote for the rest of the game.',
+      scene: still(look(without('s5', 's1'), { sky: 'day', known: [], lit: ['s1', 's5'], talk: ['s1'], up: ['s5'] })),
     },
-    {
-      id: 'table-wrong',
-      title: 'Some information is wrong',
-      line: 'Nobody will tell you',
-      say: 'If you are drunk or poisoned, your ability does not work, and what I show you may be false. I never tell you. So if things do not add up, somebody may be lying, or somebody may be mistaken.',
-      scene: loop(
-        [
-          look(table, { sky: 'night', awake: ['s0'], known: ['s0'], lit: ['s0'], middle: { number: 0 } }),
-          look(table, { sky: 'night', awake: ['s4'], known: ['s0', 's4'], lit: ['s0'], links: point('s4', 's0'), badges: { s0: 'drop' } }),
-          look(table, { sky: 'night', awake: ['s0'], known: ['s0'], lit: ['s0'], weak: ['s0'], badges: { s0: 'drop' }, middle: { number: 2 } }),
-        ],
-        2300,
-      ),
-    },
+    goodGoal('Whatever you do, remember what it is for. If you are good, find the Demon and execute them. When the Demon is dead, good wins.'),
+    evilGoal('And if you are evil, keep the Demon alive until only two players are left. Then evil wins. Any questions?'),
   ];
-
-  function deadAlso() {
-    const game = seatPeople(['empath', 'monk', 'imp', 'chef', 'poisoner', 'virgin', 'saint']);
-    killSeat(game, ids[3]!);
-    return game;
-  }
 }

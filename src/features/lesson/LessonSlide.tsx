@@ -1,54 +1,40 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Pick, Slide, TableView } from '../../game/lessons';
 import { TEAM_LABEL, isEvilTeam, teamOf } from '../../game/roles';
-import type { RoleId, Team } from '../../game/types';
+import { TB_IDS, type RoleId, type Team } from '../../game/types';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { Burst } from '../../ui/Type';
-import { LessonTable, useMoment } from './LessonTable';
-import { Picture, useBeat } from './pictures';
+import { LessonTable } from './LessonTable';
+import { Picture } from './pictures';
 
 interface Props {
   slide: Slide;
-  /** Changes whenever the scene has to start over. */
+  /** Changes with every slide. */
   id: string;
+  /** The characters people are going to play with. Slides about characters show some of them, and no others. */
+  roles?: readonly RoleId[] | undefined;
   /** On the phone, the people who can be chosen are buttons. */
   onPick?: (id: string) => void;
 }
 
 /** One slide, filling whatever it is put in: a television, a phone, or the small preview on the storyteller's remote. */
-export function LessonSlide(props: Props) {
-  const { scene } = props.slide;
-  if (scene.kind === 'table') return <TableSlide {...props} scene={scene} />;
-  return <PictureSlide slide={props.slide} key={props.id} />;
-}
-
-function TableSlide({ slide, id, onPick, scene }: Props & { scene: Extract<Slide['scene'], { kind: 'table' }> }) {
-  const view = useMoment(scene, id);
-  const pick = onPick ? slide.pick : undefined;
+export function LessonSlide({ slide, id, roles, onPick }: Props) {
+  const { title, line, team, scene } = slide;
+  if (scene.kind === 'role') return <Meet {...scene} name={title} key={id} />;
+  if (scene.kind === 'wake') return null;
+  const sky = scene.kind === 'table' ? scene.view.sky : scene.sky;
   return (
-    <Stage title={slide.title} line={view.line ?? (slide.line ? { text: slide.line, team: slide.team } : undefined)} day={view.sky === 'day' && !scene.dark} sky={view.sky}>
-      <LessonTable view={view} {...tap(pick, onPick, view)} />
+    <Stage title={title} line={line ? { text: line, team } : undefined} sky={sky}>
+      {scene.kind === 'table' ? <LessonTable view={scene.view} {...tap(slide.pick, onPick, scene.view)} /> : <Picture id={scene.picture} roles={roles?.length ? roles : TB_IDS} key={id} />}
     </Stage>
   );
 }
 
 const tap = (pick: Pick | undefined, onPick: Props['onPick'], view: TableView) => (pick && onPick ? { onPick, blocked: pick.blocked.filter((id) => view.people.some((p) => p.id === id)) } : {});
 
-function PictureSlide({ slide }: { slide: Slide }) {
-  const beat = useBeat(5000);
-  const { scene } = slide;
-  if (scene.kind === 'role') return <Meet {...scene} name={slide.title} />;
-  if (scene.kind !== 'picture') return null;
+function Stage({ title, line, sky, children }: { title: string; line: { text: string; team: Team | undefined } | undefined; sky: TableView['sky'] | undefined; children: ReactNode }) {
   return (
-    <Stage title={slide.title} line={slide.line ? { text: slide.line } : undefined} day={scene.picture === 'box' || (scene.picture === 'cycle' && beat % 2 === 1)}>
-      <Picture id={scene.picture} beat={beat} />
-    </Stage>
-  );
-}
-
-function Stage({ title, line, day, sky, children }: { title: string; line?: { text: string; team?: Team | undefined } | undefined; day: boolean; sky?: TableView['sky']; children: ReactNode }) {
-  return (
-    <section className="lesson" data-theme={day ? 'day' : 'night'}>
+    <section className="lesson" data-theme={sky === 'day' ? 'day' : 'night'}>
       <div className="lesson__stage">
         {sky && (
           <span className="lesson__sky" data-day={sky === 'day' ? '' : undefined} aria-hidden="true">
@@ -59,7 +45,7 @@ function Stage({ title, line, day, sky, children }: { title: string; line?: { te
         <header className="lesson__words" key={title}>
           <h1 className="display">{title}</h1>
           {line && (
-            <p className="caps" data-team={line.team} key={line.text}>
+            <p className="caps" data-team={line.team}>
               <em>{line.text}</em>
             </p>
           )}

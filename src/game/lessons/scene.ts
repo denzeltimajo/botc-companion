@@ -2,8 +2,9 @@ import type { ShowCard } from '../cards';
 import type { Game, RoleId, Team } from '../types';
 
 /**
- * What a tutorial slide shows. Slides are pictures first: a few words on the slide, and whatever there is to explain in
- * `say`, which only the storyteller sees. Everything here is made up, so a tutorial can never give away a real game.
+ * What a tutorial slide shows: one picture and a few words, and whatever there is to explain in `say`, which only the
+ * storyteller sees. Neither the picture nor the words change while it is up. Somebody is talking about them, and nobody can
+ * explain a slide that has moved on. Everything here is made up, so a tutorial can never give away a real game.
  */
 export interface Slide {
   /** Consecutive slides at the same table keep the table, so people move, fall asleep and die instead of being swapped. */
@@ -35,14 +36,12 @@ export interface Pick {
 }
 
 export type Scene =
-  | { kind: 'picture'; picture: PictureId }
+  /** `sky` is for something that happens by night or by day. */
+  | { kind: 'picture'; picture: PictureId; sky?: TableView['sky'] }
   /** A character by themselves: the shortest way to say what they do, and when they wake up, if they do. */
   | { kind: 'role'; role: RoleId; short: string; when: string | null }
-  /**
-   * Shown one after the other. A loop starts again, anything else stays on the last. `dark` keeps the slide black by day
-   * too: a wall that goes from black to white and back every few seconds hurts the eyes.
-   */
-  | { kind: 'table'; views: TableView[]; ms: number; loop: boolean; dark?: true }
+  /** One moment at a made-up table. */
+  | { kind: 'table'; view: TableView }
   | WakeScene;
 
 /**
@@ -63,13 +62,35 @@ export interface WakeScene {
 /** Small signs next to a player or in the middle of the table. */
 export type Sign = 'shield' | 'drop' | 'blade' | 'sun' | 'moon' | 'help';
 
-export type PictureId = 'similar' | 'everyone' | 'kinds' | 'secret' | 'cycle' | 'button' | 'box' | 'undo';
+export type PictureId =
+  // Other games
+  | 'games'
+  | 'ending'
+  // Introduction and character types
+  | 'similar'
+  | 'everyone'
+  | 'good'
+  | 'evil'
+  | 'kinds'
+  | Team
+  // How to play
+  | 'join'
+  | 'sleep'
+  | 'learn'
+  | 'point'
+  | 'truth'
+  | 'morning'
+  // For the storyteller
+  | 'views'
+  | 'wake'
+  | 'button'
+  | 'day'
+  | 'box'
+  | 'undo';
 
 /** One moment at a made-up table. */
 export interface TableView {
   sky: 'night' | 'day';
-  /** Words for this moment, in place of the slide's own second line. */
-  line?: { text: string; team?: Team };
   people: Person[];
   links: Link[];
   middle?: Middle;
@@ -80,6 +101,10 @@ export interface Person {
   name: string;
   /** The face everybody watching can see. Null is a question mark. */
   face: RoleId | null;
+  /** In a game without characters: just somebody, or one of the wolves. */
+  figure?: 'person' | 'wolf';
+  /** A second, smaller face: whom they look like, think they are, or can act as. */
+  also?: RoleId;
   /** Colors a question mark, when the team is known and the character is not. */
   team?: Team;
   eyes?: 'open' | 'closed';

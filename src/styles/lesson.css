@@ -1,4 +1,8 @@
-/* Tutorials. Every size comes from the slide itself, so a slide looks the same on a television and in a preview. ---- */
+/*
+ * Tutorials. Every size comes from the slide itself, so a slide looks the same on a television and in a preview. A slide is
+ * complete at most half a second after it has come up, delays included, and then it stands still, because somebody is
+ * talking about it. What moves on and on is only breathing: it never brings anything new, and never takes anything away.
+ */
 
 .lesson {
   position: absolute;
@@ -8,11 +12,8 @@
   background: var(--bg);
   color: var(--fg);
   transition:
-    background-color 0.6s,
-    color 0.6s;
-}
-.lesson:has(.pic--cycle) {
-  transition-duration: 1.3s;
+    background-color 0.4s,
+    color 0.4s;
 }
 .lesson__stage {
   --s: min(1cqw, 1.72cqh);
@@ -29,7 +30,7 @@
   gap: calc(var(--s) * 1);
   justify-items: center;
   text-align: center;
-  animation: words-in 0.7s var(--ease) both;
+  animation: words-in 0.4s var(--ease) both;
 }
 .lesson__words .display {
   font-size: calc(var(--s) * 6.7);
@@ -40,9 +41,6 @@
 }
 .lesson__words [data-team] em {
   color: var(--team);
-}
-.lesson__words .caps {
-  animation: words-in 0.5s var(--ease) both;
 }
 @keyframes words-in {
   from {
@@ -86,8 +84,8 @@
   inset: 0;
   margin: auto;
   transition:
-    transform 1s var(--ease),
-    opacity 0.6s;
+    transform 0.45s var(--ease),
+    opacity 0.4s;
 }
 .lesson__sky .icon:last-child,
 .lesson__sky[data-day] .icon:first-child {
@@ -121,7 +119,7 @@
   color: inherit;
 }
 .ltable .ring__seat {
-  transition: transform 0.8s var(--ease);
+  transition: transform 0.45s var(--ease);
 }
 .who__oval {
   position: relative;
@@ -135,16 +133,16 @@
   color: var(--team, var(--fg));
   font-size: calc(var(--t) * 0.56);
   transition:
-    background-color 0.6s,
-    color 0.6s,
-    border-color 0.6s,
-    opacity 0.6s,
-    scale 0.5s var(--ease);
+    background-color 0.4s,
+    color 0.4s,
+    border-color 0.4s,
+    opacity 0.4s,
+    scale 0.4s var(--ease);
 }
 .who__face {
   display: grid;
   place-items: center;
-  animation: turn-over 0.6s var(--ease) both;
+  animation: turn-over 0.4s var(--ease) both;
 }
 .who__face .numeral {
   font-size: 0.86em;
@@ -180,7 +178,7 @@
   background: var(--fg);
   box-shadow: 0 0 0 max(1.5px, calc(var(--t) * 0.022)) var(--bg);
   rotate: -52deg;
-  animation: strike 0.4s 0.15s ease-out both;
+  animation: strike 0.3s 0.1s ease-out both;
 }
 .who[data-lit][data-dead] .who__oval {
   opacity: 0.85;
@@ -205,7 +203,7 @@
   font-size: calc(var(--label-height) * 0.72);
   line-height: 1.18;
   font-weight: 600;
-  transition: background-color 0.6s;
+  transition: background-color 0.4s;
 }
 .who[data-dead] .who__name {
   opacity: 0.6;
@@ -225,8 +223,8 @@
   background: var(--bg);
   font-size: calc(var(--t) * 0.34);
   color: var(--dim);
-  transition: background-color 0.6s;
-  animation: blink 0.5s var(--ease) both;
+  transition: background-color 0.4s;
+  animation: blink 0.35s var(--ease) both;
 }
 .who[data-eyes='open'] .who__eyes {
   color: var(--pale);
@@ -245,13 +243,26 @@
   background: var(--fg);
   color: var(--bg);
   font-size: calc(var(--t) * 0.27);
-  animation: pop 0.5s var(--ease) both;
+  animation: pop 0.4s var(--ease) both;
+}
+/* Whom they look like, think they are, or can act as. */
+.who__also {
+  right: calc(var(--t) * -0.2);
+  top: calc(var(--t) * 0.5);
+  width: calc(var(--t) * 0.46);
+  height: calc(var(--t) * 0.56);
+  border: max(1.2px, calc(var(--t) * 0.022)) solid var(--team);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--team);
+  font-size: calc(var(--t) * 0.33);
+  animation: pop 0.4s var(--ease) both;
 }
 .who__hand,
 .who__talk {
   top: calc(var(--t) * -0.14);
   font-size: calc(var(--t) * 0.52);
-  animation: pop 0.5s var(--ease) both;
+  animation: pop 0.4s var(--ease) both;
 }
 .who__hand {
   right: calc(var(--t) * -0.3);
@@ -332,10 +343,10 @@ button.who[aria-pressed='true'] .who__oval {
 }
 .link > path:first-child {
   stroke-dasharray: 1;
-  animation: draw 0.6s 0.15s ease-out both;
+  animation: draw 0.35s 0.1s ease-out both;
 }
 .ring__tip {
-  animation: fade 0.25s 0.6s both;
+  animation: fade 0.15s 0.3s both;
 }
 .link--kill {
   --tone: var(--blood);
@@ -352,7 +363,7 @@ button.who[aria-pressed='true'] .who__oval {
 }
 .link--stopped > path:first-child {
   stroke-dasharray: 0.035 0.045;
-  animation: fade 0.5s both;
+  animation: fade 0.4s both;
 }
 .link--stopped .ring__tip {
   display: none;
@@ -372,7 +383,7 @@ button.who[aria-pressed='true'] .who__oval {
   justify-items: center;
   gap: calc(var(--m) * 0.06);
   color: var(--team, var(--fg));
-  animation: pop 0.5s var(--ease) both;
+  animation: pop 0.4s var(--ease) both;
 }
 /* With nobody at the bottom, the middle may grow downwards, but never up into the name of whoever sits at the top. */
 .ltable[data-open] .ring__centre {
@@ -430,7 +441,7 @@ button.who[aria-pressed='true'] .who__oval {
   justify-self: center;
   font-size: calc(var(--s) * 38);
   color: var(--team);
-  animation: walk-on 0.9s var(--ease) both;
+  animation: walk-on 0.45s var(--ease) both;
 }
 @keyframes walk-on {
   from {
@@ -445,7 +456,7 @@ button.who[aria-pressed='true'] .who__oval {
   justify-items: start;
 }
 .meet__words > * {
-  animation: words-in 0.7s 0.25s var(--ease) both;
+  animation: words-in 0.4s 0.05s var(--ease) both;
 }
 .meet__words .display {
   font-size: min(calc(var(--s) * 11), calc(var(--s) * 88 / var(--len)));
@@ -461,7 +472,6 @@ button.who[aria-pressed='true'] .who__oval {
 .meet__words .meet__short {
   font-size: calc(var(--s) * 4.6);
   text-wrap: balance;
-  animation-delay: 0.5s;
 }
 .meet__when {
   display: flex;
@@ -492,7 +502,7 @@ button.who[aria-pressed='true'] .who__oval {
     padding-bottom: calc(var(--s) * 2);
   }
   .meet__words .display {
-    font-size: min(calc(var(--s) * 10.4), calc(var(--s) * 98 / var(--len)));
+    font-size: min(calc(var(--s) * 10.4), calc(var(--s) * 90 / var(--len)));
   }
   .meet__words .meet__short {
     font-size: calc(var(--s) * 5);
@@ -502,7 +512,7 @@ button.who[aria-pressed='true'] .who__oval {
   }
 }
 
-/* Pictures ------------------------------------------------------------------------------------ */
+/* Pictures, which arrive as a whole ------------------------------------------------------------ */
 
 .pic {
   position: absolute;
@@ -511,6 +521,7 @@ button.who[aria-pressed='true'] .who__oval {
   align-content: center;
   justify-items: center;
   gap: calc(var(--s) * 3.4);
+  animation: words-in 0.4s var(--ease) both;
 }
 .pic__burst {
   position: absolute;
@@ -538,7 +549,7 @@ button.who[aria-pressed='true'] .who__oval {
   width: calc(var(--s) * 19);
   height: calc(var(--s) * 24);
   font-size: calc(var(--s) * 13);
-  animation: from-left 1s 0.2s var(--ease) both;
+  animation: from-left 0.45s var(--ease) both;
 }
 .trio__side .icon {
   animation: nod 2.2s ease-in-out infinite alternate;
@@ -547,7 +558,7 @@ button.who[aria-pressed='true'] .who__oval {
   animation-name: from-right;
 }
 .trio__side:last-child .icon {
-  animation-delay: -1.1s;
+  animation: nod 2.2s -1.1s ease-in-out infinite alternate;
 }
 .trio__tower {
   position: relative;
@@ -556,9 +567,9 @@ button.who[aria-pressed='true'] .who__oval {
   height: calc(var(--s) * 30);
   margin-inline: calc(var(--s) * -2);
   font-size: calc(var(--s) * 18.6);
-  background: var(--pale) !important;
+  background: var(--pale);
   color: #000;
-  animation: pop 0.8s 0.8s var(--ease) both;
+  animation: pop 0.45s 0.05s var(--ease) both;
 }
 @keyframes from-left {
   from {
@@ -582,13 +593,6 @@ button.who[aria-pressed='true'] .who__oval {
   align-items: center;
   gap: calc(var(--s) * 1.4);
   font-size: calc(var(--s) * 3.4);
-  animation: words-in 0.7s 1.3s var(--ease) both;
-}
-.signs li:nth-child(2) {
-  animation-delay: 1.6s;
-}
-.signs li:nth-child(3) {
-  animation-delay: 1.9s;
 }
 .signs .icon {
   font-size: 1.7em;
@@ -641,7 +645,7 @@ button.who[aria-pressed='true'] .who__oval {
   border-radius: 50%;
   color: var(--team, var(--fg));
   font-size: calc(var(--s) * 7.8);
-  animation: turn-over 0.6s calc(var(--i) * 130ms) var(--ease) both;
+  animation: turn-over 0.3s calc(var(--i) * 40ms) var(--ease) both;
 }
 .faces__side .numeral {
   font-size: 0.8em;
@@ -665,13 +669,13 @@ button.who[aria-pressed='true'] .who__oval {
   left: -8%;
   top: 0;
   font-size: calc(var(--s) * 12);
-  animation: come-and-go 5s ease-in-out infinite;
+  animation: nod 2.2s ease-in-out infinite alternate;
 }
 .spirit__hand {
   right: -8%;
   top: 4%;
   font-size: calc(var(--s) * 13);
-  animation: come-and-go 5s -2.5s ease-in-out infinite;
+  animation: nod 2.2s -1.1s ease-in-out infinite alternate;
 }
 @keyframes hover {
   from {
@@ -679,19 +683,6 @@ button.who[aria-pressed='true'] .who__oval {
   }
   to {
     transform: translateY(5%);
-  }
-}
-@keyframes come-and-go {
-  0%,
-  46%,
-  100% {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-  8%,
-  40% {
-    opacity: 1;
-    transform: none;
   }
 }
 @container lesson (orientation: portrait) {
@@ -739,16 +730,6 @@ button.who[aria-pressed='true'] .who__oval {
   padding: calc(var(--s) * 1.4) calc(var(--s) * 1.4) calc(var(--s) * 1);
   border: max(1.2px, calc(var(--s) * 0.16)) solid var(--team);
   color: var(--team);
-  animation: words-in 0.6s 0.2s var(--ease) both;
-}
-.kind + .kind {
-  animation-delay: 0.7s;
-}
-section + section .kind {
-  animation-delay: 1.2s;
-}
-section + section .kind + .kind {
-  animation-delay: 1.7s;
 }
 .kind .display {
   font-size: calc(var(--s) * 3.9);
@@ -769,8 +750,7 @@ section + section .kind + .kind {
   min-height: 0;
   font-size: calc(var(--s) * 4.8);
 }
-.kind[data-team='outsider'] .kind__faces,
-.kind[data-team='minion'] .kind__faces {
+.kind[data-faces='few'] .kind__faces {
   gap: calc(var(--s) * 1.4);
   font-size: calc(var(--s) * 8.4);
 }
@@ -778,17 +758,8 @@ section + section .kind + .kind {
   background: var(--team);
   color: #000;
 }
-.kind[data-team='demon'] .kind__faces {
+.kind[data-faces='one'] .kind__faces {
   font-size: calc(var(--s) * 17);
-}
-.kind__faces .icon {
-  animation: hover 2.4s ease-in-out infinite alternate;
-}
-.kind__1 {
-  animation-delay: -0.9s !important;
-}
-.kind__2 {
-  animation-delay: -1.7s !important;
 }
 @container lesson (orientation: portrait) {
   .pic--kinds {
@@ -806,185 +777,467 @@ section + section .kind + .kind {
   .kind__faces {
     font-size: calc(var(--s) * 5);
   }
-  .kind[data-team='outsider'] .kind__faces,
-  .kind[data-team='minion'] .kind__faces {
+  .kind[data-faces='few'] .kind__faces {
     gap: calc(var(--s) * 1.2);
     font-size: calc(var(--s) * 8);
   }
 }
 
-.pic--secret {
-  grid-template-columns: 1fr auto 1fr;
-  grid-template-rows: auto auto;
-  gap: calc(var(--s) * 2) calc(var(--s) * 7);
-  align-items: center;
+.pic--games {
+  grid-template-columns: repeat(3, auto);
+  gap: calc(var(--s) * 2);
 }
-.peek {
-  font-size: calc(var(--s) * 13);
-  opacity: 0.45;
-}
-.peek--left {
-  justify-self: end;
-}
-.peek--right {
-  justify-self: start;
-}
-.peek--you {
-  position: relative;
-  grid-column: 2;
-  width: 1em;
-  height: 0.7em;
-  font-size: calc(var(--s) * 12);
-  opacity: 1;
-  color: var(--pale);
-}
-.peek--you .icon {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-}
-.peek--you .icon:first-child {
-  animation: seen 6s steps(1) infinite;
-}
-.peek--you .icon:last-child {
-  animation: unseen 6s steps(1) infinite;
-}
-@keyframes seen {
-  0%,
-  58%,
-  100% {
-    opacity: 0;
-  }
-  14% {
-    opacity: 1;
-  }
-}
-@keyframes unseen {
-  0%,
-  58%,
-  100% {
-    opacity: 1;
-  }
-  14% {
-    opacity: 0;
-  }
-}
-.flip {
-  perspective: calc(var(--s) * 120);
-  width: calc(var(--s) * 24);
-  height: calc(var(--s) * 32);
-}
-.flip__card {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  animation: flip-over 6s ease-in-out infinite;
-}
-.flip__card > * {
-  position: absolute;
-  inset: 0;
+.pic--games li {
   display: grid;
   align-content: center;
   justify-items: center;
   gap: calc(var(--s) * 1.4);
-  border: max(1.2px, calc(var(--s) * 0.18)) solid var(--pale);
-  background: #000;
-  color: var(--pale);
-  backface-visibility: hidden;
+  width: calc(var(--s) * 28);
+  height: calc(var(--s) * 18);
+  border: max(1.2px, calc(var(--s) * 0.16)) solid currentColor;
+  font-size: calc(var(--s) * 3.5);
+  white-space: nowrap;
 }
-.flip__front {
-  transform: rotateY(180deg);
-}
-.flip__front .icon {
-  font-size: calc(var(--s) * 15);
-}
-.flip__front .display {
-  font-size: calc(var(--s) * 5.4);
-}
-.flip__back {
-  background: var(--pale) !important;
-  color: #000 !important;
-}
-.flip__back .icon {
-  font-size: calc(var(--s) * 13);
-}
-@keyframes flip-over {
-  0%,
-  8%,
-  64%,
-  100% {
-    transform: none;
-  }
-  18%,
-  54% {
-    transform: rotateY(180deg);
-  }
-}
-@container lesson (orientation: portrait) {
-  .pic--secret {
-    gap: calc(var(--s) * 3) calc(var(--s) * 2.4);
-  }
-  .peek {
-    font-size: calc(var(--s) * 10);
-  }
+.pic--games .icon {
+  font-size: calc(var(--s) * 9.4);
 }
 
-.pic--cycle {
-  align-content: center;
-  gap: 0;
+/* Two sides, and who is left on each of them. */
+.pic--ending {
+  grid-template-columns: 1fr 1fr;
+  justify-items: stretch;
+  gap: calc(var(--s) * 3);
 }
-.orbit {
-  width: calc(var(--s) * 66);
-  height: calc(var(--s) * 33);
-  overflow: hidden;
-  border-bottom: max(1.2px, calc(var(--s) * 0.18)) solid currentColor;
+.pic--ending section {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--s) * 1);
+  padding: calc(var(--s) * 3.4) calc(var(--s) * 1.4) calc(var(--s) * 4);
+  border: max(1.2px, calc(var(--s) * 0.18)) solid var(--team);
+  color: var(--team);
+  text-align: center;
 }
-.orbit__disc {
+.pic--ending .display {
+  font-size: calc(var(--s) * 5.6);
+}
+.pic--ending .caps {
+  font-size: calc(var(--s) * 3.4);
+}
+.left {
+  display: flex;
+  gap: calc(var(--s) * 1.3);
+  margin-top: calc(var(--s) * 2.4);
+}
+.left span,
+.room span {
   position: relative;
-  width: calc(var(--s) * 66);
-  height: calc(var(--s) * 66);
-  font-size: calc(var(--s) * 22);
-  transition: transform 1.3s cubic-bezier(0.5, 0, 0.2, 1);
+  display: grid;
+  place-items: center;
+  border: max(1.2px, calc(var(--s) * 0.18)) solid currentColor;
+  border-radius: 50%;
 }
-.orbit__disc .icon {
+.left span {
+  width: calc(var(--s) * 7);
+  height: calc(var(--s) * 9);
+  color: var(--team);
+  font-size: calc(var(--s) * 5);
+}
+.left [data-dead] {
+  opacity: 0.5;
+}
+.left [data-dead]::after,
+.room [data-dead]::after {
+  content: '';
+  position: absolute;
+  width: 122%;
+  height: max(2.5px, calc(var(--s) * 0.5));
+  background: var(--fg);
+  rotate: -52deg;
+}
+
+/* The two types of one side, large. These few faces may float a little. All 22 of them on one slide would be a swarm. */
+.pic--side {
+  grid-template-columns: 1fr 1fr;
+  align-content: stretch;
+  justify-items: stretch;
+  gap: calc(var(--s) * 3);
+  padding-top: calc(var(--s) * 1);
+}
+.pic--side .kind {
+  gap: calc(var(--s) * 1);
+  padding: calc(var(--s) * 2.6) calc(var(--s) * 2) calc(var(--s) * 1.6);
+  justify-items: center;
+  text-align: center;
+}
+.pic--side .kind .display {
+  font-size: calc(var(--s) * 6.6);
+}
+.pic--side .kind .caps {
+  font-size: calc(var(--s) * 3.4);
+}
+/* Three in a row, or two of a type that has fewer. */
+.pic--side .kind .kind__faces {
+  max-width: calc(var(--s) * 33);
+  gap: calc(var(--s) * 1.6) calc(var(--s) * 2.8);
+  font-size: calc(var(--s) * 8.8);
+}
+.pic--side .kind__faces .icon {
+  animation: hover 2.4s var(--beat, 0s) ease-in-out infinite alternate;
+}
+.kind__1 {
+  --beat: -0.9s;
+}
+.kind__2 {
+  --beat: -1.7s;
+}
+.pic--side .kind[data-faces='few'] .kind__faces {
+  max-width: calc(var(--s) * 22);
+  font-size: calc(var(--s) * 9.4);
+}
+.pic--side .kind[data-faces='one'] .kind__faces {
+  font-size: calc(var(--s) * 20);
+}
+
+/* Three of one type, and what they do. */
+.pic--three {
+  grid-template-columns: repeat(var(--n), minmax(0, calc(var(--s) * 31)));
+  justify-content: center;
+  justify-items: stretch;
+  gap: calc(var(--s) * 2.4);
+}
+.pic--three figure {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--s) * 2.4);
+  margin: 0;
+  padding: calc(var(--s) * 3.6) calc(var(--s) * 1) calc(var(--s) * 3.4);
+  border: max(1.2px, calc(var(--s) * 0.18)) solid var(--team);
+  color: var(--team);
+  text-align: center;
+}
+.pic--three .icon {
+  font-size: calc(var(--s) * 15);
+}
+.pic--three figcaption {
+  display: grid;
+  gap: calc(var(--s) * 0.9);
+}
+.pic--three .display {
+  font-size: calc(var(--s) * 4.5);
+}
+.pic--three .caps {
+  font-size: calc(var(--s) * 3);
+}
+.pic--demon {
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--s) * 9);
+  color: var(--team);
+}
+.pic--demon > .icon {
+  font-size: calc(var(--s) * 34);
+}
+.demons {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: calc(var(--s) * 2) calc(var(--s) * 3.4);
+}
+.demons figure {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--s) * 0.8);
+  margin: 0;
+  font-size: calc(var(--s) * 3);
+}
+.demons .icon {
+  font-size: calc(var(--s) * 13);
+}
+.pic--demon .signs {
+  flex-direction: column;
+  gap: calc(var(--s) * 3);
+}
+.pic--demon .signs li {
+  font-size: calc(var(--s) * 4.6);
+}
+
+/* One thing after the other. */
+.pic--steps {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: calc(var(--s) * 3);
+}
+.pic--steps figure {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--s) * 2.6);
+  width: 100%;
+  margin: 0;
+  text-align: center;
+}
+.pic--steps figure + figure::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--s) * -3);
+  top: calc(var(--s) * 11.4);
+  width: calc(var(--s) * 2.2);
+  height: calc(var(--s) * 2.2);
+  border: solid currentColor;
+  border-width: max(1.6px, calc(var(--s) * 0.36)) max(1.6px, calc(var(--s) * 0.36)) 0 0;
+  rotate: 45deg;
+  opacity: 0.6;
+}
+.pic--steps figcaption {
+  font-size: calc(var(--s) * 3.5);
+}
+.step__art {
+  display: grid;
+  place-content: center;
+  place-items: center;
+  height: calc(var(--s) * 25);
+  font-size: calc(var(--s) * 19);
+}
+.step__phone {
+  gap: calc(var(--s) * 1);
+  width: calc(var(--s) * 15.5);
+  border: max(1.6px, calc(var(--s) * 0.4)) solid currentColor;
+  border-radius: calc(var(--s) * 2);
+  font-size: calc(var(--s) * 2.9);
+  text-align: center;
+}
+.step__phone b {
+  width: calc(var(--s) * 11);
+  padding: 0.24em 0 0.28em;
+  border: max(1px, calc(var(--s) * 0.14)) solid currentColor;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.step__phone [data-on] {
+  background: var(--key);
+  border-color: var(--key);
+  color: var(--key-ink);
+}
+.step__phone .icon {
+  font-size: calc(var(--s) * 9);
+}
+.step__phone .display {
+  border: 0;
+  font-size: calc(var(--s) * 3.3);
+}
+
+/* The public screen in the room, and the people in front of it. */
+.pic--watching {
+  gap: calc(var(--s) * 2.6);
+}
+.tv {
+  position: relative;
+  width: calc(var(--s) * 45);
+  height: calc(var(--s) * 25);
+  margin-bottom: calc(var(--s) * 2.4);
+  border: max(1.6px, calc(var(--s) * 0.5)) solid currentColor;
+  border-radius: calc(var(--s) * 1);
+  background: var(--bg);
+  color: var(--fg);
+}
+.tv[data-theme='night'] {
+  color: var(--pale);
+}
+.tv::after {
+  content: '';
   position: absolute;
   left: 50%;
+  bottom: calc(var(--s) * -2.4);
+  width: calc(var(--s) * 15);
+  height: calc(var(--s) * 1.9);
   translate: -50% 0;
+  border: solid currentColor;
+  border-width: 0 0 max(1.6px, calc(var(--s) * 0.5));
+  background: linear-gradient(currentColor, currentColor) center / max(1.6px, calc(var(--s) * 0.5)) 100% no-repeat;
 }
-.orbit__disc .icon:first-child {
-  top: calc(var(--s) * 5);
+.tv__glass {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: calc(var(--s) * 1.4);
+  height: 100%;
+  text-align: center;
 }
-.orbit__disc .icon:last-child {
-  bottom: calc(var(--s) * 5);
-  rotate: 180deg;
+.tv__glass .display {
+  font-size: calc(var(--s) * 5.4);
+  line-height: 0.95;
 }
-.pic--cycle[data-day] .orbit__disc {
-  transform: rotate(180deg);
+.tv__glass .caps {
+  max-width: 15em;
+  font-size: calc(var(--s) * 2.8);
+  text-wrap: balance;
 }
-.orbit__eyes {
+.tv__glass .numeral {
+  font-size: calc(var(--s) * 14);
+}
+.tv__glass .icon {
+  font-size: calc(var(--s) * 7);
+}
+.tv__glass .tv__drop {
+  position: absolute;
+  right: calc(var(--s) * 1.6);
+  top: calc(var(--s) * 1.6);
+  color: var(--minion);
+  font-size: calc(var(--s) * 5.4);
+}
+.tv__ring {
+  position: relative;
+  width: calc(var(--s) * 33);
+  height: calc(var(--s) * 13.6);
+}
+.tv__ring i {
+  --turn: calc(var(--at) * 1turn);
+  position: absolute;
+  left: calc(50% + 44% * sin(var(--turn)));
+  top: calc(50% - 38% * cos(var(--turn)));
+  width: calc(var(--s) * 4.6);
+  height: calc(var(--s) * 3.6);
+  translate: -50% -50%;
+  border: max(1.2px, calc(var(--s) * 0.2)) solid currentColor;
+  border-radius: 50%;
+}
+.tv__ring [data-on] {
+  background: currentColor;
+}
+.room {
   display: flex;
-  gap: calc(var(--s) * 3);
-  padding-top: calc(var(--s) * 2);
-  font-size: calc(var(--s) * 6.4);
+  gap: calc(var(--s) * 2.2);
 }
-.orbit__eyes .icon {
-  animation: blink 0.5s 0.7s var(--ease) both;
+.room span {
+  width: calc(var(--s) * 6.2);
+  height: calc(var(--s) * 7.8);
+  font-size: calc(var(--s) * 4.2);
+}
+.room span:not([data-open]) {
+  opacity: 0.5;
+}
+.room [data-one] {
+  background: var(--pale);
+  border-color: var(--pale);
+  color: #000;
+}
+.room [data-dead] {
+  opacity: 0.55;
+}
+/* Up at the screen. */
+.room .room__hand {
+  position: absolute;
+  top: calc(var(--s) * -5);
+  rotate: -90deg;
+  color: var(--pale);
+  font-size: calc(var(--s) * 4.8);
+}
+
+.pic--truth {
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--s) * 4);
+}
+.pic--truth figure {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--s) * 2.8);
+  margin: 0;
+  text-align: center;
+}
+.pic--truth .tv {
+  width: calc(var(--s) * 38);
+  height: calc(var(--s) * 22);
+}
+.pic--truth figcaption {
+  display: grid;
+  gap: calc(var(--s) * 0.5);
+  font-size: calc(var(--s) * 3.4);
 }
 @container lesson (orientation: portrait) {
-  .orbit,
-  .orbit__disc {
-    width: calc(var(--s) * 52);
+  .pic--games {
+    grid-template-columns: repeat(2, minmax(0, calc(var(--s) * 28)));
+    justify-content: center;
   }
-  .orbit {
-    height: calc(var(--s) * 26);
+  /* Safari's letters are a little wider. */
+  .pic--games li {
+    width: 100%;
+    height: calc(var(--s) * 20);
+    font-size: calc(var(--s) * 3.2);
   }
-  .orbit__disc {
-    height: calc(var(--s) * 52);
+  .pic--ending,
+  .pic--truth {
+    grid-template-columns: 1fr;
   }
-  .orbit__eyes {
-    gap: calc(var(--s) * 1.8);
-    font-size: calc(var(--s) * 5.4);
+  .pic--side {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .pic--three {
+    grid-template-columns: 1fr;
+  }
+  .pic--three figure {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    column-gap: calc(var(--s) * 4);
+    padding: calc(var(--s) * 2.4) calc(var(--s) * 4);
+    text-align: left;
+  }
+  .pic--three .icon {
+    font-size: calc(var(--s) * 13);
+  }
+  .pic--three .caps {
+    font-size: calc(var(--s) * 3.4);
+  }
+  .pic--demon {
+    grid-template-columns: auto;
+    gap: calc(var(--s) * 5);
+  }
+  .pic--steps {
+    grid-template-columns: 1fr;
+    align-items: center;
+    gap: calc(var(--s) * 3.4);
+  }
+  .pic--steps figure {
+    grid-template-columns: calc(var(--s) * 20) minmax(0, 1fr);
+    align-items: center;
+    text-align: left;
+    justify-items: start;
+  }
+  .pic--steps figure + figure::before {
+    left: calc(var(--s) * 9);
+    top: calc(var(--s) * -3.6);
+    rotate: 135deg;
+  }
+  .pic--steps figcaption {
+    font-size: calc(var(--s) * 4.4);
+  }
+  .pic--steps figcaption em {
+    display: block;
+  }
+  .step__art {
+    justify-self: center;
+    height: calc(var(--s) * 19);
+    font-size: calc(var(--s) * 15);
+  }
+  .step__phone {
+    width: calc(var(--s) * 14);
+    height: calc(var(--s) * 20);
+    font-size: calc(var(--s) * 2.6);
+  }
+  .step__phone .icon {
+    font-size: calc(var(--s) * 7.4);
+  }
+  .tv {
+    width: calc(var(--s) * 49);
+    height: calc(var(--s) * 29);
+  }
+  .pic--truth .tv {
+    width: calc(var(--s) * 40);
+    height: calc(var(--s) * 21);
+  }
+  .room {
+    gap: calc(var(--s) * 1.4);
   }
 }
 
@@ -1024,7 +1277,6 @@ section + section .kind + .kind {
   translate: -50% -50%;
   border: max(1.2px, calc(var(--s) * 0.2)) solid currentColor;
   border-radius: 50%;
-  transition: background-color 0.4s;
 }
 .piece__table i[data-awake] {
   background: var(--accent);
@@ -1037,7 +1289,6 @@ section + section .kind + .kind {
   font-size: calc(var(--s) * 3.3);
   line-height: 1.2;
   color: var(--accent);
-  animation: words-in 0.45s var(--ease) both;
 }
 .piece__cue .icon {
   font-size: calc(var(--s) * 5);
@@ -1058,9 +1309,6 @@ section + section .kind + .kind {
 }
 .piece__cta .icon {
   font-size: calc(var(--s) * 7.4);
-}
-.pic--button .piece__cta > * {
-  animation: words-in 0.45s var(--ease) both;
 }
 .piece__box {
   display: grid;
@@ -1086,52 +1334,24 @@ section + section .kind + .kind {
 /* A finger that presses the button, or holds the box. */
 .piece__finger {
   position: absolute;
+  fill: var(--bg);
   font-size: calc(var(--s) * 11);
   rotate: -62deg;
   pointer-events: none;
 }
 .pic--button .piece__finger {
   right: 22%;
-  top: calc(100% - var(--s) * 4);
-  animation: press 2.4s var(--ease) both;
-}
-@keyframes press {
-  0%,
-  30% {
-    transform: translateX(calc(var(--s) * -3));
-  }
-  78% {
-    transform: none;
-  }
-  88% {
-    transform: scale(0.86);
-  }
+  top: calc(100% - var(--s) * 5.4);
 }
 .pic--box .piece__finger {
   right: 5%;
-  top: calc(var(--s) * 9);
-  transition: transform 0.35s var(--ease);
-  transform: translateX(calc(var(--s) * -4));
-}
-.pic--box .piece__finger[data-down] {
-  transform: scale(0.88);
+  top: calc(var(--s) * 10.5);
 }
 .pic--undo {
   row-gap: calc(var(--s) * 6);
 }
 .pic--undo figure > .icon {
   font-size: calc(var(--s) * 20);
-  animation: undo-turn 3.2s var(--ease) infinite;
-}
-@keyframes undo-turn {
-  0%,
-  55%,
-  100% {
-    transform: none;
-  }
-  70% {
-    transform: translateX(-12%) rotate(-16deg);
-  }
 }
 .heldseat {
   position: relative;
@@ -1150,22 +1370,6 @@ section + section .kind + .kind {
   inset: calc(var(--s) * -1.6);
   border: max(1.6px, calc(var(--s) * 0.4)) solid var(--accent);
   border-radius: 50%;
-  animation: held 3.2s var(--ease) infinite;
-}
-@keyframes held {
-  0%,
-  20% {
-    opacity: 0;
-    transform: scale(0.8);
-  }
-  60%,
-  85% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-  }
 }
 @container lesson (orientation: portrait) {
   .piece,
@@ -1215,7 +1419,7 @@ section + section .kind + .kind {
   text-align: left;
 }
 .deck > .icon:first-child {
-  font-size: 54px;
+  font-size: clamp(46px, 14.4vw, 54px);
 }
 .deck > .icon:last-child {
   font-size: 26px;
@@ -1456,7 +1660,7 @@ section + section .kind + .kind {
   }
 }
 
-/* The menu of the public screen lies on top of slides that change from black to paper by themselves. */
+/* The menu of the public screen lies on top of slides that are black or paper. */
 .screen:has(.lesson[data-theme='day']) .screen__menu > .icon-button {
   color: #000;
 }
@@ -1470,7 +1674,7 @@ section + section .kind + .kind {
   padding: 10px;
   background: #000;
   color: var(--pale);
-  animation: glow 0.6s;
+  animation: glow 0.4s;
 }
 .wake > .card {
   --u: min(1cqw, 0.62cqh);

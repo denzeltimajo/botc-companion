@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { go } from '../../app/router';
 import { useEnlarged, useThemeColor, useWakeLock } from '../../app/hooks';
 import { jukebox, videos } from '../../audio';
+import { SLIDES_VERSION } from '../../game/lessons';
 import type { PublicState } from '../../game/publicState';
 import { ROLE_IDS } from '../../game/types';
 import { videoOf } from '../../game/youtube';
@@ -15,7 +16,7 @@ import { Scene, isWords } from './Scene';
 import { useScreenSound } from './useScreenSound';
 import { useSuspense } from './useSuspense';
 
-const describe = (): ScreenInfo => ({ sound: jukebox.ready, tracks: jukebox.tracks(), videos: videos.report(), aspect: innerWidth / Math.max(1, innerHeight), characters: ROLE_IDS.length });
+const describe = (): ScreenInfo => ({ sound: jukebox.ready, tracks: jukebox.tracks(), videos: videos.report(), aspect: innerWidth / Math.max(1, innerHeight), characters: ROLE_IDS.length, slides: SLIDES_VERSION });
 
 /** Scenes lit like the day. Everything else stays black. */
 const isDaylight = (state: PublicState | null): boolean =>
@@ -109,6 +110,7 @@ export function PublicScreen() {
       data-scene={state?.scene ?? 'join'}
       data-video={video.visible ? '' : undefined}
       data-aside={aside ? '' : undefined}
+      data-practice={state?.practice ? '' : undefined}
       data-enlarged={enlarged > 1 ? '' : undefined}
       style={{ '--enlarged': enlarged } as CSSProperties}
     >
