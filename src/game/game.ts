@@ -88,8 +88,10 @@ export function setSeatKind(game: Game, id: string, kind: Seat['kind']): void {
   tidyBag(game);
 }
 
+/** Players trade places. A gap is a spot at the real table where nobody can sit, so every one of them stays exactly where it is. */
 export function shuffleSeats(game: Game, rng: Rng): void {
-  game.seats = shuffle(game.seats, rng);
+  const order = shuffle(players(game), rng);
+  game.seats = game.seats.map((seat) => (seat.kind === 'empty' ? seat : order.shift()!));
 }
 
 // Characters ------------------------------------------------------------------------------------

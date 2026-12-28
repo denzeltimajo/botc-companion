@@ -119,7 +119,7 @@ export function PlayersPage() {
         <Pill icon="gap" onClick={() => add('empty')} disabled={full}>
           Add a gap
         </Pill>
-        <Pill icon="dice" onClick={() => act('Shuffle seats', (g) => shuffleSeats(g, secureRng))} disabled={seats.length < 3}>
+        <Pill icon="dice" onClick={() => act('Shuffle seats', (g) => shuffleSeats(g, secureRng))} disabled={count < 3}>
           Shuffle seats
         </Pill>
       </div>
@@ -129,7 +129,7 @@ export function PlayersPage() {
           <SeatRow key={seat.id} seat={seat} index={i} drag={drag} last={i === seats.length - 1} />
         ))}
       </ol>
-      {seats.length > 0 && <p className="fine dim">Seats run clockwise, as seen from above. A gap is only space between two people: no ability counts it, and the public screen leaves it blank.</p>}
+      {seats.length > 0 && <p className="fine dim">Seats run clockwise, as seen from above. A gap is only space between two people: no ability counts it, the public screen leaves it blank, and shuffling leaves it where it is.</p>}
 
       {seats.length > 0 && (
         <section className="reset">

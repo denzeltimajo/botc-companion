@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { act, drawPool, enabledRoles, gameStore, replaceGame, setControls, undo, useGame, usePracticing, useSettings } from '../../app/store';
 import { useHeld } from '../../app/hooks';
 import { hasNominated, onTheBlock, tallyOf, votesNeeded, votesToBlock, wasNominated } from '../../game/day';
-import { createGame, currentStep, dealBag, dealRest, rematch, startNight } from '../../game/game';
+import { currentStep, dealBag, dealRest, rematch, startNight } from '../../game/game';
 import { choiceOf, decisionOf, nightSteps, pairTeamOf, progress } from '../../game/night';
 import { secureRng } from '../../game/random';
 import { isDemon } from '../../game/roles';
@@ -503,17 +503,6 @@ function OverDock({ game }: { game: Game }) {
       >
         Play <em>again</em>
       </Cta>
-      <div className="actions">
-        <Pill
-          icon="players"
-          onClick={() => {
-            replaceGame(createGame());
-            tabStore.set('players');
-          }}
-        >
-          New table
-        </Pill>
-      </div>
     </div>
   );
 }

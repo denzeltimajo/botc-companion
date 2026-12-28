@@ -4,7 +4,7 @@ import { seededRng, type Rng } from '../../src/game/random';
 import { ROLES, alignmentOf, teamOf } from '../../src/game/roles';
 import { baseCounts, bluffPool, checkBag, countTeams, drawRunsDry, expectedCounts, generateBag, rolesInPlay } from '../../src/game/setup';
 import { BMR_IDS, TB_IDS, type Game, type RoleId } from '../../src/game/types';
-import { createGame, newSeat } from '../../src/game/game';
+import { createGame, newSeat, shuffleSeats } from '../../src/game/game';
 import { ALL, seat, table } from './helpers';
 
 describe('roles', () => {
@@ -20,6 +20,35 @@ describe('roles', () => {
       expect(role.how.length, role.id).toBeGreaterThan(0);
       expect(role.tips.play.length + role.tips.facing.length, role.id).toBeGreaterThanOrEqual(3);
     }
+  });
+});
+
+describe('shuffling the seats', () => {
+  /** `o` is somebody, and `.` is a gap. */
+  const seats = (plan: string) => [...plan].map((c, i) => ({ ...newSeat(c === '.' ? 'empty' : 'player', c === '.' ? '' : `P${i}`), id: `s${i}` }));
+  const shuffled = (plan: string, seed: number) => {
+    const game = createGame(seats(plan));
+    shuffleSeats(game, seededRng(seed));
+    return game.seats;
+  };
+
+  it('never moves a gap, wherever it is and however many there are', () => {
+    for (const plan of ['oo.ooooo', '.oooooo', 'ooooooo.', 'oo..ooo.o', '.o.o.o.o.o', 'ooooo', 'o.', '...', ''])
+      for (let seed = 0; seed < 200; seed++) {
+        const now = shuffled(plan, seed);
+        expect(now.map((s) => (s.kind === 'empty' ? '.' : 'o')).join('')).toBe(plan);
+        // Not even with another gap. And nobody is lost, or there twice.
+        expect(now.flatMap((s, i) => (s.kind === 'empty' ? [[s.id, i]] : []))).toEqual([...plan].flatMap((c, i) => (c === '.' ? [[`s${i}`, i]] : [])));
+        expect(now.map((s) => s.id).sort()).toEqual(seats(plan).map((s) => s.id).sort());
+      }
+  });
+
+  it('lets every player end up in every other place', () => {
+    const plan = 'oo.oo.o';
+    const places = [...plan].flatMap((c, i) => (c === 'o' ? [i] : []));
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 300; seed++) shuffled(plan, seed).forEach((s, i) => s.kind === 'player' && seen.add(`${s.id} in ${i}`));
+    expect(seen.size).toBe(places.length ** 2);
   });
 });
 
