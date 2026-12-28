@@ -56,7 +56,7 @@ export function Secrets() {
               </>
             ) : (
               <>
-                The Demon’s <em>three</em>
+                The Demon’s <em>three bluffs</em>
               </>
             )
           }

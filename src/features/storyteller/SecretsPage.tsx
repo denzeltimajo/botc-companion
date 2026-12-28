@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { useHeld } from '../../app/hooks';
 import { useGame } from '../../app/store';
-import { TEAMS, teamOf, teamTitle } from '../../game/roles';
+import { TEAMS, roleName, teamOf, teamTitle } from '../../game/roles';
 import { isAlive, players, seatName } from '../../game/seating';
+import { evilLearns } from '../../game/setup';
+import type { RoleId } from '../../game/types';
 import { HoldButton } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { AboutSheet, Signs, topicOf, type Topic } from './About';
@@ -19,8 +22,10 @@ export function SecretsPage() {
     return (
       <div className="page page--shut grain">
         <PageTitle lines={['Nothing', 'to see']} note="Characters and history are covered" />
+        {/* At a small table the Demon learns nothing, unless the storyteller has decided otherwise. */}
+        {evilLearns(game) && game.bluffs.length > 0 && <Bluffs roles={game.bluffs} />}
         <HoldButton className="unlock" onDone={() => openStore.set(true)}>
-          Hold to open
+          Hold to open everything
         </HoldButton>
       </div>
     );
@@ -70,5 +75,38 @@ export function SecretsPage() {
       </section>
       {about && <AboutSheet game={game} topic={about} theme={game.stage === 'day' ? 'day' : 'night'} onClose={() => setAbout(null)} />}
     </div>
+  );
+}
+
+/**
+ * The three characters the Demon can claim, and nothing else. They are there while a finger is down, like the characters in
+ * the grimoire by day, and gone as soon as it lifts. Covered, not even their colors show.
+ */
+function Bluffs({ roles }: { roles: readonly RoleId[] }) {
+  const { held, props } = useHeld();
+  return (
+    <section className="bluffs">
+      <h2 className="micro dim">The Demon’s three bluffs</h2>
+      <button type="button" className="peek" data-held={held ? '' : undefined} aria-label={held ? undefined : 'Hold to see the Demon’s three bluffs'} {...props}>
+        <span className="slots">
+          {roles.map((id) => (
+            <span key={id} className="slot slot--tall" data-team={held ? teamOf(id) : undefined}>
+              {held ? (
+                <>
+                  <RoleIcon role={id} line={4.4} />
+                  <span className="caps">{roleName(id)}</span>
+                </>
+              ) : (
+                <Icon name="eye-closed" />
+              )}
+            </span>
+          ))}
+        </span>
+        <span className="peek__hold micro">
+          <Icon name={held ? 'eye' : 'eye-closed'} />
+          {held ? 'Let go to hide' : 'Hold to see them'}
+        </span>
+      </button>
+    </section>
   );
 }

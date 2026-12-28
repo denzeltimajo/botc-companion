@@ -88,7 +88,7 @@ Your phone makes every decision. Characters go straight from it to the one phone
 
 ### By day, nothing shows
 
-The grimoire covers itself at dawn, when you switch tabs, and when the phone is put away. At nightfall it stays covered until you say that everyone is asleep. By day, characters only appear while you hold the eye, and private notes only while you hold the note. Every nomination asks for the same check and has the same button, whether or not a rule applies, so nothing on your phone ever points at a Virgin.
+The grimoire covers itself at dawn, when you switch tabs, and when the phone is put away. At nightfall it stays covered until you say that everyone is asleep. By day, characters only appear while you hold the eye, and private notes only while you hold the note. The **Characters** page has an eye of its own for the Demon's three bluffs. It shows those and nothing else, for as long as you hold it. Every nomination asks for the same check and has the same button, whether or not a rule applies, so nothing on your phone ever points at a Virgin.
 
 ### The public screen
 

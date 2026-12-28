@@ -1874,6 +1874,7 @@ button.corner--tr {
 }
 
 .unlock {
+  display: block;
   width: 100%;
   min-height: 62px;
   border: 1px dashed var(--hair);
@@ -2018,6 +2019,71 @@ button.corner--tr {
 
 .page--shut {
   align-content: start;
+}
+/* A finger can be anywhere on it. Best is the lower half, where it covers nothing. */
+.bluffs {
+  display: grid;
+  gap: 10px;
+}
+.peek {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  touch-action: none;
+}
+/* What is under the finger changes as soon as it goes down. */
+.peek > * {
+  pointer-events: none;
+}
+.peek .slots {
+  container-type: inline-size;
+}
+/* The longest name fits in one line, in Safari as well, where these letters are wider. */
+.peek .slot {
+  min-height: 92px;
+  gap: 7px;
+  font-size: clamp(10px, 3.6cqw, 19px);
+  white-space: nowrap;
+}
+.peek .slot > .icon {
+  font-size: 38px;
+}
+.peek:not([data-held]) .slot {
+  border: 1px dashed var(--hair);
+}
+.peek:not([data-held]) .slot > .icon {
+  font-size: 26px;
+  color: var(--dim);
+}
+.peek__hold {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 62px;
+  border: 1px solid currentColor;
+}
+.peek__hold .icon {
+  font-size: 26px;
+  --line: 5.4;
+}
+.peek[data-held] .peek__hold {
+  background: var(--key);
+  border-color: var(--key);
+  color: var(--key-ink);
+}
+/* This one opens everything, so it stays clear of the other. */
+.bluffs + .unlock {
+  margin-top: 40px;
+}
+/* A phone on its side: side by side, and all of it above the tabs. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .page--shut .title h1 {
+    font-size: 58px;
+  }
+  .peek {
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  }
 }
 .inplay__role {
   display: flex;
