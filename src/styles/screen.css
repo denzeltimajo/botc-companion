@@ -279,12 +279,12 @@
   box-shadow: 0 0 0 calc(var(--u) * 0.6) var(--accent);
 }
 /* About to die, unless there is a tie or somebody gets more votes. Black, with a skull over the name. */
-.spot--town[data-doom] {
+.spot--town[data-doomed] {
   border-color: #000;
   background: #000;
   color: var(--pale);
 }
-.spot--town[data-doom] > span {
+.spot--town[data-doomed] > span {
   color: inherit;
   background: none;
   /* Below the skull, where the oval is a little narrower. */
@@ -309,11 +309,11 @@
   fill: none;
   stroke: #000;
 }
-.spot--town[data-doom] .spot__today {
+.spot--town[data-doomed] .spot__today {
   bottom: 5%;
   color: inherit;
 }
-.spot--town[data-doom] .spot__today .icon {
+.spot--town[data-doomed] .spot__today .icon {
   font-size: calc(var(--t) * 0.13);
 }
 .doom {
@@ -375,10 +375,10 @@
   }
 }
 /* The moment it happens: the oval turns black with a jolt, the skull comes down, and a few rings go out. Then it is calm. */
-.spot--town[data-doom='near'] {
+.spot--town[data-doomed] {
   animation: jolt 0.7s var(--ease) both;
 }
-.spot--town[data-doom='near']::after {
+.spot--town[data-doomed]::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -387,7 +387,7 @@
   opacity: 0;
   animation: toll-out 2.4s 0.15s ease-out 3;
 }
-.spot--town[data-doom='near'] .doom__skull {
+.spot--town[data-doomed] .doom__skull {
   animation:
     skull-down 0.8s 0.1s var(--ease) both,
     sway 5.5s 0.9s ease-in-out infinite alternate;
@@ -425,10 +425,6 @@
     rotate: 3.5deg;
     transform: translateY(-3.5%);
   }
-}
-/* It is done. Nothing moves any more. */
-.spot--town[data-doom='done'] :is(.doom__mist, .doom__spark) {
-  animation: none;
 }
 .spot__vote {
   position: absolute;

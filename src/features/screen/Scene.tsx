@@ -135,6 +135,7 @@ function Town({ state }: { state: PublicState }) {
   const voted = new Set(vote?.votes);
   const ready = new Set(state.join?.ready);
   const sweeping = vote?.stage === 'sweep' && vote.cursor >= 0;
+  // Somebody who has just been executed looks like everybody else who is dead.
   const fell = (id: string) => scene === 'execution' && state.executionDied && state.news.includes(id);
 
   return (
@@ -166,7 +167,7 @@ function Town({ state }: { state: PublicState }) {
                 ready={ready.has(seat.id)}
                 current={sweeping && vote.order[vote.cursor] === seat.id}
                 target={(scene === 'vote' && vote?.target === seat.id) || (state.news.includes(seat.id) && !fell(seat.id))}
-                doom={(scene === 'day' || scene === 'vote') && state.block.seat === seat.id ? 'near' : fell(seat.id) ? 'done' : null}
+                doomed={(scene === 'day' || scene === 'vote') && state.block.seat === seat.id}
               />
             );
           }}
@@ -212,14 +213,14 @@ interface TownTokenProps {
   ready: boolean;
   current: boolean;
   target: boolean;
-  /** Enough votes, and nobody has more. Or it has just happened. */
-  doom: 'near' | 'done' | null;
+  /** Enough votes, and nobody has more. */
+  doomed: boolean;
 }
 
-function TownToken({ seat, name, voted, ready, current, target, doom }: TownTokenProps) {
+function TownToken({ seat, name, voted, ready, current, target, doomed }: TownTokenProps) {
   const flag = (on: boolean) => (on ? '' : undefined);
   // Voters turn black. Whoever is black already needs another sign, and they often vote, to save themselves.
-  const raised = voted && doom !== null;
+  const raised = voted && doomed;
   return (
     <span
       className="spot spot--town"
@@ -228,9 +229,9 @@ function TownToken({ seat, name, voted, ready, current, target, doom }: TownToke
       data-ready={flag(ready)}
       data-current={flag(current)}
       data-target={flag(target)}
-      data-doom={doom ?? undefined}
+      data-doomed={flag(doomed)}
     >
-      {doom && <Doom />}
+      {doomed && <Doom />}
       <span style={fitWhole(name)}>{name}</span>
       {seat.dead && (
         <i className="spot__vote" data-spent={flag(!seat.ghostVote)}>
@@ -243,11 +244,11 @@ function TownToken({ seat, name, voted, ready, current, target, doom }: TownToke
         </i>
       )}
       {/* That somebody with a skull was nominated goes without saying. */}
-      {(raised || seat.nominated || (seat.accused && !doom)) && (
+      {(raised || seat.nominated || (seat.accused && !doomed)) && (
         <i className="spot__today">
           {raised && <Icon name="hand" label="Votes" />}
           {seat.nominated && <Icon name="point" label="Has nominated today" />}
-          {seat.accused && !doom && <Icon name="blade" label="Was nominated today" />}
+          {seat.accused && !doomed && <Icon name="blade" label="Was nominated today" />}
         </i>
       )}
     </span>

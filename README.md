@@ -98,7 +98,7 @@ Open the site on a TV, laptop or tablet, choose **This is the public screen**, a
 - One picture for every size: on a 4K screen, names and lines are as large as on a smaller television, only sharper.
 - The right code to scan: the players' guide while people arrive, and the one for their own character as soon as you let everyone look.
 - Who is dead, who still has a dead vote, who has nominated and who was nominated.
-- Who is about to die: with enough votes, a player's oval turns black and gets a skull. It stays that way until a tie saves them, somebody else gets more votes, or the day ends.
+- Who is about to die: with enough votes, a player's oval turns black and gets a skull. It stays that way until a tie saves them, somebody else gets more votes, or the day ends. Once they have been executed, they look like everybody else who is dead.
 - Nightfall, wake-up, deaths, every vote as it is counted, executions, the timer and messages.
 - After every execution the screen says who has won, or that the game goes on. If you like, it asks “Is it over?” first and lets three heartbeats pass. The question is the same whatever the answer, so it gives nothing away.
 - Cards for woken players at night, if you would rather not carry the phone around. Only the list of characters for the Gambler and the Courtier stays on the phone, unless you move that, too. When a player has to choose, they point, you tap those seats in the grimoire, and the screen marks them at once. The player can check that you got it right before you show the result.
