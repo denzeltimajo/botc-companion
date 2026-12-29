@@ -363,12 +363,3 @@
   line-height: 1.3;
   color: var(--dim);
 }
-.ways--two {
-  margin: 16px 0 14px;
-}
-.ways--two button {
-  min-height: 76px;
-}
-.ways--two b {
-  font-size: 18px;
-}

@@ -49,7 +49,7 @@ If you have played a few games and now want to run one, the app takes you throug
 - **The Clockmaker, the Artist, the Sage and the Klutz.** The app counts the steps from the Demon to the nearest Minion. When somebody takes you aside and says that they are the Artist, a box tells you whether you have to answer truthfully. The Sage is only woken if it was the Demon who killed them, and is shown two suspects. When the Klutz has died, tap whom they choose: if that player is evil, the game is over.
 - **What is up to you** is asked right there, with a suggestion: which of the two is drunk, who dies because the Gossip told the truth, whether the Pacifist saves somebody, when the Tinker dies.
 - **Skipping** a turn says what that means before you do it, and the history says that it was skipped. If you showed something with your fingers instead, that counts as done.
-- **Cards for woken players.** Instead of pointing or giving a thumbs up, show the phone. Cards are dim outlines on pure black, and players can tap their own choice. You slide one shut, like the lock screen of an old phone, so that nobody else does it by accident. Under **Screen** you can make that a hold or a tap instead.
+- **Cards for woken players.** Instead of pointing or giving a thumbs up, show a card: on the public screen, or on your phone if there is none. Cards are dim outlines on pure black. On the phone, players can tap their own choice, and you slide a card shut, like the lock screen of an old phone, so that nobody else does it by accident. Under **Screen** you can make that a hold or a tap instead.
 - **Choosing a character.** The Gambler and the Courtier choose from a list of all characters. That is easier to tap than to point at, so they get your phone for it, even if all other cards are on the public screen. The player that the Gambler has in mind is still pointed at, like any other, and you tap that seat first. A switch puts the list on the public screen as well.
 - **Days.** Nominations, dead votes, ties, executions, the Virgin, the Slayer, the Gossip, the Artist, the Moonchild, the Klutz and every way the game can end. Before a count you hold a box to read which rule applies, and one big button does what the box says. If somebody might survive their execution, there is such a box for that, too.
 - **Counting votes.** You keep your eyes on the table and tap **+1** for every raised hand. The button is too large to miss, and **−1** takes one back. The public screen follows every tap. When a dead player uses their last vote, tap their name as well, and it is marked as used. If you would rather tap the names of everyone who votes, or have a hand go round the table by itself, switch over during any count. The app remembers what you like.
@@ -96,7 +96,7 @@ The grimoire covers itself at dawn, when you switch tabs, and when the phone is 
 
 ### The public screen
 
-Open the site on a TV, laptop or tablet, choose **This is the public screen**, and type its four-character code into the storyteller's phone. The two devices then talk directly to each other (WebRTC). The first time, your phone asks whether cards for woken players should appear there or stay on the phone.
+Open the site on a TV, laptop or tablet, choose **This is the public screen**, and type its four-character code into the storyteller's phone. The two devices then talk directly to each other (WebRTC). From then on, cards for woken players appear there. If you would rather hold out your phone, switch over under **Screen**, or at the top of any turn at night. The app remembers it.
 
 - Seating plan, turned to match the room: drag the screen to where it really stands.
 - One picture for every size: on a 4K screen, names and lines are as large as on a smaller television, only sharper.
@@ -106,7 +106,7 @@ Open the site on a TV, laptop or tablet, choose **This is the public screen**, a
 - Nightfall, wake-up, deaths, every vote as it is counted, executions, the timer and messages.
 - Your phone may sleep, and you may switch to another app: the picture simply stays. If you are gone for longer, a small note says so at the lower edge of the screen, where it covers nobody's name.
 - After every execution the screen says who has won, or that the game goes on. If you like, it asks “Is it over?” first and lets three heartbeats pass. The question is the same whatever the answer, so it gives nothing away.
-- Cards for woken players at night, if you would rather not carry the phone around. Only the list of characters for the Gambler and the Courtier stays on the phone, unless you move that, too. When a player has to choose, they point, you tap those seats in the grimoire, and the screen marks them at once. The player can check that you got it right before you show the result.
+- Cards for woken players at night, so that you do not have to carry the phone around. Only the list of characters for the Gambler and the Courtier stays on the phone, unless you move that, too. When a player has to choose, they point, you tap those seats in the grimoire, and the screen marks them at once. The player can check that you got it right before you show the result.
 - Music for the nights and for the days, each your own choice or silent, and each with its own volume. The screen changes over by itself at nightfall and in the morning. The music is generated by the app. You can add your own songs on the screen itself, or paste a link to YouTube on your phone.
 - **Mute** for the day's music, one tap away on every page: while people arrive, from the first “Good morning” until nightfall, and after the game. Bells still ring, and the night keeps its music.
 - Sound cues and optional spoken announcements.
@@ -125,17 +125,17 @@ With the public screen connected, open **Screen** on your phone, choose night or
 
 ### The players' guide
 
-The QR code opens a page with every character in one row each: icon, type, name and ability, so they are easy to compare. A tap folds out how it works, and tips for playing it, claiming it and facing it, with an example from a made-up game. Tests replay every example against the app's own rules, so what players read is what happens. Advice that is about a character who is not on the list is left out, so a short list has no loose ends.
+The QR code opens a page with every character in one row each: icon, type, name and ability, so they are easy to compare. A tap folds out how it works. If you switch on **Tips and tricks**, there is advice for playing it, claiming it and facing it as well, with an example from a made-up game. Tests replay every example against the app's own rules, so what players read is what happens. Advice that is about a character who is not on the list is left out, so a short list has no loose ends.
 
 Below the characters, **Status** explains what being poisoned or drunk means: what stops working, for how long, and how to notice it. Each of the two is listed only if a character in the guide can cause it, says what it means with these characters, and is linked from them.
 
-There are five sizes for icons and text, so that players can have more on their screen, or less. On a phone, **XS** shows twice as many characters at once as **M**, which is where everyone starts. **XL** is not meant for phones: it fills a 4K or 8K screen on the wall.
+There are five sizes for icons and text, so that players can have more on their screen, or less. Phones start with **S**, tablets and computers with **M**, and whatever a player picks stays. On a phone, **XS** shows twice as many characters at once as **M**. **XL** is not meant for phones: it fills a 4K or 8K screen on the wall.
 
 ![The same guide in XS, M and L](docs/sizes.jpg)
 
 Players can pin the characters and statuses they want to keep track of. Pins stay on top of the screen with their ability, however far the page is scrolled. There is no limit, even if they cover the whole screen, and a tap folds them away for a moment.
 
-Switch characters or tips off and the code changes to match. The settings live inside the link. Pins stay on the player's own phone for the evening, and the size for good.
+Switch characters off or tips on, and the code changes to match. The settings live inside the link. Pins stay on the player's own phone for the evening, and the size for good.
 
 ## Running it locally
 

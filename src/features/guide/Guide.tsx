@@ -39,7 +39,7 @@ export interface GuideReader {
 
 /** The page behind the QR code. What it lists, and whether it gives advice, comes entirely from the link. */
 export function Guide({ code, you }: { code: string; you?: GuideReader }) {
-  const config = useMemo(() => decodeGuide(code) ?? { roles: [...TB_IDS], tips: true }, [code]);
+  const config = useMemo(() => decodeGuide(code) ?? { roles: [...TB_IDS], tips: false }, [code]);
   const { roles: listed, tips } = config;
   const title = guideTitle(config);
   const roles = ROLES.filter((r) => listed.includes(r.id));

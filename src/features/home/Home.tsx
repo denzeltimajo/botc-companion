@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useEnlarged } from '../../app/hooks';
 import { go } from '../../app/router';
-import { useGame, usePreset } from '../../app/store';
+import { useGame, usePreset, useSettings } from '../../app/store';
 import { jukebox } from '../../audio';
 import { encodeGuide } from '../../game/guideLink';
 import { guideName } from '../../game/presets';
@@ -25,6 +25,7 @@ export function Home() {
   const running = stage === 'night' || stage === 'day';
   // What this device plays with. For everybody but the storyteller that is the edition to begin with.
   const preset = usePreset();
+  const tips = useSettings((s) => s.tips);
   const { name, roles } = preset;
   const [first, second] = halves(name);
   const fit = { '--fit': Math.min(1, 7.5 / Math.max(first.length, second.length)), '--fit-wide': Math.min(1, 15.5 / name.length) } as CSSProperties;
@@ -42,7 +43,7 @@ export function Home() {
             Storyteller’s companion
           </span>
         </div>
-        <a className="micro link" href={`#/guide/${encodeGuide({ roles, tips: true, ...guideName(preset) })}`}>
+        <a className="micro link" href={`#/guide/${encodeGuide({ roles, tips, ...guideName(preset) })}`}>
           Characters
         </a>
       </header>

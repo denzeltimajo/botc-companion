@@ -222,14 +222,12 @@ export interface Settings {
   enabled: RoleId[];
   /** Characters the storyteller has quietly left out of the random draw. Players still see them in the guide. */
   leftOut: RoleId[];
-  /** Tips and tricks in the players' guide. */
+  /** Tips and tricks in the players' guide, for storytellers who want them there. */
   tips: boolean;
   /** Players who joined by scanning may look at their character again from the guide. */
   lookAgain: boolean;
-  /** Where cards for woken players appear. */
+  /** Where cards for woken players appear once there is a public screen. Without one, there is only the phone. */
   showOn: 'phone' | 'screen';
-  /** The storyteller has been asked about that. */
-  asked: boolean;
   /** Where the list of characters is, for a player who has to name one. Tapping it on the phone is easier than pointing at it from afar. */
   pickOn: 'phone' | 'screen';
   /** How votes are counted. Counting raised hands comes first, because nobody can look at the table and at the phone at once. */
@@ -249,19 +247,22 @@ export interface Settings {
   screenCode: string;
   /** Has seen the way to the storyteller's tutorial, and followed it or not. */
   toured: boolean;
+  /** Which defaults this phone has begun with, or been given since. See `newDefaults`. */
+  defaults: number;
 }
 
 const SETTINGS_KEY = 'belfry.settings';
+/** One more whenever something begins the other way round from now on. */
+const DEFAULTS = 2;
 
 const defaultSettings = (): Settings => ({
   preset: DEFAULT_PRESET.id,
   presets: [],
   enabled: [...DEFAULT_PRESET.roles],
   leftOut: [],
-  tips: true,
+  tips: false,
   lookAgain: true,
-  showOn: 'phone',
-  asked: false,
+  showOn: 'screen',
   pickOn: 'phone',
   countBy: 'hands',
   glow: 0.6,
@@ -272,7 +273,14 @@ const defaultSettings = (): Settings => ({
   controls: defaultControls(),
   screenCode: '',
   toured: false,
+  defaults: DEFAULTS,
 });
+
+/**
+ * All settings are saved together, so an older phone has the old defaults saved as well, although nobody has ever chosen them.
+ * It is given the new ones once, and keeps whatever is changed by hand after that.
+ */
+const newDefaults = (saved: Partial<Settings>, { tips, showOn, defaults }: Settings): Partial<Settings> => ((saved.defaults ?? 1) < 2 ? { tips, showOn, defaults } : {});
 
 /** Characters may have been renamed or added since it was saved. */
 function savedPreset(value: unknown): Preset[] {
@@ -307,6 +315,7 @@ function loadSettings(): Settings {
   return {
     ...base,
     ...saved,
+    ...newDefaults(saved, base),
     preset,
     presets,
     enabled: keepDemon(roles, roles.filter((id) => fresh.includes(id) || onList(roles, saved.enabled).includes(id))),

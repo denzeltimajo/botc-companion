@@ -2,24 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGame, endGame, newSeat } from '../../src/game/game';
 import type { PublicScene } from '../../src/game/publicState';
 import type { Game } from '../../src/game/types';
-
-/** What the store needs of a browser. */
-function browser(saved: Record<string, string> = {}) {
-  const items = new Map(Object.entries(saved));
-  vi.stubGlobal('localStorage', { getItem: (key: string) => items.get(key) ?? null, setItem: (key: string, value: string) => void items.set(key, value) });
-  vi.stubGlobal('addEventListener', () => undefined);
-  vi.stubGlobal('document', { addEventListener: () => undefined, visibilityState: 'visible' });
-  return items;
-}
-
-/** The app as it opens, with whatever has been saved. */
-async function open(saved?: Record<string, string>) {
-  const items = browser(saved);
-  vi.resetModules();
-  return { items, ...(await import('../../src/app/store')) };
-}
-
-type App = Awaited<ReturnType<typeof open>>;
+import { browser, open, type App } from './browser';
 
 const finished = (): Game => {
   const game = createGame(['Ana', 'Ben', 'Cleo', 'Dana', 'Eli'].map((name) => newSeat('player', name)));

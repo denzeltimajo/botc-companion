@@ -147,7 +147,7 @@ export function useQuestion(game: Game, step: Step) {
 /** The switch at the top of a turn. While a character is asked for, it is only about the list of characters. */
 export function placeCards(question: Question, place: Place): void {
   stopShowing();
-  setSettings({ ...(question === 'character' ? { pickOn: place } : { showOn: place }), asked: true });
+  setSettings(question === 'character' ? { pickOn: place } : { showOn: place });
 }
 
 type Part = NonNullable<Showing['part']>;

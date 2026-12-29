@@ -6,7 +6,7 @@ import { roleName } from '../../game/roles';
 import { ROLE_IDS, TB_IDS } from '../../game/types';
 import { CODE_LENGTH, cleanCode } from '../../net/protocol';
 import type { LinkStatus } from '../../net/screenLink';
-import { Cta, IconButton, Pill, Segments, Sheet, Switch } from '../../ui/Controls';
+import { Cta, IconButton, Pill, Segments, Switch } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { useSize } from '../../app/hooks';
 import { Music } from './Music';
@@ -30,7 +30,6 @@ export function ScreenPage() {
   const controls = useSettings((s) => s.controls);
   const showOn = useSettings((s) => s.showOn);
   const pickOn = useSettings((s) => s.pickOn);
-  const asked = useSettings((s) => s.asked);
   // It was opened before the app got more characters. Those it does not know would be missing from its cards.
   const { roles } = usePreset();
   const outdated = info !== null && roles.some((id) => ROLE_IDS.indexOf(id) >= (info.characters ?? TB_IDS.length));
@@ -111,7 +110,7 @@ export function ScreenPage() {
                 { value: 'phone', label: <><Icon name="phone" /> This phone</> },
                 { value: 'screen', label: <><Icon name="screen" /> Public screen</> },
               ]}
-              onChange={(value) => setSettings({ showOn: value, asked: true })}
+              onChange={(value) => setSettings({ showOn: value })}
             />
             <p className="fine dim">On the public screen, cards only appear at night, until you hide them again, and the picture stays dark.</p>
             {naming.length > 0 && (
@@ -160,7 +159,6 @@ export function ScreenPage() {
           <Placement />
         </>
       )}
-      {status === 'linked' && !asked && <WhereCards />}
     </div>
   );
 }
@@ -188,39 +186,6 @@ function Closing() {
       />
       <p className="fine dim">{CLOSING[closeBy]}</p>
     </>
-  );
-}
-
-/** Asked once, when there is a screen for the first time. Nobody would look for a switch they do not know about. */
-function WhereCards() {
-  const answer = (showOn: 'phone' | 'screen') => setSettings({ showOn, asked: true });
-  return (
-    <Sheet title={<>At night, show cards <em>where?</em></>} onClose={() => setSettings({ asked: true })}>
-      <p>A woken player looks at a card, to choose somebody or to learn something.</p>
-      <ul className="ways ways--two">
-        <li>
-          <button type="button" onClick={() => answer('phone')}>
-            <Icon name="phone" />
-            <span>
-              <b>On this phone</b>
-              <small>You hold it out to them.</small>
-            </span>
-            <Icon name="arrow" />
-          </button>
-        </li>
-        <li>
-          <button type="button" onClick={() => answer('screen')}>
-            <Icon name="screen" />
-            <span>
-              <b>On the public screen</b>
-              <small>They look up while everyone else has their eyes closed.</small>
-            </span>
-            <Icon name="arrow" />
-          </button>
-        </li>
-      </ul>
-      <p className="fine dim">You can switch at any time during the night.</p>
-    </Sheet>
   );
 }
 
