@@ -1,17 +1,20 @@
 import { ROLES, roleName } from '../roles';
 import { ROLE_IDS, type RoleId } from '../types';
-import { characterTypes, deduction, gameplay, introduction } from './basics';
+import { characterTypes, deduction, gameplay, howMany, introduction } from './basics';
 import { hosting } from './host';
 import { roleSlides } from './roles';
-import type { Chair, Play, Slide } from './scene';
+import type { Chair, Party, Play, Slide } from './scene';
 import { wakeSlides } from './wake';
 
-export type { Chair, Link, Middle, Person, Pick, PictureId, Play, Scene, Sign, Slide, TableView, WakeScene } from './scene';
+export type { Chair, Link, Middle, Party, Person, Pick, PictureId, Play, Scene, Sign, Slide, TableView, WakeScene } from './scene';
 export { DOES, ofType, sixes } from './kinds';
 export { canPlay, wakesUp } from './wake';
 
-/** The tutorials for everybody, in the order that makes sense for a table that has never played anything like it. */
-export const BASICS = ['genre', 'intro', 'types', 'game'] as const;
+/**
+ * The tutorials for everybody, in the order that makes sense for a table that has never played anything like it. The last one
+ * is not for learning, but for looking something up: a single slide of the character types.
+ */
+export const BASICS = ['genre', 'intro', 'types', 'game', 'numbers'] as const;
 type Basic = (typeof BASICS)[number];
 
 /** A tutorial the storyteller can present: the ones for everybody, and one for each character. `host` is for the storyteller alone. */
@@ -21,7 +24,7 @@ export type DeckId = Basic | 'host' | RoleId;
  * Raised whenever slides change, and a test insists on it. The phone only says which slide is up, and the screen draws it by
  * itself, so a screen that was opened with other slides would show something else than the storyteller is talking about.
  */
-export const SLIDES_VERSION = 2;
+export const SLIDES_VERSION = 3;
 
 /** Which slide the public screen shows. It names a deck and who was tapped on it, and nothing about the real game. */
 export interface Lesson {
@@ -40,6 +43,7 @@ const TITLES: Partial<Record<DeckId, string>> = {
   intro: 'Introduction',
   types: 'Character types',
   game: 'How to play',
+  numbers: 'How many of each?',
   host: 'Your first night as storyteller',
 };
 export const deckTitle = (deck: DeckId): string => TITLES[deck] ?? roleName(deck as RoleId);
@@ -47,12 +51,13 @@ export const deckTitle = (deck: DeckId): string => TITLES[deck] ?? roleName(deck
 /** Everybody who can be chosen on a slide. Anything else, say from a phone with another version of the app, is nobody. */
 const SEATS = ['s0', 's1', 's2', 's3', 's4', 's5', 's6'];
 
-/** The slides that every device draws for itself. They always come first. */
-export function pictureSlides(deck: DeckId, picks: readonly string[]): Slide[] {
+/** The slides that every device draws for itself. They always come first. The party only changes what there is to say. */
+export function pictureSlides(deck: DeckId, picks: readonly string[], party?: Party): Slide[] {
   if (deck === 'genre') return deduction();
   if (deck === 'intro') return introduction();
-  if (deck === 'types') return characterTypes();
+  if (deck === 'types') return characterTypes(party);
   if (deck === 'game') return gameplay();
+  if (deck === 'numbers') return howMany(party);
   if (deck === 'host') return hosting();
   return roleSlides(
     deck,
@@ -62,7 +67,7 @@ export function pictureSlides(deck: DeckId, picks: readonly string[]): Slide[] {
 
 /** Everything the storyteller goes through: the pictures, and then a practice night for characters who wake up. */
 export const slidesOf = (deck: DeckId, play: Play, chairs: readonly Chair[]): Slide[] => [
-  ...pictureSlides(deck, play.picks),
+  ...pictureSlides(deck, play.picks, { players: chairs.filter((chair) => !chair.empty).length, listed: play.listed ?? [] }),
   ...(isBasic(deck) || deck === 'host' ? [] : wakeSlides(deck, play, chairs)),
 ];
 

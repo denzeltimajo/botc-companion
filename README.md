@@ -58,21 +58,22 @@ If you have played a few games and now want to run one, the app takes you throug
 
 ### Teaching the game
 
-![Slides of three tutorials and a practice night on the public screen, with the storyteller's phone as the remote](docs/tutorials.jpg)
+![Slides of three tutorials, one of them with the number of characters of each type for every number of players, and a practice night on the public screen, with the storyteller's phone as the remote](docs/tutorials.jpg)
 
-Open **Tutorials** on the page with the players, or next to their QR code. For the table there are four, each with a button to the next one, and one more for every character of your preset.
+Open **Tutorials** on the page with the players, or next to their QR code. For the table there are four, each with a button to the next one, a slide to look something up, and one more tutorial for every character of your preset.
 
 | Tutorial | What it is for |
 | --- | --- |
 | **Never played Mafia?** | What Mafia, Werewolf, Among Us and their relatives have in common, for people who know none of them. |
 | **Introduction** | What is different here, who is good, who is evil, and how each side wins. |
-| **Character types** | Townsfolk, Outsiders, Minions and Demons: all four on one slide, and then one by one. |
+| **Character types** | Townsfolk, Outsiders, Minions and Demons: all four on one slide, then one by one, and finally how many there are of each. |
 | **How to play** | Everything a player does, step by step: finding out who they are, the night in front of the screen, talking, nominating, voting and being dead. It ends with the two goals again. |
+| **How many of each?** | That last slide about the character types by itself, for any moment of the game: the numbers for 5 to 15 players, with your number of players marked. |
 
 - **Slides that hold still.** A slide is one picture and a handful of words. It is complete after half a second and stays as it is, so you can explain it in your own time. What you could say is on your phone, and never on the slide. Tests keep every headline short enough for one line on a television, and every movement short.
 - **Your phone is the remote.** With a public screen connected, the slides appear there, and you turn them with the buttons, a swipe, the arrow keys or a presentation clicker. Without one they fill your phone. You can also keep a tutorial on your phone on purpose, for a player with a question of their own.
 - **Practice nights.** Every character that you ever wake at night comes with a rehearsal. The public screen shows exactly what it shows in a real night, with your players' names: everybody asleep, the question, the players you tap as somebody points at them, the answer, asleep again. For a character who would be handed your phone, it says so. It runs on the code of the real night. Only a small label tells the two apart, and the text along the bottom, which holds still while you explain. You can let anyone play the character, and show any answer.
-- **Nothing is given away.** Tutorials and practice nights know who sits where, and nothing about who is who. The characters are made up.
+- **Nothing is given away.** Tutorials and practice nights know who sits where, and nothing about who is who. The characters are made up, and the numbers are always the official ones, even if a Baron has changed them in your game.
 
 ### Players join with their own phone
 

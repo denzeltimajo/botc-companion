@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { DOES, ofType, sixes, type PictureId } from '../../game/lessons';
-import { TEAM_LABEL, roleName, teamOf } from '../../game/roles';
+import { TEAMS, TEAM_LABEL, roleName, teamCount, teamOf, teamTitle } from '../../game/roles';
+import { TABLE_SIZES, baseCounts, isTableSize } from '../../game/setup';
 import type { RoleId, Team } from '../../game/types';
 import { Icon, RoleIcon, type IconName } from '../../ui/Icon';
 import { Burst } from '../../ui/Type';
@@ -11,7 +12,7 @@ interface Shown {
 }
 
 /** Everything on a slide is there at once, and stays. Whatever still moves is only breathing. */
-export function Picture({ id, roles }: Shown & { id: PictureId }) {
+export function Picture({ id, roles, players }: Shown & { id: PictureId; players: number }) {
   switch (id) {
     case 'games':
       return <Games />;
@@ -27,6 +28,8 @@ export function Picture({ id, roles }: Shown & { id: PictureId }) {
       return <Side teams={['minion', 'demon']} roles={roles} />;
     case 'kinds':
       return <Kinds roles={roles} />;
+    case 'numbers':
+      return <Numbers players={players} />;
     case 'townsfolk':
     case 'outsider':
     case 'minion':
@@ -281,6 +284,41 @@ const Kinds = ({ roles }: Shown) => {
     </div>
   );
 };
+
+/** The official numbers for every table, with the one that is here right now marked. */
+const Numbers = ({ players }: { players: number }) => (
+  <div className="pic">
+    <ul className="numbers" data-marked={isTableSize(players) ? '' : undefined}>
+      <li className="numbers__names" aria-hidden="true">
+        <b className="caps">Players</b>
+        {TEAMS.map((team) => (
+          <b key={team} className="caps" data-team={team}>
+            {teamTitle(team, 1)}
+          </b>
+        ))}
+      </li>
+      {TABLE_SIZES.map((size) => {
+        const counts = baseCounts(size);
+        const here = size === players;
+        return (
+          <li key={size} data-here={here ? '' : undefined} data-theme={here ? 'day' : undefined}>
+            <span className="sr-only">
+              {size} players{here && ', as many as you are'}: {TEAMS.map((team) => teamCount(team, counts[team])).join(', ')}
+            </span>
+            <b className="numeral" aria-hidden="true">
+              {size}
+            </b>
+            {TEAMS.map((team) => (
+              <b key={team} className="numeral" data-team={team} aria-hidden="true">
+                {counts[team]}
+              </b>
+            ))}
+          </li>
+        );
+      })}
+    </ul>
+  </div>
+);
 
 /** Three of a kind, and what sort of thing they do. */
 const Three = ({ team, roles }: Shown & { team: Team }) => {

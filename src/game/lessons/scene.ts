@@ -6,6 +6,12 @@ import type { Game, RoleId, Team } from '../types';
  * storyteller sees. Neither the picture nor the words change while it is up. Somebody is talking about them, and nobody can
  * explain a slide that has moved on. Everything here is made up, so a tutorial can never give away a real game.
  */
+/** What a slide about numbers has to know: how many people are at the table, and which characters are in their guide. */
+export interface Party {
+  players: number;
+  listed: readonly RoleId[];
+}
+
 export interface Slide {
   /** Consecutive slides at the same table keep the table, so people move, fall asleep and die instead of being swapped. */
   id: string;
@@ -72,6 +78,7 @@ export type PictureId =
   | 'good'
   | 'evil'
   | 'kinds'
+  | 'numbers'
   | Team
   // How to play
   | 'join'
@@ -152,6 +159,8 @@ export interface Play {
   pass: boolean;
   /** Whoever names a character points at the public screen. Otherwise they are handed the storyteller's phone, as usual. */
   pointing?: boolean;
+  /** The characters in the players' guide. */
+  listed?: readonly RoleId[];
 }
 
 /** Somebody at the table: where they sit and what they are called. A practice night never gets to know more than that. */

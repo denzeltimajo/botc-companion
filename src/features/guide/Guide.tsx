@@ -3,7 +3,7 @@ import { useThemeColor } from '../../app/hooks';
 import { decodeGuide, guideTitle } from '../../game/guideLink';
 import { FIRST_NIGHT_ORDER, OTHER_NIGHT_ORDER, type Slot } from '../../game/order';
 import { EDITIONS, ROLES, TEAMS, actsAt, isRole, roleName, roleOf, teamTitle } from '../../game/roles';
-import { MAX_PLAYERS, MIN_PLAYERS, baseCounts } from '../../game/setup';
+import { TABLE_SIZES, baseCounts } from '../../game/setup';
 import { isStatus, statusesWith } from '../../game/statuses';
 import { TB_IDS, type RoleId } from '../../game/types';
 import { Pill, Segments } from '../../ui/Controls';
@@ -176,7 +176,7 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
             </tr>
           </thead>
           <tbody>
-            {Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => i + MIN_PLAYERS).map((count) => {
+            {TABLE_SIZES.map((count) => {
               const counts = baseCounts(count);
               return (
                 <tr key={count}>

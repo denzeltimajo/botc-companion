@@ -25,6 +25,12 @@ const TABLE: Record<number, [number, number, number, number]> = {
   15: [9, 2, 3, 1],
 };
 
+/** Every number of players with official numbers of characters. */
+export const TABLE_SIZES: readonly number[] = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => i + MIN_PLAYERS);
+
+/** There are official numbers for this many players. */
+export const isTableSize = (playerCount: number): boolean => playerCount >= MIN_PLAYERS && playerCount <= MAX_PLAYERS;
+
 export function baseCounts(playerCount: number): Counts {
   const row = TABLE[Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, playerCount))]!;
   return { townsfolk: row[0], outsider: row[1], minion: row[2], demon: row[3] };

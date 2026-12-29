@@ -67,14 +67,16 @@ function save(lesson: Teaching | null): void {
 /** Who sits where. The only thing a practice night is told about the real table. */
 const chairsOf = (seats: readonly Seat[]): Chair[] => seats.map(({ id, name, kind }) => ({ id, name, empty: kind === 'empty' }));
 
-let latest: { lesson: Teaching; seats: readonly Seat[]; pointing: boolean; slides: Slide[] } | null = null;
+let latest: { lesson: Teaching; seats: readonly Seat[]; pointing: boolean; listed: readonly RoleId[]; slides: Slide[] } | null = null;
 
 /** All slides of a tutorial. Remembered until something changes, so that the phone and the public screen get the same night. */
 export function slidesFor(lesson: Teaching): Slide[] {
   const { seats } = gameStore.get().game;
+  const { pickOn, enabled: listed } = settingsStore.get();
   // A rehearsal has to be like the real night at this table.
-  const pointing = settingsStore.get().pickOn === 'screen';
-  if (latest?.lesson !== lesson || latest.seats !== seats || latest.pointing !== pointing) latest = { lesson, seats, pointing, slides: slidesOf(lesson.deck, { ...lesson, pointing }, chairsOf(seats)) };
+  const pointing = pickOn === 'screen';
+  if (latest?.lesson !== lesson || latest.seats !== seats || latest.pointing !== pointing || latest.listed !== listed)
+    latest = { lesson, seats, pointing, listed, slides: slidesOf(lesson.deck, { ...lesson, pointing, listed }, chairsOf(seats)) };
   return latest.slides;
 }
 

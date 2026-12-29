@@ -785,6 +785,91 @@ button.who[aria-pressed='true'] .who__oval {
   }
 }
 
+/*
+ * How many of each type, for every number of players. Side by side on a television, one below the other on anything upright. The
+ * table that is here right now has its own block, and the others step back.
+ */
+.numbers {
+  display: flex;
+  align-items: center;
+}
+.numbers li {
+  display: grid;
+  grid-auto-rows: calc(var(--s) * 6.9);
+  width: calc(var(--s) * 6.4);
+}
+.numbers li > b {
+  display: grid;
+  place-content: center;
+  color: var(--team, inherit);
+}
+.numbers li > b + b {
+  border-top: max(1px, calc(var(--s) * 0.1)) solid var(--hair);
+}
+.numbers .numeral {
+  font-size: calc(var(--s) * 4.5);
+  line-height: 1;
+}
+.numbers .numbers__names {
+  width: calc(var(--s) * 18.4);
+}
+.numbers__names .caps {
+  justify-content: start;
+  font-size: calc(var(--s) * 3.2);
+}
+.numbers__names .caps:first-child {
+  color: var(--dim);
+}
+.numbers[data-marked] li:not([data-here], .numbers__names) {
+  opacity: 0.8;
+}
+.numbers li[data-here] {
+  width: calc(var(--s) * 10.2);
+  padding-block: calc(var(--s) * 1.3);
+  background: var(--pale);
+  color: #000;
+}
+.numbers li[data-here] .numeral {
+  font-size: calc(var(--s) * 6.6);
+}
+@container lesson (orientation: portrait) {
+  .numbers {
+    flex-direction: column;
+    align-items: stretch;
+    width: min(100%, calc(var(--s) * 76));
+  }
+  .numbers li,
+  .numbers .numbers__names {
+    /* As wide as the words over them, and the same space between all of them. */
+    grid-template-columns: 65fr 88fr 81fr 65fr 57fr;
+    grid-auto-rows: calc(var(--s) * 5.5);
+    width: auto;
+  }
+  .numbers li + li {
+    border-top: max(1px, calc(var(--s) * 0.12)) solid var(--hair);
+  }
+  .numbers li > b + b {
+    border-top: 0;
+  }
+  .numbers .numbers__names {
+    grid-auto-rows: calc(var(--s) * 3.8);
+  }
+  .numbers__names .caps {
+    justify-content: center;
+    /* As large as fits next to each other, on narrow screens and on low ones. */
+    font-size: min(calc(var(--s) * 2.9), 3.85cqw);
+  }
+  .numbers li[data-here] {
+    grid-auto-rows: calc(var(--s) * 8);
+    width: auto;
+    margin-inline: calc(var(--s) * -1.4);
+    padding: 0 calc(var(--s) * 1.4);
+  }
+  .numbers .numeral {
+    font-size: calc(var(--s) * 4);
+  }
+}
+
 .pic--games {
   grid-template-columns: repeat(3, auto);
   gap: calc(var(--s) * 2);
@@ -1624,6 +1709,9 @@ button.who[aria-pressed='true'] .who__oval {
   .teach__top,
   .teach__bar {
     grid-column: 1 / -1;
+  }
+  .teach[data-remote] .teach__slide {
+    margin-bottom: 12px;
   }
   .teach__side {
     display: flex;

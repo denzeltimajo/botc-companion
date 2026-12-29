@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { setSettings, usePreset, useSettings } from '../../app/store';
+import { setSettings, useGame, usePreset, useSettings } from '../../app/store';
 import { BASICS, SLIDES_VERSION, deckTitle, pictureSlides, wakesUp, type DeckId, type WakeScene } from '../../game/lessons';
 import { TEAMS, roleName, teamOf, teamTitle } from '../../game/roles';
-import { seatName } from '../../game/seating';
+import { players, seatName } from '../../game/seating';
+import { MAX_PLAYERS, MIN_PLAYERS, isTableSize } from '../../game/setup';
 import type { RoleId } from '../../game/types';
 import { IconButton, Pill, Segments } from '../../ui/Controls';
 import { Icon, RoleIcon, type IconName } from '../../ui/Icon';
@@ -83,6 +84,7 @@ function Choose() {
   const place = placeStore.use((p) => p);
   const screen = useHasScreen();
   const older = useOlder();
+  const count = useGame((g) => players(g).length);
   useEscape(closeTutorials);
   const hidden = roles.some((id) => !enabled.includes(id));
 
@@ -125,6 +127,7 @@ function Choose() {
           <Deck deck="intro" icon="tower" note="What is different here, and how each side wins" />
           <Deck deck="types" icon="token" note="Townsfolk, Outsiders, Minions and Demons" />
           <Deck deck="game" icon="moon" note="Night and day, step by step" />
+          <Deck deck="numbers" icon="numbers" note={`Character types for ${MIN_PLAYERS} to ${MAX_PLAYERS} players${isTableSize(count) ? `. Your ${count} are marked` : ''}`} />
         </div>
         {TEAMS.map((team) => ({ team, cast: roles.filter((id) => teamOf(id) === team) })).map(
           ({ team, cast }) =>
@@ -163,7 +166,7 @@ function Deck({ deck, icon, note, onOpen = () => startLesson(deck) }: { deck: De
       <span>
         <span className="caps">{deckTitle(deck)}</span>
         <small>{note}</small>
-        <span className="micro">{count} slides</span>
+        <span className="micro">{count === 1 ? '1 slide' : `${count} slides`}</span>
       </span>
       <Icon name="arrow" />
     </button>
@@ -179,6 +182,7 @@ function Presenter({ lesson }: { lesson: Teaching }) {
   const older = useOlder();
   const turn = useSettings((s) => s.turn);
   const { roles } = usePreset();
+  const count = useGame((g) => players(g).length);
   // With a screen this phone is the remote. Without one, the slides are on this phone, and so are the players' eyes.
   const own = deck === 'host';
   const remote = placeStore.use((p) => p) === 'screen' && screen && !own;
@@ -219,7 +223,7 @@ function Presenter({ lesson }: { lesson: Teaching }) {
       </nav>
 
       <div className="teach__slide" {...swipe}>
-        {wake ? <WakeView key={at} scene={wake} turn={turn} over={last} onTap={tapPerson} onGuess={tapCharacter} mirror={remote} /> : <LessonSlide slide={slide} id={`${deck}/${at}/${picks.join()}`} roles={roles} onPick={tapPerson} />}
+        {wake ? <WakeView key={at} scene={wake} turn={turn} over={last} onTap={tapPerson} onGuess={tapCharacter} mirror={remote} /> : <LessonSlide slide={slide} id={`${deck}/${at}/${picks.join()}`} roles={roles} players={count} onPick={tapPerson} />}
       </div>
 
       <div className="teach__side">
@@ -346,8 +350,9 @@ function useFollowing(deck: DeckId): DeckId | null {
   const enabled = useSettings((s) => s.enabled);
   const { roles } = usePreset();
   const basic = BASICS.findIndex((id) => id === deck);
+  // After how to play comes the game. The numbers are for looking something up.
+  if (deck === 'game' || deck === 'host') return null;
   if (basic >= 0) return BASICS[basic + 1] ?? null;
-  if (deck === 'host') return null;
   return roles.slice(roles.indexOf(deck as RoleId) + 1).find((id) => enabled.includes(id)) ?? null;
 }
 

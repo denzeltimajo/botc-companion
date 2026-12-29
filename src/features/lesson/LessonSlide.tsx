@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Pick, Slide, TableView } from '../../game/lessons';
 import { TEAM_LABEL, isEvilTeam, teamOf } from '../../game/roles';
+import { isTableSize } from '../../game/setup';
 import { TB_IDS, type RoleId, type Team } from '../../game/types';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { Burst } from '../../ui/Type';
@@ -13,19 +14,23 @@ interface Props {
   id: string;
   /** The characters people are going to play with. Slides about characters show some of them, and no others. */
   roles?: readonly RoleId[] | undefined;
+  /** How many people are at the table right now. */
+  players: number;
   /** On the phone, the people who can be chosen are buttons. */
   onPick?: (id: string) => void;
 }
 
 /** One slide, filling whatever it is put in: a television, a phone, or the small preview on the storyteller's remote. */
-export function LessonSlide({ slide, id, roles, onPick }: Props) {
-  const { title, line, team, scene } = slide;
+export function LessonSlide({ slide, id, roles, players, onPick }: Props) {
+  const { title, team, scene } = slide;
   if (scene.kind === 'role') return <Meet {...scene} name={title} key={id} />;
   if (scene.kind === 'wake') return null;
   const sky = scene.kind === 'table' ? scene.view.sky : scene.sky;
+  // The only slide that is about the people who are really there.
+  const line = scene.kind === 'picture' && scene.picture === 'numbers' && isTableSize(players) ? `There are ${players} of you` : slide.line;
   return (
     <Stage title={title} line={line ? { text: line, team } : undefined} sky={sky}>
-      {scene.kind === 'table' ? <LessonTable view={scene.view} {...tap(slide.pick, onPick, scene.view)} /> : <Picture id={scene.picture} roles={roles?.length ? roles : TB_IDS} key={id} />}
+      {scene.kind === 'table' ? <LessonTable view={scene.view} {...tap(slide.pick, onPick, scene.view)} /> : <Picture id={scene.picture} roles={roles?.length ? roles : TB_IDS} players={players} key={id} />}
     </Stage>
   );
 }

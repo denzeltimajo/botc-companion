@@ -20,7 +20,7 @@ function everyWay(deck: DeckId): Array<{ picks: string[]; slides: Slide[] }> {
 
 describe('tutorials', () => {
   it('begin with what games like this are about, then what is different here, the types of characters, and how to play', () => {
-    expect(DECKS).toEqual(['genre', 'intro', 'types', 'game', ...ROLE_IDS]);
+    expect(DECKS).toEqual(['genre', 'intro', 'types', 'game', 'numbers', ...ROLE_IDS]);
     for (const role of ROLE_IDS) {
       const [meet, ...more] = pictureSlides(role, []);
       expect(meet!.scene).toMatchObject({ kind: 'role', role });
@@ -65,10 +65,37 @@ describe('tutorials', () => {
     for (const later of [day!, vote!]) expect(later.people.filter((p) => p.dead).map((p) => p.id)).toEqual([victim]);
   });
 
-  it('show all four types of characters at once, and then each of them', () => {
+  it('show all four types of characters at once, then each of them, and how many there are', () => {
     const slides = pictureSlides('types', []);
-    expect(scenes('types')).toEqual(['kinds', 'townsfolk', 'outsider', 'minion', 'demon']);
-    expect(slides.slice(1).map((s) => s.team)).toEqual(['townsfolk', 'outsider', 'minion', 'demon']);
+    expect(scenes('types')).toEqual(['kinds', 'townsfolk', 'outsider', 'minion', 'demon', 'numbers']);
+    expect(slides.slice(1, 5).map((s) => s.team)).toEqual(['townsfolk', 'outsider', 'minion', 'demon']);
+    // The same slide is there by itself, for looking something up.
+    expect(pictureSlides('numbers', [])).toEqual(slides.slice(-1));
+  });
+
+  it('say how many of each type there are at this table, without a word about the real game', () => {
+    const chairs = (players: number, gaps = 0) => Array.from({ length: players + gaps }, (_, i) => ({ id: `s${i}`, name: `P${i}`, empty: i >= players }));
+    const said = (players: number, gaps?: number, listed?: readonly RoleId[]) => (['types', 'numbers'] as const).map((deck) => slidesOf(deck, { ...start, listed }, chairs(players, gaps)).at(-1)!.say);
+    expect(said(9)[0]).toBe('There are 9 of you. That means 5 Townsfolk, 2 Outsiders, 1 Minion and 1 Demon.');
+    expect(said(13)[0]).toBe('There are 13 of you. That means 9 Townsfolk, no Outsiders, 3 Minions and 1 Demon.');
+    // Whoever can change the numbers is named, but only if players find them in their guide as well.
+    const [tb, bmr] = OFFICIAL.map((p) => p.roles) as [RoleId[], RoleId[]];
+    const [baron, godfather, both, none] = [tb, bmr, ROLE_IDS, tb.filter((id) => id !== 'baron')].map((listed) => said(9, 0, listed)[0]!.replace(said(9)[0]!, '').trim());
+    expect(baron).toBe('A Baron adds two Outsiders and takes away two Townsfolk, and I would not tell you.');
+    expect(godfather).toBe('A Godfather adds or takes away one Outsider, and I would not tell you.');
+    expect(both).toBe('A Baron or a Godfather changes these numbers, and I would not tell you.');
+    expect(none).toBe('');
+    for (let players = 0; players <= 20; players++) {
+      const [types, numbers] = said(players);
+      expect(types).toBe(numbers);
+      // Somebody who left a gap does not count.
+      expect(said(players, 2)[0]).toBe(types);
+      expect([players, /^There are \d+ of you/.test(types!)]).toEqual([players, players >= 5 && players <= 15]);
+      for (const listed of [tb, bmr, ROLE_IDS]) for (const say of said(players, 0, listed)) expect([players, say.length <= 260]).toEqual([players, true]);
+      // Everybody is something.
+      const [, ...each] = (types!.match(/\d+|\bno\b/g) ?? []).map((n) => (n === 'no' ? 0 : Number(n)));
+      if (players >= 5 && players <= 15) expect([players, each.length, each.reduce((sum, n) => sum + n, 0)]).toEqual([players, 4, players]);
+    }
   });
 
   it('show the characters of the preset, and never one that nobody can be', () => {
@@ -152,7 +179,7 @@ describe('tutorials', () => {
     const all = DECKS.map((deck) => pictureSlides(deck, []).map(({ title, line, scene }) => [title, line, scene.kind === 'picture' ? scene.picture : scene.kind]));
     const print = createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 8);
     // Different? Then raise SLIDES_VERSION, and write down both values here.
-    expect([SLIDES_VERSION, print]).toEqual([2, '732d3322']);
+    expect([SLIDES_VERSION, print]).toEqual([3, '4eb891eb']);
   });
 
   it('shrug off seats that make no sense, so that a phone with another version cannot break a screen', () => {

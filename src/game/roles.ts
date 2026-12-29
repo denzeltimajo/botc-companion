@@ -58,6 +58,9 @@ export const TEAM_LABEL: Record<Team, { one: string; many: string; about: string
 /** What to call a group of them. In a game there is one Demon, but a set can have several to choose from. */
 export const teamTitle = (team: Team, count: number): string => (team === 'demon' && count > 1 ? 'Demons' : TEAM_LABEL[team].many);
 
+/** “2 Outsiders”, “1 Minion” or “no Outsiders”. */
+export const teamCount = (team: Team, count: number): string => `${count || 'no'} ${count === 1 ? TEAM_LABEL[team].one : teamTitle(team, count)}`;
+
 /** Where characters come from: the published sets, and whatever else there is. */
 export type EditionId = 'tb' | 'bmr' | 'exp';
 export const EDITIONS: ReadonlyArray<{ id: EditionId; name: string; roles: readonly RoleId[] }> = [

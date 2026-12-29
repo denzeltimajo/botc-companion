@@ -53,7 +53,7 @@ export function Scene({ state }: { state: PublicState }) {
         </div>
       );
     case 'lesson':
-      return state.lesson && <LessonShow lesson={state.lesson} />;
+      return state.lesson && <LessonShow lesson={state.lesson} players={state.seats.filter((seat) => !seat.empty).length} />;
     case 'card':
       return <NightCard state={state} />;
     case 'wake':
