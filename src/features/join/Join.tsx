@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useThemeColor } from '../../app/hooks';
 import type { PlayerView } from '../../game/claims';
+import { decodeGuide, type GuideConfig } from '../../game/guideLink';
 import { PlayerLink, type JoinSnapshot } from '../../net/playerLink';
 import { Cta, Pill } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
@@ -9,6 +10,9 @@ import { Lava } from '../../ui/Lava';
 import { Cut } from '../../ui/Type';
 import { Guide } from '../guide/Guide';
 import { CharacterScreen } from './CharacterScreen';
+
+/** A character comes with a guide. Without one, there is nothing to say about anybody else, and no advice. */
+const NO_GUIDE: GuideConfig = { roles: [], tips: false };
 
 /** What a player sees after scanning the storyteller's code: their name, then their character, then the guide. */
 export function Join({ code }: { code: string }) {
@@ -43,7 +47,7 @@ export function Join({ code }: { code: string }) {
   return (
     <>
       <Page snapshot={snapshot} link={link.current} />
-      {snapshot.role && <CharacterScreen role={snapshot.role} first={snapshot.first} onDone={() => link.current?.cover()} />}
+      {snapshot.role && <CharacterScreen role={snapshot.role} first={snapshot.first} guide={decodeGuide(snapshot.view?.guide ?? '') ?? NO_GUIDE} onDone={() => link.current?.cover()} />}
     </>
   );
 }
@@ -167,8 +171,36 @@ function Names({ names, taken, online, onPick }: { names: PlayerView['names']; t
   );
 }
 
+/** As large as the longest word of it fits on one line. Letters are too different to go by how many there are. */
+function OwnName({ name }: { name: string }) {
+  const line = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const element = line.current!;
+    const fit = () => {
+      if (!element.isConnected) return;
+      element.style.cssText = '--fit: 1; overflow-wrap: normal';
+      const { scrollWidth, clientWidth } = element;
+      element.style.cssText = `--fit: ${scrollWidth > clientWidth ? (0.99 * clientWidth) / scrollWidth : 1}`;
+    };
+    fit();
+    // The letters themselves may still be on their way.
+    void document.fonts.ready.then(fit);
+    addEventListener('resize', fit);
+    return () => removeEventListener('resize', fit);
+  }, [name]);
+  return (
+    <h1 ref={line} className="display join-page__you">
+      {name}
+    </h1>
+  );
+}
+
 function Confirm(props: { you: NonNullable<PlayerView['you']>; asking: boolean; unreachable: boolean; online: boolean; onShow: () => void; onNot: () => void }) {
   const { you } = props;
+  useEffect(() => {
+    // The list of names may have been scrolled.
+    scrollTo(0, 0);
+  }, []);
   return (
     <Frame online={props.online}>
       <Lava className="join-page__lava" />
@@ -183,11 +215,9 @@ function Confirm(props: { you: NonNullable<PlayerView['you']>; asking: boolean; 
           </>
         )}
       </p>
-      <h1 className="display join-page__you" style={fitName(you.name)}>
-        {you.name}
-      </h1>
+      <OwnName name={you.name} />
       <p>
-        Hold your phone close, so that nobody else can see it. Your character is written small on purpose. <b>Close it once you have seen it</b> to go on to the guide.
+        Hold your phone close, so that nobody else can see it. Your character is written small on purpose, and you can tap its description to read more. <b>Close it once you have seen it</b> to go on to the guide.
       </p>
       {props.unreachable && (
         <p className="issues" role="alert">

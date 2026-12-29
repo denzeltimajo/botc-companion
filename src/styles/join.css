@@ -93,6 +93,8 @@
 
 /* Who you are. Plain white on black from edge to edge, and the same for everyone. */
 .whoami {
+  /* One pixel of the guide in its size S. Everything to read here is as small as it is there. */
+  --p: 0.87px;
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -107,29 +109,89 @@
 .whoami:focus {
   outline: none;
 }
+/* Begins at the same place whether there is more below or not, so that nothing moves under the finger that asks for it. */
+.whoami__page {
+  display: grid;
+  /* As high as their text, even when all of it together is higher than the page. */
+  grid-auto-rows: max-content;
+  align-content: start;
+  justify-items: center;
+  min-height: 0;
+  padding: clamp(0px, 24dvh - 60px, 150px) 0 30px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* What goes on below fades out above the button. */
+  mask-image: linear-gradient(#000 calc(100% - 30px), transparent);
+}
 /*
  * As small as the text of the guide, on every device, and thin. Large or heavy letters can be read at a glance from the next
  * chair, and so can the outline of a drawing.
  */
 .whoami__who {
   display: grid;
-  align-content: center;
   justify-items: center;
   gap: 4px;
-  min-height: 0;
 }
 .whoami__who .icon {
-  margin-bottom: 3px;
-  font-size: 22px;
+  margin-bottom: 2px;
+  font-size: calc(22 * var(--p));
 }
 .whoami__who .caps {
-  font-size: 13px;
+  font-size: calc(13 * var(--p));
   line-height: 1.1;
 }
 .whoami__who .whoami__name {
-  font-size: 17px;
+  font-size: calc(17 * var(--p));
   font-weight: 400;
   letter-spacing: 0.02em;
+}
+.whoami__what {
+  max-width: 36ch;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 6px 8px 8px;
+  font-size: calc(14.5 * var(--p));
+  line-height: 1.32;
+  text-wrap: balance;
+}
+.whoami__what .icon {
+  margin-left: 0.2em;
+  font-size: calc(10 * var(--p));
+  vertical-align: 0;
+  transition: rotate 0.25s;
+}
+.whoami__what[aria-expanded='true'] .icon {
+  rotate: 180deg;
+}
+.whoami__more {
+  display: grid;
+  gap: calc(9 * var(--p));
+  max-width: 44ch;
+  padding: 6px 8px 0;
+  font-size: calc(15 * var(--p));
+  line-height: 1.44;
+  text-align: left;
+  animation: fade 0.25s both;
+}
+.whoami__more .micro {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(11.5 * var(--p));
+}
+.whoami__more h2 {
+  margin-top: 4px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.3);
+  font-size: calc(17 * var(--p));
+  font-weight: 400;
+}
+.whoami__more li {
+  padding: calc(7 * var(--p)) 0;
+  border-bottom: 1px solid rgb(255 255 255 / 0.14);
+}
+.whoami__more li:last-child {
+  border: 0;
 }
 .whoami em {
   color: inherit;

@@ -33,7 +33,7 @@ export const TROUBLE_BREWING: Record<(typeof TB_IDS)[number], About> = {
     ability:
       'On the first night you are shown two players and one Outsider character. One of those two players is that character. If there are no Outsiders, you learn that instead.',
     how: [
-      'This works like the Washerwoman, but for Outsiders.',
+      'You are not told which of the two it is. The other player can be anybody, good or evil.',
       'The Drunk counts. If you are shown the Drunk, one of those two players believes they are a Townsfolk and is wrong.',
       'The Spy can register as an Outsider.',
     ],
