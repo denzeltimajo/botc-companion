@@ -605,8 +605,8 @@ describe('random games with everybody', () => {
       if (win) wins.add(win.team);
     }
     expect([...wins].sort()).toEqual(['evil', 'good']);
-  }, 30000);
-  it('from all 50 characters', () => {
+  });
+  it('from all characters', () => {
     for (let seed = 1; seed <= 110; seed++) play(EVERY, 5 + (seed % 11), seed * 7);
-  }, 30000);
+  });
 });

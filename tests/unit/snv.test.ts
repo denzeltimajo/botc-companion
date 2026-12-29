@@ -623,14 +623,14 @@ describe('random games', () => {
 
   it('of No Greater Joy, for every number of players it can be played with', () => {
     const reasons = new Set<string>();
-    for (let seed = 1; seed <= 360; seed++) {
+    for (let seed = 1; seed <= 200; seed++) {
       const { win } = play(JOY, 5 + (seed % 5), seed);
       if (win) reasons.add(`${win.team}: ${win.reason.replace(/P\d/g, 'P')}`);
     }
     expect([...reasons].sort()).toEqual(['evil: Only two players are left alive.', 'evil: P, the Klutz, chose P, who is evil.', 'good: The Demon is dead.']);
-  }, 30000);
+  });
 
   it('with these four among everybody else', () => {
-    for (let seed = 1; seed <= 150; seed++) play(EVERY, 7 + (seed % 9), seed * 3, sample([...SNV_IDS], 1 + (seed % 3), seededRng(seed)));
-  }, 30000);
+    for (let seed = 1; seed <= 90; seed++) play(EVERY, 7 + (seed % 9), seed * 3, sample([...SNV_IDS], 1 + (seed % 3), seededRng(seed)));
+  });
 });

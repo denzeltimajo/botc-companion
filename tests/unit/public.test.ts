@@ -92,7 +92,7 @@ describe('public screen privacy', () => {
         expectNoSecrets(game);
       }
     }
-  }, 30000);
+  });
 
   it('keeps a night death off the screen until it is announced', () => {
     const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');

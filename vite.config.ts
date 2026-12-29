@@ -33,5 +33,6 @@ export default defineConfig({
   plugins: [react(), offline()],
   // React and every character with icon and rules in one file: 161 kB on the wire, and used offline from then on.
   build: { target: 'es2022', chunkSizeWarningLimit: 700 },
-  test: { include: ['tests/unit/**/*.test.ts'] },
+  // Some tests play hundreds of random games. The limit is for one that hangs, and not for a slow machine.
+  test: { include: ['tests/unit/**/*.test.ts'], testTimeout: 60_000 },
 });
