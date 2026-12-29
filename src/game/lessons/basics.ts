@@ -237,7 +237,7 @@ export function gameplay(): Slide[] {
       id: 'table-vote',
       title: 'Raise your hand to vote',
       line: 'At least half of the living',
-      say: 'I point at each of you in turn. Have your hand up when I get to you, if you want this player executed. With six alive, it takes three votes.',
+      say: 'If you want this player executed, raise your hand, and keep it up until I have counted it. I go round the table once. With six alive, it takes three votes.',
       scene: still(look(without('s5'), { sky: 'day', known: [], lit: ['s2'], up: ['s0', 's1', 's6'], middle: { number: 3, word: 'of 6' } })),
     },
     {

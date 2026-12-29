@@ -278,6 +278,158 @@
 .spot--town[data-current] {
   box-shadow: 0 0 0 calc(var(--u) * 0.6) var(--accent);
 }
+/* About to die, unless there is a tie or somebody gets more votes. Black, with a skull over the name. */
+.spot--town[data-doom] {
+  border-color: #000;
+  background: #000;
+  color: var(--pale);
+}
+.spot--town[data-doom] > span {
+  color: inherit;
+  background: none;
+  /* Below the skull, where the oval is a little narrower. */
+  font-size: calc(clamp(12px, calc(var(--t) * 0.182 * var(--aspect, 1)), 62px) * var(--fit, 1));
+  translate: 0 calc(var(--t) * 0.17);
+}
+.spot--town .doom__skull {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--t) * 0.1);
+  translate: -50% 0;
+  font-size: calc(var(--t) * 0.39);
+}
+/* Solid, with holes. */
+.doom__skull > path {
+  fill: currentColor;
+}
+.doom__skull .hole path {
+  fill: #000;
+}
+.doom__skull .hole path:last-child {
+  fill: none;
+  stroke: #000;
+}
+.spot--town[data-doom] .spot__today {
+  bottom: 5%;
+  color: inherit;
+}
+.spot--town[data-doom] .spot__today .icon {
+  font-size: calc(var(--t) * 0.13);
+}
+.doom {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.doom__mist {
+  position: absolute;
+  left: -25%;
+  bottom: -38%;
+  width: 110%;
+  height: 84%;
+  background: radial-gradient(closest-side, rgb(222 235 200 / 0.42), rgb(222 235 200 / 0.16) 52%, transparent);
+  animation: drift 7s ease-in-out infinite alternate;
+}
+.doom__mist + .doom__mist {
+  left: 18%;
+  bottom: -46%;
+  animation: drift 9.5s -4s ease-in-out infinite alternate-reverse;
+}
+@keyframes drift {
+  from {
+    opacity: 0.55;
+    transform: translate(-8%, 7%) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate(14%, -4%) scale(1.06);
+  }
+}
+.doom__spark {
+  position: absolute;
+  left: var(--x);
+  bottom: 2%;
+  width: calc(var(--t) * 0.022);
+  height: calc(var(--t) * 0.022);
+  border-radius: 50%;
+  background: var(--pale);
+  opacity: 0;
+  animation: spark var(--time) var(--wait) linear infinite;
+}
+@keyframes spark {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  14% {
+    opacity: 0.75;
+  }
+  60% {
+    opacity: 0.4;
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--t) * var(--drift)), calc(var(--t) * -0.8));
+  }
+}
+/* The moment it happens: the oval turns black with a jolt, the skull comes down, and a few rings go out. Then it is calm. */
+.spot--town[data-doom='near'] {
+  animation: jolt 0.7s var(--ease) both;
+}
+.spot--town[data-doom='near']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: max(1.5px, calc(var(--u) * 0.24)) solid #000;
+  border-radius: 50%;
+  opacity: 0;
+  animation: toll-out 2.4s 0.15s ease-out 3;
+}
+.spot--town[data-doom='near'] .doom__skull {
+  animation:
+    skull-down 0.8s 0.1s var(--ease) both,
+    sway 5.5s 0.9s ease-in-out infinite alternate;
+}
+@keyframes jolt {
+  from {
+    transform: scale(0.9);
+  }
+  45% {
+    transform: scale(1.07);
+  }
+}
+@keyframes toll-out {
+  from {
+    opacity: 0.55;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+}
+@keyframes skull-down {
+  from {
+    opacity: 0;
+    transform: translateY(-60%) scale(1.5);
+  }
+}
+@keyframes sway {
+  from {
+    rotate: -3.5deg;
+    transform: translateY(2.5%);
+  }
+  to {
+    rotate: 3.5deg;
+    transform: translateY(-3.5%);
+  }
+}
+/* It is done. Nothing moves any more. */
+.spot--town[data-doom='done'] :is(.doom__mist, .doom__spark) {
+  animation: none;
+}
 .spot__vote {
   position: absolute;
   top: -4%;

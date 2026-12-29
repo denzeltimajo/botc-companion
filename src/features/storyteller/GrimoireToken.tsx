@@ -16,12 +16,16 @@ export interface TokenFlags {
   /** The vote hand is here. */
   current?: boolean;
   voted?: boolean;
+  /** Dead, and this is their last vote. */
+  spent?: boolean;
   /** Not available for the current choice. */
   muted?: boolean;
   /** Has used today's nomination. */
   nominated?: boolean;
   /** Has been nominated today. */
   accused?: boolean;
+  /** About to die, if the day ended now. */
+  doomed?: boolean;
   /** Before the first night: has seen their character. */
   ready?: boolean;
 }
@@ -54,6 +58,14 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
   // By day only the announced state is shown, so an unannounced death cannot be read off the storyteller's phone.
   const dead = revealed ? !isAlive(seat) : seat.shownDead;
   const roomy = layout.labelHeight >= 20;
+  // With characters showing, the oval belongs to them, and the mark is the one that everything chosen has.
+  const skull = Boolean(flags.doomed) && !revealed;
+  // A tiny oval has no room for a third thing. Whoever cannot nominate any more is grayed out anyway when it matters.
+  const full = skull && layout.token < 44;
+  const pointed = flags.nominated && !full;
+  // Voters turn black, and this one is black already.
+  const raised = skull && flags.voted && !flags.spent && !full;
+  const target = flags.target || (flags.doomed && revealed);
   const marks = revealed ? signsAt(game, seat) : [];
 
   const cancel = () => clearTimeout(timer.current);
@@ -66,12 +78,13 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
       data-turned={revealed && seat.turned ? seat.turned : undefined}
       data-dead={dead ? '' : undefined}
       data-awake={flags.awake ? '' : undefined}
-      data-target={flags.target ? '' : undefined}
+      data-target={target ? '' : undefined}
+      data-doomed={skull ? '' : undefined}
       data-current={flags.current ? '' : undefined}
       data-voted={flags.voted ? '' : undefined}
       data-muted={flags.muted ? '' : undefined}
-      aria-pressed={flags.target ? true : undefined}
-      aria-label={[name, revealed ? identity(seat) : null, dead ? 'dead' : null, flags.voted ? 'voted' : null].filter(Boolean).join(', ')}
+      aria-pressed={target ? true : undefined}
+      aria-label={[name, revealed ? identity(seat) : null, dead ? 'dead' : null, flags.doomed ? 'about to die' : null, flags.spent ? 'last vote used' : flags.voted ? 'voted' : null].filter(Boolean).join(', ')}
       onPointerDown={() => {
         held.current = false;
         timer.current = setTimeout(() => {
@@ -98,8 +111,8 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
           </span>
         )}
         {dead && (
-          <span className="token__vote" data-spent={seat.ghostVote ? undefined : ''}>
-            <Icon name="hand" label={seat.ghostVote ? 'Has a vote left' : 'Vote used'} />
+          <span className="token__vote" data-spent={seat.ghostVote && !flags.spent ? undefined : ''}>
+            <Icon name="hand" label={seat.ghostVote && !flags.spent ? 'Has a vote left' : 'Vote used'} />
           </span>
         )}
         {flags.ready && !revealed && (
@@ -107,10 +120,12 @@ export function GrimoireToken({ game, seat, revealed, flags, layout, onTap, onHo
             <Icon name="check" label="Has seen their character" />
           </span>
         )}
-        {!revealed && (flags.nominated || flags.accused) && (
+        {skull && <Icon name="skull" className="token__skull" line={4} />}
+        {!revealed && (raised || pointed || (flags.accused && !skull)) && (
           <span className="token__today">
-            {flags.nominated && <Icon name="point" label="Has nominated today" />}
-            {flags.accused && <Icon name="blade" label="Was nominated today" />}
+            {raised && <Icon name="hand" label="Votes" />}
+            {pointed && <Icon name="point" label="Has nominated today" />}
+            {flags.accused && !skull && <Icon name="blade" label="Was nominated today" />}
           </span>
         )}
         {marks.length > 0 && (

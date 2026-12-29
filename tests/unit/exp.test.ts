@@ -335,7 +335,7 @@ describe('the Boffin', () => {
     const virgin = open('virgin');
     expect(nominationVerdict(virgin, 's1', 's2').note).toBe('P2, the Demon, has the ability of the Virgin, and P1 is a Townsfolk. Go on, and P1 is executed at once. Nobody votes, and the nominations are over for today.');
     setNominee(virgin, 's1', 's2');
-    goOn(virgin, true);
+    goOn(virgin, 'names');
     expect(seat(virgin, 1).alive).toBe(false);
     expect(nominationVerdict(virgin, 's3', 's2').act).toBeNull();
 

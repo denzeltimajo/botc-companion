@@ -39,7 +39,7 @@ export type IconName =
   | 'eye-closed' | 'fish' | 'flip' | 'gap' | 'ghost' | 'grip' | 'hand' | 'helmet' | 'help' | 'home' | 'hood'
   | 'import' | 'list' | 'lock' | 'mafia' | 'minus' | 'moon' | 'music' | 'mute' | 'note' | 'pause' | 'pencil'
   | 'person' | 'phone' | 'pilgrim' | 'pin' | 'play' | 'players' | 'plus' | 'point' | 'qr' | 'reveal' | 'ring'
-  | 'screen' | 'search' | 'share' | 'shield' | 'slides' | 'speech' | 'spent' | 'stop' | 'sun' | 'sword' | 'timer'
+  | 'screen' | 'search' | 'share' | 'shield' | 'skull' | 'slides' | 'speech' | 'spent' | 'stop' | 'sun' | 'sword' | 'timer'
   | 'token' | 'tower' | 'trash' | 'turn' | 'undo' | 'voice' | 'volume' | 'wolf';
 
 export const Icon = ({ name, ...rest }: Props & { name: IconName }) => <Drawing id={`ui/${name}`} {...rest} />;

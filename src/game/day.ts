@@ -3,12 +3,12 @@ import { feign, killSeat, log, placeToken, shieldOf, strike, wouldFeign } from '
 import { uid } from './random';
 import { isDemon, isMinion, roleName, teamOf } from './roles';
 import { aliveDemon, alivePlayers, can, clockwiseFrom, has, hasSpent, isAlive, isGood, isImpaired, isThe, players, seatById, seatName, sideOf, survivors, weaknessOf, working } from './seating';
-import type { ActiveVote, DayState, Execution, Game, Nomination, RoleId, Win } from './types';
+import type { ActiveVote, CountWay, DayState, Execution, Game, Nomination, RoleId, Seat, Win } from './types';
 
 export const emptyDay = (): DayState => ({ morning: 'wake', nominations: [], vote: null, execution: null, goesOn: false });
 
 /** Every raised hand, and what the storyteller added. */
-export const tallyOf = ({ votes, extra = 0 }: { votes: readonly string[]; extra?: number }): number => votes.length + extra;
+export const tallyOf = ({ votes, extra = 0, hands }: { votes: readonly string[]; extra?: number; hands?: number }): number => hands ?? votes.length + extra;
 
 export const votesNeeded = (game: Game): number => Math.ceil(alivePlayers(game).length / 2);
 
@@ -69,9 +69,11 @@ export function setNominee(game: Game, by: string | null, target: string): void 
 export function toggleVote(game: Game, id: string): void {
   const vote = game.day.vote;
   if (!vote || !vote.order.includes(id)) return;
+  const voter = seatById(game, id);
+  // Where hands are only counted, names are about last votes. The hand itself has been counted like any other.
+  if (vote.hands !== undefined && voter && isAlive(voter)) return;
   vote.votes = vote.votes.includes(id) ? vote.votes.filter((v) => v !== id) : [...vote.votes, id];
   // The extra vote was the Butler's. Now that their own hand is up, they would count twice.
-  const voter = seatById(game, id);
   if (vote.extra && vote.votes.includes(id) && voter && has(game, voter, 'butler')) vote.extra = 0;
 }
 
@@ -82,6 +84,13 @@ export function toggleVote(game: Game, id: string): void {
 export function toggleExtra(game: Game): void {
   const vote = game.day.vote;
   if (vote) vote.extra = vote.extra ? 0 : 1;
+}
+
+/** One raised hand more, or one less after a mistake. There are never more than people who can vote. */
+export function countHand(game: Game, step: 1 | -1): void {
+  const vote = game.day.vote;
+  if (vote?.hands === undefined) return;
+  vote.hands = Math.max(0, Math.min(vote.order.length, vote.hands + step));
 }
 
 /** Counts the current vote, spends dead votes and files the nomination. */
@@ -97,20 +106,21 @@ export function closeVote(game: Game): Nomination | null {
     target: vote.target,
     votes: [...vote.votes],
     ...(vote.extra ? { extra: vote.extra } : {}),
+    ...(vote.hands === undefined ? {} : { hands: vote.hands }),
     needed,
     outcome: tally < needed || tally < best || tally === 0 ? 'short' : tally === best ? 'tie' : 'block',
   };
-  for (const id of vote.votes) {
-    const seat = seatById(game, id);
-    if (seat && !isAlive(seat)) seat.ghostVote = false;
-  }
+  const last = vote.votes.flatMap((id) => seatById(game, id) ?? []).filter((seat) => !isAlive(seat));
+  for (const seat of last) seat.ghostVote = false;
   game.day.nominations.push(nomination);
   game.day.vote = null;
   log(
     game,
     `${nomination.by ? `${seatName(game, nomination.by)} nominated ` : ''}${seatName(game, nomination.target)}${
       nomination.by ? '' : ' was nominated'
-    }: ${tally} ${tally === 1 ? 'vote' : 'votes'}, ${needed} needed.${vote.extra ? ' You added one of them.' : ''}`,
+    }: ${tally} ${tally === 1 ? 'vote' : 'votes'}, ${needed} needed.${vote.extra ? ' You added one of them.' : ''}${
+      last.length > 0 ? ` Last vote of ${last.map((seat) => seatName(game, seat.id)).join(', ')}.` : ''
+    }`,
   );
   return nomination;
 }
@@ -150,33 +160,43 @@ export function nominationVerdict(game: Game, by: string | null, target: string)
   return nothing;
 }
 
-/**
- * The count begins. By hand, the storyteller points at everyone in turn and taps who votes. Otherwise a hand sets off around
- * the table by itself. A Virgin's ability is used up by now, whatever became of it.
- */
-export function startCount(game: Game, byHand: boolean): void {
+export const countWay = ({ hands, byHand }: ActiveVote): CountWay => (hands !== undefined ? 'hands' : byHand ? 'names' : 'clock');
+
+/** From the beginning, and with the hand on its way if it goes round by itself. */
+function setOff(vote: ActiveVote, way: CountWay): void {
+  Object.assign(vote, { cursor: -1, running: way === 'clock', byHand: way === 'names' });
+  if (way !== 'hands') delete vote.hands;
+}
+
+/** The count begins. A Virgin's ability is used up by now, whatever became of it. */
+export function startCount(game: Game, way: CountWay): void {
   const vote = game.day.vote;
   if (!vote?.target) return;
   spendVirgin(game, vote.target);
-  Object.assign(vote, { stage: 'sweep', cursor: -1, running: !byHand, byHand, votes: [], extra: 0 });
+  Object.assign(vote, { stage: 'sweep', votes: [], extra: 0, hands: 0 });
+  setOff(vote, way);
 }
 
-/** Changes over in the middle of a count. Whoever has voted so far still has. */
-export function countBy(game: Game, byHand: boolean): void {
+/**
+ * Changes over in the middle of a count. Names turn into a number, and whoever has voted so far still has. The other way round
+ * nobody knows whose hands they were, so only the last votes of the dead stay.
+ */
+export function countBy(game: Game, way: CountWay): void {
   const vote = game.day.vote;
-  if (vote?.stage !== 'sweep' || Boolean(vote.byHand) === byHand) return;
-  Object.assign(vote, { cursor: -1, running: !byHand, byHand });
+  if (vote?.stage !== 'sweep' || countWay(vote) === way) return;
+  if (way === 'hands') Object.assign(vote, { hands: tallyOf(vote), extra: 0, votes: vote.votes.filter((id) => !isAlive(seatById(game, id)!)) });
+  setOff(vote, way);
 }
 
 /**
  * Goes on with a nomination the way the rules say. One button for every nomination, because a button that only turns up
  * for a Virgin would tell everybody who can see the phone.
  */
-export function goOn(game: Game, byHand: boolean): void {
+export function goOn(game: Game, way: CountWay): void {
   const vote = game.day.vote;
   if (!vote?.target) return;
   nominationVerdict(game, vote.by, vote.target).act?.(game);
-  startCount(game, byHand);
+  startCount(game, way);
 }
 
 function virginExecution(game: Game, nominator: string, target: string): void {
@@ -357,13 +377,23 @@ export function resolveShot(game: Game, by: string, target: string, dies: boolea
   if (dies && victim) wouldFeign(game, victim, 'ability') ? feign(game, target) : killSeat(game, target);
 }
 
+const butlerAndMaster = (game: Game): [Seat?, Seat?] => [working(game, 'butler')[0], players(game).find((s) => s.tokens.some((t) => t.kind === 'master' && !t.void))];
+
+/** The same for a storyteller who only counts hands. The app cannot say what went wrong then, but it can say whom to look at. */
+export function butlerRule(game: Game): string | null {
+  const [butler, master] = butlerAndMaster(game);
+  if (!butler || !master) return null;
+  const who = seatName(game, butler.id);
+  const boss = seatName(game, master.id);
+  return `${who} is the Butler of ${boss}. If only ${boss} votes, you can tap +1 for ${who} as well. If only ${who} votes, do not count them.`;
+}
+
 /**
  * A Butler and their master who did not vote alike, and what can be done about it. Private, because nobody should learn who
  * the Butler is, and because the rule is on the player to follow.
  */
 export function butlerNote(game: Game, votes: readonly string[], extra = 0): string | null {
-  const butler = working(game, 'butler')[0];
-  const master = players(game).find((s) => s.tokens.some((t) => t.kind === 'master' && !t.void));
+  const [butler, master] = butlerAndMaster(game);
   if (!butler || !master) return null;
   const who = seatName(game, butler.id);
   const boss = seatName(game, master.id);

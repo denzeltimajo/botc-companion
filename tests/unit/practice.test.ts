@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closeVote, goOn, nominationVerdict, setNominee, toggleVote } from '../../src/game/day';
+import { closeVote, countHand, goOn, nominationVerdict, setNominee, toggleVote } from '../../src/game/day';
 import { announceDeaths, closeDay, currentStep, endGame, finishStep, openDay, startDay, startNight } from '../../src/game/game';
 import { DECKS, isDeck, pictureSlides, slidesOf } from '../../src/game/lessons';
 import { choiceOf, fillAnswer, randomTargets } from '../../src/game/night';
@@ -58,11 +58,13 @@ describe('practice game', () => {
       const [from, to] = [players(game)[by]!, players(game)[target]!];
       setNominee(game, from.id, to.id);
       note();
-      goOn(game, seed % 2 === 0);
+      const way = (['hands', 'names', 'clock'] as const)[seed % 3]!;
+      goOn(game, way);
       note();
       if (!game.day.vote) return;
-      game.day.vote.order.slice(0, votes).forEach((id) => toggleVote(game, id));
-      if (!game.day.vote.byHand) game.day.vote.stage = 'tally';
+      if (way === 'hands') for (let i = 0; i < votes; i++) countHand(game, 1);
+      else game.day.vote.order.slice(0, votes).forEach((id) => toggleVote(game, id));
+      if (way === 'clock') game.day.vote.stage = 'tally';
       note();
       closeVote(game);
       note();

@@ -222,6 +222,8 @@ export function toPublicState(game: Game, controls: ScreenControls, extras: Extr
   const card = scene === 'card' ? extras.card : null;
   const living = game.seats.filter((s) => s.kind === 'player' && !s.shownDead).length;
   const vote = game.day.vote;
+  // With hands only counted, nobody has written down whose they are. All there is are last votes, which are gone from now on.
+  const last = vote?.hands === undefined ? [] : vote.votes;
   const { timer } = controls;
 
   return {
@@ -233,7 +235,7 @@ export function toPublicState(game: Game, controls: ScreenControls, extras: Extr
       name: s.name,
       empty: s.kind === 'empty',
       dead: s.shownDead,
-      ghostVote: s.ghostVote,
+      ghostVote: s.ghostVote && !last.includes(s.id),
       nominated: game.stage === 'day' && hasNominated(game, s.id),
       accused: game.stage === 'day' && wasNominated(game, s.id),
     })),
@@ -251,7 +253,7 @@ export function toPublicState(game: Game, controls: ScreenControls, extras: Extr
             order: [...vote.order],
             cursor: vote.cursor,
             running: vote.running,
-            votes: [...vote.votes],
+            votes: vote.votes.filter((id) => !last.includes(id)),
             tally: tallyOf(vote),
             needed: Math.max(votesNeeded(game), onTheBlock(game).votes + 1),
             stepMs: controls.stepMs,

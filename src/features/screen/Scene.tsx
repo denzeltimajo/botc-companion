@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { counted, type PublicSeat, type PublicState } from '../../game/publicState';
 import { screenFraction } from '../../game/ring';
 import { Icon, type IconName } from '../../ui/Icon';
@@ -135,6 +135,7 @@ function Town({ state }: { state: PublicState }) {
   const voted = new Set(vote?.votes);
   const ready = new Set(state.join?.ready);
   const sweeping = vote?.stage === 'sweep' && vote.cursor >= 0;
+  const fell = (id: string) => scene === 'execution' && state.executionDied && state.news.includes(id);
 
   return (
     <div className="town" key="town">
@@ -164,7 +165,8 @@ function Town({ state }: { state: PublicState }) {
                 voted={scene === 'vote' && voted.has(seat.id)}
                 ready={ready.has(seat.id)}
                 current={sweeping && vote.order[vote.cursor] === seat.id}
-                target={(scene === 'vote' && vote?.target === seat.id) || (scene === 'day' && state.block.seat === seat.id) || state.news.includes(seat.id)}
+                target={(scene === 'vote' && vote?.target === seat.id) || (state.news.includes(seat.id) && !fell(seat.id))}
+                doom={(scene === 'day' || scene === 'vote') && state.block.seat === seat.id ? 'near' : fell(seat.id) ? 'done' : null}
               />
             );
           }}
@@ -172,19 +174,20 @@ function Town({ state }: { state: PublicState }) {
           <Centre state={state} />
         </SeatRing>
       </div>
-      {(scene === 'day' || scene === 'vote') && <Legend seats={state.seats} />}
+      {(scene === 'day' || scene === 'vote') && <Legend seats={state.seats} doomed={state.block.seat} />}
       <Marquee items={ticker(state)} />
     </div>
   );
 }
 
 /** Explains only the markers that are on screen right now. */
-function Legend({ seats }: { seats: PublicSeat[] }) {
+function Legend({ seats, doomed }: { seats: PublicSeat[]; doomed: string | null }) {
   const entries: Array<[boolean, IconName, string, boolean]> = [
+    [doomed !== null, 'skull', 'About to die', false],
     [seats.some((s) => s.dead && s.ghostVote), 'hand', 'Dead, one vote left', false],
     [seats.some((s) => s.dead && !s.ghostVote), 'hand', 'Dead, vote used', true],
     [seats.some((s) => s.nominated), 'point', 'Has nominated today', false],
-    [seats.some((s) => s.accused), 'blade', 'Was nominated today', false],
+    [seats.some((s) => s.accused && s.id !== doomed), 'blade', 'Was nominated today', false],
   ];
   return (
     <ul className="legend micro">
@@ -202,10 +205,32 @@ function Legend({ seats }: { seats: PublicSeat[] }) {
   );
 }
 
-function TownToken({ seat, name, voted, ready, current, target }: { seat: PublicSeat; name: string; voted: boolean; ready: boolean; current: boolean; target: boolean }) {
+interface TownTokenProps {
+  seat: PublicSeat;
+  name: string;
+  voted: boolean;
+  ready: boolean;
+  current: boolean;
+  target: boolean;
+  /** Enough votes, and nobody has more. Or it has just happened. */
+  doom: 'near' | 'done' | null;
+}
+
+function TownToken({ seat, name, voted, ready, current, target, doom }: TownTokenProps) {
   const flag = (on: boolean) => (on ? '' : undefined);
+  // Voters turn black. Whoever is black already needs another sign, and they often vote, to save themselves.
+  const raised = voted && doom !== null;
   return (
-    <span className="spot spot--town" data-dead={flag(seat.dead)} data-voted={flag(voted)} data-ready={flag(ready)} data-current={flag(current)} data-target={flag(target)}>
+    <span
+      className="spot spot--town"
+      data-dead={flag(seat.dead)}
+      data-voted={flag(voted)}
+      data-ready={flag(ready)}
+      data-current={flag(current)}
+      data-target={flag(target)}
+      data-doom={doom ?? undefined}
+    >
+      {doom && <Doom />}
       <span style={fitWhole(name)}>{name}</span>
       {seat.dead && (
         <i className="spot__vote" data-spent={flag(!seat.ghostVote)}>
@@ -217,15 +242,39 @@ function TownToken({ seat, name, voted, ready, current, target }: { seat: Public
           <Icon name="check" label="Ready" />
         </i>
       )}
-      {(seat.nominated || seat.accused) && (
+      {/* That somebody with a skull was nominated goes without saying. */}
+      {(raised || seat.nominated || (seat.accused && !doom)) && (
         <i className="spot__today">
+          {raised && <Icon name="hand" label="Votes" />}
           {seat.nominated && <Icon name="point" label="Has nominated today" />}
-          {seat.accused && <Icon name="blade" label="Was nominated today" />}
+          {seat.accused && !doom && <Icon name="blade" label="Was nominated today" />}
         </i>
       )}
     </span>
   );
 }
+
+/** Where sparks rise, how long they take, when the first of them does, and how far they drift. */
+const SPARKS = [
+  [24, 6.4, 0.6, 0.07],
+  [41, 7.8, 3.1, -0.05],
+  [57, 6.9, 5.2, 0.06],
+  [72, 8.3, 1.9, -0.08],
+] as const;
+
+/** A skull over a mist that never quite comes to rest. Something to look at, and nothing that asks to be looked at all the time. */
+const Doom = () => (
+  <>
+    <i className="doom" aria-hidden="true">
+      <i className="doom__mist" />
+      <i className="doom__mist" />
+      {SPARKS.map(([x, time, wait, drift]) => (
+        <i key={x} className="doom__spark" style={{ '--x': `${x}%`, '--time': `${time}s`, '--wait': `${wait}s`, '--drift': drift } as CSSProperties} />
+      ))}
+    </i>
+    <Icon name="skull" className="doom__skull" label="About to die" line={4} />
+  </>
+);
 
 function ticker(state: PublicState): string[] {
   const alive = `${state.alive} alive`;

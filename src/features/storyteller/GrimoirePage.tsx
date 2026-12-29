@@ -96,15 +96,15 @@ export function GrimoirePage() {
       // Covered, only whose turn it is. Who they chose would say which character they are.
       return { awake: step.seats.includes(id) && !step.quiet, target: revealed && (answer?.targets.includes(id) || (step.quiet && answer?.pick === id) || false) };
     }
-    const today = byDay ? { nominated: hasNominated(game, id), accused: wasNominated(game, id) } : {};
-    if (vote)
-      return {
-        ...today,
-        target: vote.target === id,
-        current: vote.stage === 'sweep' && vote.order[vote.cursor] === id,
-        voted: vote.votes.includes(id),
-        muted: !vote.order.includes(id),
-      };
+    const today = byDay ? { nominated: hasNominated(game, id), accused: wasNominated(game, id), doomed: !game.day.execution && block.seat === id } : {};
+    if (vote) {
+      const target = vote.target === id;
+      const voted = vote.votes.includes(id);
+      const can = vote.order.includes(id);
+      // While hands are only counted, the names to tap are those of dead players with a vote left.
+      if (vote.hands !== undefined) return { ...today, target, voted, spent: voted, muted: !target && !(can && seatById(game, id)?.shownDead) };
+      return { ...today, target, current: vote.stage === 'sweep' && vote.order[vote.cursor] === id, voted, muted: !can };
+    }
     if (task.kind === 'nominate')
       return {
         ...today,
@@ -113,8 +113,9 @@ export function GrimoirePage() {
       };
     if (task.kind === 'shot' || task.kind === 'curse') return { target: task.by === id || task.target === id };
     if (task.kind === 'gossip') return { target: task.by === id };
-    if (task.kind === 'ending') return { ...today, target: task.pick === id };
-    return { ...today, target: byDay && !game.day.execution && block.seat === id };
+    // Now it is up to the storyteller who that is.
+    if (task.kind === 'ending') return { ...today, doomed: task.pick === id };
+    return today;
   };
 
   const dealt = players(game).some((s) => s.role !== null);

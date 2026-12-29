@@ -237,9 +237,14 @@ export interface Nomination {
   votes: string[];
   /** Votes without a raised hand, added by the storyteller. */
   extra?: number;
+  /** See `ActiveVote`. */
+  hands?: number;
   needed: number;
   outcome: NominationOutcome;
 }
+
+/** How votes are counted: the storyteller counts raised hands, or taps the names of those who raise theirs, or a hand goes round by itself. */
+export type CountWay = 'hands' | 'names' | 'clock';
 
 export interface ActiveVote {
   by: string | null;
@@ -253,7 +258,12 @@ export interface ActiveVote {
   votes: string[];
   /** Votes without a raised hand, added by the storyteller. */
   extra?: number;
-  /** The storyteller points and taps who votes. Otherwise a hand goes round by itself. */
+  /**
+   * So many hands, and nobody has written down whose. Only there if that is how the storyteller counts. `votes` then has the
+   * dead players who have used their last vote, and nobody else.
+   */
+  hands?: number;
+  /** The storyteller taps the names of those who vote. With neither of the two, a hand goes round by itself. */
   byHand?: boolean;
 }
 

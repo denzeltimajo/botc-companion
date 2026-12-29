@@ -1,7 +1,7 @@
 import { encode } from 'uqr';
 import jsQR from 'jsqr';
 import { describe, expect, it } from 'vitest';
-import { setNominee, toggleVote } from '../../src/game/day';
+import { countHand, setNominee, startCount, toggleVote } from '../../src/game/day';
 import { TOKEN_LABEL } from '../../src/game/effects';
 import {
   announceDeaths,
@@ -150,6 +150,42 @@ describe('players joining', () => {
     expect(picture(game).join?.ready).toEqual(['s1', 's4', 's5']);
     const text = JSON.stringify(picture(game)).toLowerCase();
     for (const secret of SECRETS) expect(text).not.toContain(secret);
+  });
+});
+
+describe('a vote on the public screen', () => {
+  const voting = () => {
+    const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');
+    game.stage = 'day';
+    game.cycle = 2;
+    game.day.morning = 'open';
+    for (const i of [0, 3]) Object.assign(seat(game, i), { alive: false, shownDead: true });
+    setNominee(game, 's1', 's2');
+    return game;
+  };
+  const picture = (game: Game) =>
+    toPublicState(game, defaultControls(), { card: null, guide, tips: true, joinUrl: null, lesson: null, tracks: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
+
+  it('has a number and no names while hands are only counted, and a last vote is gone as soon as somebody says so', () => {
+    const game = voting();
+    startCount(game, 'hands');
+    for (let i = 0; i < 3; i++) countHand(game, 1);
+    toggleVote(game, 's3');
+    const shown = picture(game);
+    expect(shown.vote).toMatchObject({ stage: 'sweep', tally: 3, votes: [], needed: 2, cursor: -1, running: false });
+    expect(shown.seats.map((s) => s.ghostVote)).toEqual([true, true, true, false, true, true]);
+    // Taken back, it is there again.
+    toggleVote(game, 's3');
+    expect(picture(game).seats[3]!.ghostVote).toBe(true);
+  });
+
+  it('shows everybody who has raised their hand if the storyteller taps names, and leaves last votes alone until it is recorded', () => {
+    const game = voting();
+    startCount(game, 'names');
+    for (const id of ['s3', 's4']) toggleVote(game, id);
+    const shown = picture(game);
+    expect(shown.vote).toMatchObject({ tally: 2, votes: ['s3', 's4'] });
+    expect(shown.seats.every((s) => s.ghostVote)).toBe(true);
   });
 });
 

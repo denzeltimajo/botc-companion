@@ -10,7 +10,7 @@ import { defaultControls, type ScreenControls } from '../game/publicState';
 import { secureRng, uid } from '../game/random';
 import { isDemon, isRole } from '../game/roles';
 import { LONGEST } from '../game/time';
-import type { Game, RoleId } from '../game/types';
+import type { CountWay, Game, RoleId } from '../game/types';
 import { videoOf } from '../game/youtube';
 
 setAutoFreeze(true);
@@ -184,8 +184,8 @@ export interface Settings {
   asked: boolean;
   /** Where the list of characters is, for a player who has to name one. Tapping it on the phone is easier than pointing at it from afar. */
   pickOn: 'phone' | 'screen';
-  /** Who counts the votes: the storyteller, by pointing at everyone, or a hand that goes round by itself. */
-  count: 'hand' | 'clock';
+  /** How votes are counted. Counting raised hands comes first, because nobody can look at the table and at the phone at once. */
+  countBy: CountWay;
   /** Brightness of the dark cards, 0.2 to 1. */
   glow: number;
   /** How a card on this phone is closed: slid like the lock screen of an old phone, held for a moment, or with a tap. */
@@ -215,7 +215,7 @@ const defaultSettings = (): Settings => ({
   showOn: 'phone',
   asked: false,
   pickOn: 'phone',
-  count: 'hand',
+  countBy: 'hands',
   glow: 0.6,
   closeBy: 'slide',
   ownTime: null,

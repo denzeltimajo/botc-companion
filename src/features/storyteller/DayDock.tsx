@@ -4,9 +4,11 @@ import { useReady } from '../../app/hooks';
 import {
   MERCY,
   butlerNote,
+  butlerRule,
   checkWin,
   closeVote,
   countBy,
+  countHand,
   curse,
   curseNote,
   executionNote,
@@ -31,7 +33,7 @@ import {
 import { announceDeaths, closeDay, endGame, openDay, startNight } from '../../game/game';
 import { secureRng } from '../../game/random';
 import { alivePlayers, players, seatById, seatName } from '../../game/seating';
-import type { Game, RoleId } from '../../game/types';
+import type { CountWay, Game, RoleId } from '../../game/types';
 import { Cta, IconButton, Pill, Segments, Whisper } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { Timer } from './Timer';
@@ -418,11 +420,11 @@ function VotePanel({ game }: { game: Game }) {
           {checked ? 'The big button does what the box says.' : 'Let both of them speak. Then hold the box, every time, so that nobody can tell when there is a rule.'}
         </p>
         {/* The same button for every nomination. It does whatever the box says. */}
-        <Cta icon="hand" disabled={!checked} onClick={() => act('Go on', (g) => goOn(g, byHand()))}>
+        <Cta icon="hand" disabled={!checked} onClick={() => act('Go on', (g) => goOn(g, settingsStore.get().countBy))}>
           Go <em>on</em>
         </Cta>
         <div className="actions">
-          <Pill disabled={!checked} onClick={() => act('Start the count', (g) => startCount(g, byHand()))}>
+          <Pill disabled={!checked} onClick={() => act('Start the count', (g) => startCount(g, settingsStore.get().countBy))}>
             Count anyway
           </Pill>
           <Pill icon="close" onClick={cancel}>
@@ -452,28 +454,79 @@ function VotePanel({ game }: { game: Game }) {
       Record <em>the vote</em>
     </Cta>
   );
-  if (vote.stage === 'sweep' && vote.byHand) {
-    const spent = vote.votes.filter(dead).map((id) => seatName(game, id));
+  const [first, end] = [seatName(game, vote.order[0]), seatName(game, vote.order[last])];
+  const spent = vote.votes.filter(dead).map((id) => seatName(game, id));
+  const discard = <IconButton icon="close" caption="Discard" label="Discard this nomination" onClick={cancel} />;
+  // One line whatever happens. If the panel grew, everything on it would move away from the finger.
+  const status = (
+    <p className="micro dim count-line" role="status">
+      {verdictSoFar === 'enough' ? 'Enough votes' : verdictSoFar === 'tie' ? 'A tie so far' : `${count(needed)} needed`}
+      {extra > 0 && ` · ${extra} added`}
+      {spent.length > 0 && ` · Last vote of ${spent.join(', ')}`}
+      {spent.length > tally && '. Count their hands, too'}
+    </p>
+  );
+
+  if (vote.stage === 'sweep' && vote.hands !== undefined) {
+    const add = (step: 1 | -1) => {
+      navigator.vibrate?.(step > 0 ? 14 : [14, 70, 14]);
+      act(null, (g) => countHand(g, step));
+    };
     return (
       <Panel>
-        <Headline aside={<IconButton icon="close" caption="Discard" label="Discard this nomination" onClick={cancel} />}>
+        <Headline aside={discard}>
           Count <em>the hands</em>
         </Headline>
         <p>
-          Point at everyone in turn, {seatName(game, vote.order[0])} first and {seatName(game, vote.order[last])} last. Tap the seats of those who vote.
+          {first} first, {end} last.
         </p>
-        {/* One line whatever happens. If the panel grew, the seats would move away from the finger. */}
-        <p className="micro dim count-line" role="status">
-          {verdictSoFar === 'enough' ? 'Enough votes' : verdictSoFar === 'tie' ? 'A tie so far' : `${count(needed)} needed`}
-          {extra > 0 && ` · ${extra} added`}
-          {spent.length > 0 && ` · Last vote of ${spent.join(', ')}`}
-        </p>
-        {doubts}
+        {status}
+        <div className="doubts">
+          <Whisper idle="Hold to check for special votes">{butlerRule(game) ?? 'Nobody to look out for. Every hand counts.'}</Whisper>
+          <button type="button" className="doubts__extra" aria-label="One hand less" disabled={tally === 0} onClick={() => add(-1)}>
+            <span className="numeral">−1</span>
+          </button>
+        </div>
+        {/*
+         * Large enough to be hit while looking at the table. It counts when the finger goes down, so a finger that slides or
+         * lifts somewhere else makes no difference.
+         */}
+        <button
+          type="button"
+          className="counter"
+          aria-label="One hand more"
+          disabled={tally >= vote.order.length}
+          onPointerDown={(e) => e.button === 0 && add(1)}
+          // Without a finger or a mouse, so with a keyboard or a screen reader.
+          onClick={(e) => e.detail === 0 && add(1)}
+        >
+          <span className="numeral">+1</span>
+          <span className="micro">
+            For every raised hand
+            {vote.order.some(dead) && <small>If they are dead, tap their name as well</small>}
+          </span>
+        </button>
         {record}
-        <Pace value={0} />
+        <Ways now="hands" />
       </Panel>
     );
   }
+
+  if (vote.stage === 'sweep' && vote.byHand)
+    return (
+      <Panel>
+        <Headline aside={discard}>
+          Count <em>the hands</em>
+        </Headline>
+        <p>
+          Point at everyone in turn, {first} first and {end} last. Tap the seats of those who vote.
+        </p>
+        {status}
+        {doubts}
+        {record}
+        <Ways now="names" />
+      </Panel>
+    );
 
   if (vote.stage === 'sweep')
     return (
@@ -511,6 +564,7 @@ function VotePanel({ game }: { game: Game }) {
           </span>
         </button>
         <Pace value={stepMs} />
+        <Ways now="clock" />
         <div className="dock__foot">
           <IconButton icon="arrow-left" caption="Back" label="Back one player" disabled={vote.cursor <= 0} onClick={() => act(null, (g) => void (g.day.vote!.cursor -= 1))} />
           <Cta quiet icon={vote.running ? 'pause' : 'play'} onClick={() => act(null, (g) => void (g.day.vote!.running = !vote.running))}>
@@ -555,31 +609,42 @@ function VotePanel({ game }: { game: Game }) {
   );
 }
 
-const byHand = (): boolean => settingsStore.get().count === 'hand';
+/** The three ways of counting. Whichever was used last is there again for the next vote. */
+const Ways = ({ now }: { now: CountWay }) => (
+  <div className="setting">
+    <span className="micro dim">Count by</span>
+    <Segments
+      label="How to count"
+      value={now}
+      options={[
+        { value: 'hands', label: '+1', name: 'Raised hands, with a button' },
+        { value: 'names', label: 'Names', name: 'Names, by tapping whoever votes' },
+        { value: 'clock', label: 'Moving hand', name: 'A hand that goes round by itself' },
+      ]}
+      onChange={(way) => {
+        setSettings({ countBy: way });
+        act(null, (g) => countBy(g, way));
+      }}
+    />
+  </div>
+);
 
-/** Off, the storyteller points. Otherwise a hand goes round by itself, and this is how fast. Remembered for the next vote. */
-function Pace({ value }: { value: number }) {
-  return (
-    <div className="setting">
-      <span className="micro dim">Moving hand</span>
-      <Segments
-        label="Moving hand"
-        value={value}
-        options={[
-          { value: 0, label: 'Off' },
-          { value: 2500, label: 'Slow' },
-          { value: 1500, label: 'Steady' },
-          { value: 900, label: 'Quick' },
-        ]}
-        onChange={(pace) => {
-          setSettings({ count: pace === 0 ? 'hand' : 'clock' });
-          if (pace > 0) setControls({ stepMs: pace });
-          act(null, (g) => countBy(g, pace === 0));
-        }}
-      />
-    </div>
-  );
-}
+/** How fast the hand goes round. */
+const Pace = ({ value }: { value: number }) => (
+  <div className="setting">
+    <span className="micro dim">Pace</span>
+    <Segments
+      label="Pace of the hand"
+      value={value}
+      options={[
+        { value: 2500, label: 'Slow' },
+        { value: 1500, label: 'Steady' },
+        { value: 900, label: 'Quick' },
+      ]}
+      onChange={(pace) => setControls({ stepMs: pace })}
+    />
+  </div>
+);
 
 // Slayer ----------------------------------------------------------------------------------------
 

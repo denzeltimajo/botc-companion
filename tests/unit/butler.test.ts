@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { butlerNote, closeVote, countBy, goOn, onTheBlock, setNominee, startCount, tallyOf, toggleExtra, toggleVote, votesToBlock } from '../../src/game/day';
+import { butlerNote, butlerRule, closeVote, countBy, goOn, onTheBlock, setNominee, startCount, tallyOf, toggleExtra, toggleVote, votesToBlock } from '../../src/game/day';
 import { killSeat, placeToken } from '../../src/game/effects';
 import { counted, defaultControls, toPublicState } from '../../src/game/publicState';
 import type { Game, RoleId } from '../../src/game/types';
@@ -13,7 +13,7 @@ function counting(...roles: RoleId[]): Game {
   game.day = { morning: 'open', nominations: [], vote: null, execution: null, goesOn: false };
   placeToken(game, 's1', 'master', 'butler');
   setNominee(game, 's2', 's4');
-  startCount(game, true);
+  startCount(game, 'names');
   return game;
 }
 const vote = (game: Game, ...ids: string[]) => ids.forEach((id) => toggleVote(game, id));
@@ -61,7 +61,7 @@ describe('A Butler who keeps their hand down although their master votes', () =>
     expect(game.log.at(-1)?.text).toBe('P2 nominated P4: 3 votes, 3 needed. You added one of them.');
     // Three raised hands for somebody else are a tie.
     setNominee(game, 's1', 's5');
-    startCount(game, true);
+    startCount(game, 'names');
     vote(game, 's0', 's1', 's2');
     expect(closeVote(game)?.outcome).toBe('tie');
   });
@@ -76,13 +76,13 @@ describe('A Butler who keeps their hand down although their master votes', () =>
   it('starts every count without it, and keeps it when the way of counting changes', () => {
     const game = counting();
     toggleExtra(game);
-    countBy(game, false);
+    countBy(game, 'clock');
     expect(game.day.vote!.extra).toBe(1);
-    startCount(game, true);
+    startCount(game, 'names');
     expect(game.day.vote!.extra).toBe(0);
     toggleExtra(game);
     setNominee(game, 's2', 's5');
-    goOn(game, true);
+    goOn(game, 'names');
     expect(game.day.vote!.extra).toBe(0);
   });
 
@@ -99,6 +99,10 @@ describe('A Butler who keeps their hand down although their master votes', () =>
     expect(counted(older)).toBe(2);
   });
 
+  it('is something to look out for when only hands are counted', () => {
+    expect(butlerRule(counting())).toBe('P0 is the Butler of P1. If only P1 votes, you can tap +1 for P0 as well. If only P0 votes, do not count them.');
+  });
+
   it('is no matter when the Butler is dead or poisoned, or has no master', () => {
     const dead = counting();
     killSeat(dead, 's0');
@@ -106,7 +110,7 @@ describe('A Butler who keeps their hand down although their master votes', () =>
     placeToken(poisoned, 's0', 'poisoned', 'poisoner');
     const free = counting();
     free.seats[1]!.tokens = [];
-    for (const game of [dead, poisoned, free]) expect(butlerNote(game, ['s1'])).toBeNull();
+    for (const game of [dead, poisoned, free]) expect([butlerNote(game, ['s1']), butlerRule(game)]).toEqual([null, null]);
   });
 
   it('is pointed out when nothing calls for the extra vote any more', () => {

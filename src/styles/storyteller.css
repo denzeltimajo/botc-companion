@@ -1049,7 +1049,11 @@ button.corner--tr {
   font-size: clamp(56px, min(calc(var(--cw) * 0.46), calc(var(--ch) * 0.62)), 190px);
 }
 .centre--vote {
-  gap: 14px;
+  gap: min(14px, calc(var(--ch) * 0.08));
+}
+/* A low table gets a smaller number, rather than one that runs into the names. */
+.centre--vote .numeral {
+  font-size: clamp(38px, min(calc(var(--cw) * 0.46), calc(var(--ch) * 0.62)), 190px);
 }
 .centre__list {
   display: inline-flex;
@@ -1185,6 +1189,38 @@ button.corner--tr {
 }
 .token[data-current] .token__oval {
   box-shadow: 0 0 0 4px var(--accent);
+}
+/* About to die. On the public screen it is the same, with a little more life in it. */
+.token[data-doomed] .token__oval {
+  border-color: #000;
+  background: #000;
+  color: var(--pale);
+}
+.token[data-doomed] .token__inside {
+  max-width: 84%;
+  background: none;
+  color: inherit;
+  translate: 0 calc(var(--t) * 0.16);
+}
+.token__oval > .token__skull {
+  position: absolute;
+  top: calc(var(--t) * 0.13);
+  font-size: calc(var(--t) * 0.36);
+}
+.token__skull > path {
+  fill: currentColor;
+}
+.token__skull .hole path {
+  fill: #000;
+}
+.token__skull .hole path:last-child {
+  fill: none;
+  stroke: #000;
+}
+.token[data-doomed] .token__today {
+  bottom: 5%;
+  color: inherit;
+  font-size: clamp(9px, calc(var(--t) * 0.13), 15px);
 }
 .token[data-muted] {
   opacity: 0.36;
@@ -1859,6 +1895,45 @@ button.corner--tr {
 .doubts__extra[aria-pressed='true'] {
   background: var(--key);
   color: var(--key-ink);
+}
+.doubts__extra:disabled {
+  border-color: var(--hair);
+  color: var(--faint);
+}
+.doubts__extra:active:not(:disabled) {
+  background: var(--key);
+  color: var(--key-ink);
+}
+/* For a thumb whose owner is looking somewhere else. */
+.counter {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: clamp(5px, 1dvh, 10px);
+  width: 100%;
+  min-height: clamp(76px, 15.4dvh, 168px);
+  border: 1px solid var(--fg);
+  text-align: center;
+  touch-action: none;
+}
+.counter .numeral {
+  font-size: clamp(42px, 8.8dvh, 92px);
+}
+.counter small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  text-transform: none;
+}
+.counter:active {
+  background: var(--key);
+  color: var(--key-ink);
+}
+.counter:disabled {
+  background: none;
+  border-color: var(--hair);
+  color: var(--faint);
 }
 .count-line {
   overflow: hidden;
