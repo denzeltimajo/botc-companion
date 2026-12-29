@@ -56,11 +56,14 @@ export const BMR_IDS = [
 /** Characters from other scripts. The publisher calls them experimental. */
 export const EXP_IDS = ['ogre', 'boffin', 'marionette'] as const;
 
+/** The characters from Sects & Violets that the app has so far. They came with the script No Greater Joy. */
+export const SNV_IDS = ['clockmaker', 'artist', 'sage', 'klutz'] as const;
+
 /**
  * Every character this app knows, by the ids that all tools for the game use. The guide link stores characters by position in
  * this list, so never reorder it, and only ever add at its end.
  */
-export const ROLE_IDS = [...TB_IDS, ...BMR_IDS, ...EXP_IDS] as const;
+export const ROLE_IDS = [...TB_IDS, ...BMR_IDS, ...EXP_IDS, ...SNV_IDS] as const;
 
 export type RoleId = (typeof ROLE_IDS)[number];
 export type Team = 'townsfolk' | 'outsider' | 'minion' | 'demon';
@@ -214,6 +217,8 @@ export interface NightState {
   skipped?: Record<string, string>;
   /** Seats that died tonight, in order. */
   deaths: string[];
+  /** Those among them whom the Demon has killed. */
+  byDemon?: string[];
   /** Dead players who are alive again. The town hears of it in the morning. */
   revived?: string[];
   /** The Goon has been chosen tonight, in which turn, and whether that has changed whose side they are on. */

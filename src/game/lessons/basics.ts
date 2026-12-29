@@ -1,8 +1,7 @@
 import { execute } from '../day';
 import { killSeat } from '../effects';
 import { TEAMS, teamCount } from '../roles';
-import { baseCounts, isTableSize } from '../setup';
-import type { RoleId } from '../types';
+import { baseCounts, isTableSize, outsiderCounts } from '../setup';
 import type { Party, Slide } from './scene';
 import { WOLVES, holderOf, look, point, seatPeople, still, village, type Cast } from './table';
 
@@ -120,10 +119,14 @@ export function introduction(): Slide[] {
 }
 
 /** Who would change the numbers. Players can read as much in their guide, and it says nothing about who is really there. */
-function exception(listed: readonly RoleId[]): string {
+function exception({ players, listed }: Party): string {
   const [baron, godfather] = [listed.includes('baron'), listed.includes('godfather')];
   if (baron && godfather) return ' A Baron or a Godfather changes these numbers, and I would not tell you.';
-  if (baron) return ' A Baron adds two Outsiders and takes away two Townsfolk, and I would not tell you.';
+  if (baron) {
+    // On a short list there may be fewer Outsiders than a Baron would like to add.
+    const more = isTableSize(players) ? outsiderCounts(players, ['baron'], new Set(listed))[0]! - baseCounts(players).outsider : 2;
+    return more > 0 ? ` A Baron adds ${more === 1 ? 'one Outsider and takes away one' : 'two Outsiders and takes away two'} Townsfolk, and I would not tell you.` : '';
+  }
   return godfather ? ' A Godfather adds or takes away one Outsider, and I would not tell you.' : '';
 }
 
@@ -133,10 +136,11 @@ const NOBODY_YET: Party = { players: 0, listed: [] };
  * How many of each type there are, for every number of players. The slide marks the column of the table it is shown to. These
  * are the official numbers, and never the ones of the real game: a Baron would be found out before the first night.
  */
-export function howMany({ players, listed }: Party = NOBODY_YET): Slide[] {
+export function howMany(party: Party = NOBODY_YET): Slide[] {
+  const { players } = party;
   const counts = baseCounts(players);
   const [townsfolk, outsiders, minions, demon] = TEAMS.map((team) => teamCount(team, counts[team]));
-  const secret = exception(listed);
+  const secret = exception(party);
   return [
     {
       id: 'numbers',

@@ -5,12 +5,12 @@
  */
 const OTHERS = {
   townsfolk:
-    'Steward, Knight, Noble, Clockmaker, Shugenja, Pixie, Bounty Hunter, High Priestess, Balloonist, General, Preacher, Village Idiot, Snake Charmer, ' +
+    'Steward, Knight, Noble, Shugenja, Pixie, Bounty Hunter, High Priestess, Balloonist, General, Preacher, Village Idiot, Snake Charmer, ' +
     'Mathematician, King, Dreamer, Cult Leader, Flowergirl, Town Crier, Oracle, Acrobat, Lycanthrope, Savant, Alsaahir, Engineer, Nightwatchman, Seamstress, ' +
-    'Philosopher, Huntsman, Artist, Fisherman, Princess, Juggler, Alchemist, Cannibal, Amnesiac, Farmer, Sage, Choirboy, Banshee, Magician, Poppy Grower, ' +
+    'Philosopher, Huntsman, Fisherman, Princess, Juggler, Alchemist, Cannibal, Amnesiac, Farmer, Choirboy, Banshee, Magician, Poppy Grower, ' +
     'Atheist',
   outsider:
-    'Hermit, Golem, Sweetheart, Plague Doctor, Klutz, Barber, Hatter, Mutant, Politician, Zealot, Damsel, Snitch, Heretic, Puzzlemaster',
+    'Hermit, Golem, Sweetheart, Plague Doctor, Barber, Hatter, Mutant, Politician, Zealot, Damsel, Snitch, Heretic, Puzzlemaster',
   minion:
     'Mezepheles, Harpy, Witch, Cerenovus, Fearmonger, Pit-Hag, Psychopath, Wizard, Widow, Xaan, Wraith, Summoner, Evil Twin, Goblin, Boomdandy, ' +
     'Vizier, Organ Grinder',

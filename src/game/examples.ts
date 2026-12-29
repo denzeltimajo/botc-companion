@@ -1,4 +1,5 @@
 import type { ShowCard } from './cards';
+import { namedIn } from './roles';
 import type { RoleId } from './types';
 
 export interface ExampleSeat {
@@ -591,4 +592,140 @@ export const EXAMPLES: Record<RoleId, Example> = {
       'But Cleo is the Demon, and has known from the beginning that you are the Marionette. Evil wins with your help, and only then do you find out that you were on that side.',
     ],
   },
+
+  clockmaker: {
+    seats: [
+      { name: 'You', role: 'clockmaker' },
+      { name: 'Ana', role: 'baron', marked: true },
+      { name: 'Ben', role: 'empath' },
+      { name: 'Cleo', role: 'imp', marked: true },
+    ],
+    row: true,
+    card: { kind: 'number', n: 2, note: 'steps from the Demon to the nearest Minion' },
+    story: [
+      'Cleo is the Demon, and Ana is the only Minion. From Cleo it is one step to Ben and a second one to Ana, so on the first night you are shown a 2.',
+      'The next day the town finds out that Ana is the Baron. Now you know that the Demon sits two steps away from Ana. It is Cleo, or the player two steps away on the other side.',
+    ],
+  },
+  artist: {
+    seats: [
+      { name: 'You', role: 'artist' },
+      { name: 'Ben', role: 'sage', marked: true },
+      { name: 'Cleo', role: 'imp', marked: true },
+    ],
+    story: [
+      'On the first day you take the storyteller aside and ask: “Is the Demon Ben or Cleo?” The answer is yes, so it is one of the two. For the rest of the game you cannot ask anything else.',
+      'That night the Demon kills Ben. That leaves Cleo, so the next day the town executes Cleo, and good wins.',
+    ],
+  },
+  sage: {
+    seats: [
+      { name: 'You', role: 'sage', dead: true },
+      { name: 'Ana', role: 'empath', marked: true },
+      { name: 'Cleo', role: 'imp', marked: true },
+    ],
+    card: { kind: 'seats', lead: 'One of these two is the Demon', seats: ['Ana', 'Cleo'] },
+    story: [
+      'The Demon kills you on the second night. The storyteller wakes you, and you are shown this. Then you close your eyes again, and in the morning everybody hears that you are dead.',
+      'The dead can still talk, so you name them both. Ana is the Empath, and everything Ana has learned so far was right. So it has to be Cleo.',
+    ],
+  },
+  klutz: {
+    seats: [
+      { name: 'You', role: 'klutz', dead: true, badge: 'blade' },
+      { name: 'Ana', role: 'investigator', marked: true },
+      { name: 'Dana', role: 'scarletwoman' },
+    ],
+    story: [
+      'The town executes you on the first day. Right away you say: “I am the Klutz, and I choose Ana.” Ana is good, so nothing happens, and now everybody knows that Ana can be trusted.',
+      'If you had chosen Dana, the Scarlet Woman, the good team would have lost on the spot.',
+    ],
+  },
 };
+
+/** For a list on which somebody from the usual example is missing. All of these get by with the characters of No Greater Joy. */
+export const SMALL_EXAMPLES: Partial<Record<RoleId, Example>> = {
+  investigator: {
+    seats: [
+      { name: 'You', role: 'investigator' },
+      { name: 'Eli', role: 'baron', marked: true },
+      { name: 'Farah', role: 'sage', marked: true },
+    ],
+    card: { kind: 'seats', lead: 'One of these two is the', role: 'baron', seats: ['Eli', 'Farah'] },
+    story: [
+      'On the first night you learn that Eli or Farah is the Baron. One of them is evil, and you have to find out which. You also know now that there are more Outsiders than usual.',
+      'On the second night the Demon kills Farah. It would be strange if evil had killed its own Baron, so the next day you tell the town about Eli.',
+    ],
+  },
+  empath: {
+    seats: [
+      { name: 'Cleo', role: 'imp' },
+      { name: 'Ana', role: 'artist', marked: true },
+      { name: 'You', role: 'empath' },
+      { name: 'Ben', role: 'baron', marked: true },
+    ],
+    row: true,
+    card: { kind: 'number', n: 1, note: 'of your two living neighbors is evil' },
+    story: [
+      'Ana and Ben sit next to you. Ben is evil and Ana is not, so you are shown a 1. You do not learn which of them it is.',
+      'Then Ana dies. Dead players are skipped, so your neighbors are now Cleo and Ben. That night you are shown a 2: both of them are evil.',
+    ],
+  },
+  chambermaid: {
+    seats: [
+      { name: 'You', role: 'chambermaid' },
+      { name: 'Ana', role: 'clockmaker', marked: true },
+      { name: 'Ben', role: 'artist', marked: true },
+    ],
+    card: { kind: 'number', n: 1, note: 'of the two was woken tonight' },
+    story: [
+      'On the first night you choose Ana and Ben. Ana is the Clockmaker and was woken, and Ben is the Artist and was not. You see a 1, but not who it is about.',
+      'If Ben claimed to be the Investigator, something would be wrong. An Investigator is woken on the first night as well, so you would have seen a 2.',
+    ],
+  },
+  drunk: {
+    seats: [
+      { name: 'Ana', role: 'sage', marked: true },
+      { name: 'You', role: 'drunk', believes: 'empath' },
+      { name: 'Ben', role: 'baron', marked: true },
+    ],
+    row: true,
+    card: { kind: 'number', n: 0, note: 'of your two living neighbors are evil' },
+    story: [
+      'You are given the Empath, so that is who you think you are. The storyteller wakes you every night and shows you a number, just like a real Empath.',
+      'Tonight it is a 0, so you tell the town that Ana and Ben are safe. In fact Ben is the Baron. You did not lie. You were the Drunk all along.',
+    ],
+  },
+  baron: {
+    seats: [
+      { name: 'You', role: 'baron' },
+      { name: 'Ana', role: 'drunk', believes: 'empath' },
+      { name: 'Ben', role: 'klutz' },
+    ],
+    story: [
+      'With five players there are normally no Outsiders. Because you are in the game there are two: Ana and Ben.',
+      'Ben tells everybody about being the Klutz. Now the town can work out that there is a Baron. But nobody knows yet that Ana, who seems to be the Empath, is really the Drunk.',
+    ],
+  },
+  imp: {
+    seats: [
+      { name: 'You', role: 'imp' },
+      { name: 'Ana', role: 'empath', dead: true },
+      { name: 'Dana', role: 'baron' },
+    ],
+    story: [
+      'On the second night you choose Ana. In the morning the storyteller announces that Ana died.',
+      'Later the town is about to catch you. That night you choose yourself. You die, your Minion Dana becomes the Imp, and the game goes on.',
+    ],
+  },
+};
+
+/** Everybody in it is on this list, in the picture as well as in the words. */
+const isAbout = ({ seats, card, story }: Example, listed: readonly RoleId[]): boolean =>
+  [...seats.flatMap((s) => [s.role, ...(s.believes ? [s.believes] : [])]), ...(card && 'role' in card && card.role ? [card.role] : []), ...story.flatMap(namedIn)].every((id) => listed.includes(id));
+
+/** The example that goes with these characters. */
+export function exampleFor(role: RoleId, listed: readonly RoleId[]): Example {
+  const small = SMALL_EXAMPLES[role];
+  return small && !isAbout(EXAMPLES[role], listed) && isAbout(small, listed) ? small : EXAMPLES[role];
+}

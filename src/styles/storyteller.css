@@ -1616,6 +1616,8 @@ button.corner--tr {
   gap: 8px;
 }
 .pair .cta {
+  gap: 8px;
+  padding-inline: 14px;
   font-size: 22px;
 }
 /* What is up to the storyteller: whose secret it is, and below it what can be changed. */

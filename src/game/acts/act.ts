@@ -127,8 +127,9 @@ export interface Act {
   asleep?: (game: Game, seat: Seat) => string | null;
   /** The turn is about information, true or false. */
   informs?: true;
-  /** The largest number they can be shown. */
-  most?: number;
+  /** The largest number they can be shown, and the smallest, if that is not zero. */
+  most?: number | ((game: Game) => number);
+  least?: number;
 }
 
 export const and = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);

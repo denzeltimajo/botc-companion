@@ -55,7 +55,7 @@ export function CardsSheet({ onClose }: { onClose: () => void }) {
         <section>
           <h3 className="micro dim">Players</h3>
           <div className="names">
-            {['This is the Demon', 'These are the Minions', 'You learn about', 'Your master is'].map((lead) => (
+            {['This is the Demon', 'One of these two is the Demon', 'These are the Minions', 'You learn about', 'Your master is'].map((lead) => (
               <Pill key={lead} active={seats?.lead === lead} onClick={() => setSeats(seats?.lead === lead ? null : { lead, ids: [] })}>
                 {lead}…
               </Pill>

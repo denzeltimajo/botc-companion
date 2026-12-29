@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { ROLES, TEAMS, TEAM_LABEL, roleOf, wakesLabel, type Role } from '../../game/roles';
+import { ROLES, TEAMS, TEAM_LABEL, linesFor, roleOf, wakesLabel, type Role } from '../../game/roles';
 import { STATUS_IDS, isStatus, statusFrom, statusOf, type Status, type StatusId } from '../../game/statuses';
 import type { RoleId } from '../../game/types';
 import { Icon, RoleIcon, type IconName } from '../../ui/Icon';
@@ -96,7 +96,7 @@ export function Row({ id, listed, tips, open, pinned, onToggle, onClose, onPin, 
       <Head id={id} listed={listed} pinned={pinned} onPin={onPin} onTap={onToggle} open={open} />
       {open && (
         <div className="role__more" id={`more-${id}`}>
-          {isStatus(id) ? <AboutStatus status={statusOf(id, listed)} tips={tips} /> : <AboutRole role={roleOf(id)} tips={tips} onShow={onShow} />}
+          {isStatus(id) ? <AboutStatus status={statusOf(id, listed)} tips={tips} /> : <AboutRole role={roleOf(id)} listed={listed} tips={tips} onShow={onShow} />}
           <button type="button" className="micro link" onClick={onClose}>
             Close <Icon name="arrow-up" />
           </button>
@@ -106,7 +106,7 @@ export function Row({ id, listed, tips, open, pinned, onToggle, onClose, onPin, 
   );
 }
 
-function AboutRole({ role, tips, onShow }: { role: Role; tips: boolean; onShow: (id: EntryId) => void }): ReactNode {
+function AboutRole({ role, listed, tips, onShow }: { role: Role; listed: readonly RoleId[]; tips: boolean; onShow: (id: EntryId) => void }): ReactNode {
   const good = role.team === 'townsfolk' || role.team === 'outsider';
   const status = statusFrom(role.id);
   return (
@@ -114,7 +114,7 @@ function AboutRole({ role, tips, onShow }: { role: Role; tips: boolean; onShow: 
       <p className="micro role__wakes">
         <Icon name="moon" /> {wakesLabel(role)}
       </p>
-      {role.how.map((line) => (
+      {linesFor(listed, role.how).map((line) => (
         <p key={line}>{line}</p>
       ))}
       {status && (
@@ -124,10 +124,10 @@ function AboutRole({ role, tips, onShow }: { role: Role; tips: boolean; onShow: 
       )}
       {tips && (
         <>
-          <List title={role.id === 'drunk' || role.id === 'lunatic' ? 'If it might be you' : `Playing the ${role.name}`} items={role.tips.play} />
-          {role.tips.bluff && <List title="Pretending to be one" items={role.tips.bluff} />}
-          <List title={good ? 'When someone claims it' : 'Playing against one'} items={role.tips.facing} />
-          <ExampleBox role={role.id} />
+          <List title={role.id === 'drunk' || role.id === 'lunatic' ? 'If it might be you' : `Playing the ${role.name}`} items={linesFor(listed, role.tips.play)} />
+          <List title="Pretending to be one" items={linesFor(listed, role.tips.bluff)} />
+          <List title={good ? 'When someone claims it' : 'Playing against one'} items={linesFor(listed, role.tips.facing)} />
+          <ExampleBox role={role.id} listed={listed} />
         </>
       )}
     </>
@@ -141,13 +141,14 @@ const AboutStatus = ({ status, tips }: { status: Status; tips: boolean }) => (
   </>
 );
 
-const List = ({ title, items }: { title: string; items: string[] }) => (
-  <section>
-    <h4 className="caps">{title}</h4>
-    <ul>
-      {items.map((item) => (
-        <li key={item}>{item}</li>
-      ))}
-    </ul>
-  </section>
-);
+const List = ({ title, items }: { title: string; items: string[] }) =>
+  items.length > 0 && (
+    <section>
+      <h4 className="caps">{title}</h4>
+      <ul>
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </section>
+  );

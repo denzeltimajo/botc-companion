@@ -325,6 +325,11 @@ export const RUN: Record<RoleId, string[]> = {
 
   ogre: ['On the first night they point at another player. From then on they are on the side of that player. Do not tell them which one it is.', 'If they choose the Recluse, it is up to you whether that makes them evil. If it does, you tell them.'],
   boffin: ['You choose a good character that nobody has, in “Your choices”. The Demon has its ability as well, as long as the Boffin is alive, sober and healthy.', 'On the first night, wake the Boffin and the Demon together, and show them that character. The app tells you when to wake the Demon for it.'],
+  clockmaker: ['Show them how many steps it is from the Demon to the nearest Minion, the shorter way round. Side by side is one step. The app counts.'],
+  artist: ['Once, by day, they take you aside and ask something that has yes or no for an answer. If you do not know, say so.', 'Tap “Artist”. The box you hold tells you whether you have to tell the truth.'],
+  sage: ['If the Demon kills them, wake them and show them two players, one of whom is the Demon. The app picks both, and you can change them.', 'If they die in any other way, they learn nothing.'],
+  klutz: ['When they hear that they are dead, they choose a living player out loud. Tap “Klutz”, and the box you hold says what it does.', 'If that player is evil, the good team loses on the spot. If they are good, nothing happens.'],
+
   marionette: ['They believe they are a good character, and you act as if they were. Nothing they do works, and what they learn may be false. Never tell them.', 'They sit next to the Demon. On the first night the Demon is shown who they are. The other Minions are not.'],
 };
 

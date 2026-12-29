@@ -15,14 +15,14 @@ const learnsNothing = (who: string): string => `${who} learns nothing tonight.`;
 const held = (seat: Seat): string => (seat.role ? roleName(seat.role) : 'nobody yet');
 
 /** The Recluse or the Spy, if this answer is only right because of what they pass for. */
-const passing = ({ game, answer }: Turn, seats: readonly Seat[]): string =>
+export const passing = ({ game, answer }: Turn, seats: readonly Seat[]): string =>
   seats
     .filter((s) => (s.role === 'recluse' || s.role === 'spy') && answer.registers[s.role])
     .map((s) => ` ${seatName(game, s.id)} is the ${held(s)}, and passes for ${s.role === 'spy' ? 'good' : 'evil'} here.`)
     .join('');
 
 /** Those whose switch would change this. */
-function matters(turn: Turn, reading: NonNullable<Act['reading']>): Seat[] {
+export function matters(turn: Turn, reading: NonNullable<Act['reading']>): Seat[] {
   const { registers } = turn.answer;
   return players(turn.game)
     .filter((s): s is Seat & { role: 'recluse' | 'spy' } => (s.role === 'recluse' || s.role === 'spy') && !isImpaired(turn.game, s))

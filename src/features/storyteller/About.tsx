@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import { enabledRoles } from '../../app/store';
 import { MEETING, RUN, meaningOf, signsOn, tonight } from '../../game/coach';
-import { TEAM_LABEL, alignmentOf, roleName, roleOf, wakesLabel } from '../../game/roles';
+import { TEAM_LABEL, alignmentOf, linesFor, roleName, roleOf, wakesLabel } from '../../game/roles';
 import { aliveDemon, isAlive, isMistaken, players, seatById, seatName } from '../../game/seating';
 import type { Game, RoleId } from '../../game/types';
 import { Sheet } from '../../ui/Controls';
@@ -17,6 +18,12 @@ export function AboutSheet({ game, topic, onClose, theme }: { game: Game; topic:
   const seat = topic.kind === 'role' ? seatById(game, topic.seat) : undefined;
   // Read up as whoever they think they are, there is more to it.
   const mistaken = seat && isMistaken(seat) && role.id !== seat.role ? seat.role : null;
+  // Nothing about characters who cannot be in this game.
+  const listed = [...enabledRoles(), ...players(game).flatMap((s) => (s.role ? [s.role] : []))];
+  const run = (id: RoleId): string[] => {
+    const lines = linesFor([...listed, id], RUN[id]);
+    return lines.length > 0 ? lines : RUN[id];
+  };
 
   return (
     <Sheet title={meeting === 'minions' ? 'Minions' : meeting === 'demon' ? 'Demon' : role.name} onClose={onClose} {...(theme ? { theme } : {})}>
@@ -31,13 +38,13 @@ export function AboutSheet({ game, topic, onClose, theme }: { game: Game; topic:
           </header>
         )}
         <h3 className="micro dim">What you do</h3>
-        <Points lines={meeting ? MEETING[meeting] : RUN[role.id]} />
+        <Points lines={meeting ? MEETING[meeting] : run(role.id)} />
         {seat && mistaken && (
           <>
             <h3 className="micro dim">
               But {seatName(game, seat.id)} is the {roleName(mistaken)}
             </h3>
-            <Points lines={RUN[mistaken]} />
+            <Points lines={run(mistaken)} />
           </>
         )}
         {!meeting && (

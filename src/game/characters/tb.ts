@@ -61,6 +61,7 @@ export const TROUBLE_BREWING: Record<(typeof TB_IDS)[number], About> = {
         'You have a coin flip from the first morning. Share it if your group likes to act fast, or hold it for a day and watch how the two behave.',
         'Which Minion you saw matters too. A Poisoner means someone has wrong information. A Baron means two extra Outsiders. A Spy means evil knows every character. A Scarlet Woman means the Demon may have a replacement.',
         'Ask whether either suspect is the Recluse before you push for an execution.',
+        'Which Minion you saw matters too. With a Baron, expect both a Klutz and a Drunk. With a Scarlet Woman, the Demon may have a replacement.',
       ],
       bluff: [
         'Naming two good players can cost the town a day or two. Pick players who already look a little suspicious.',

@@ -4,7 +4,7 @@ import type { ShowCard } from '../game/cards';
 import { createGame, followList, keepTold } from '../game/game';
 import type { GuideConfig } from '../game/guideLink';
 import { savedMusic, savedVolumes } from '../game/music';
-import { DEFAULT_PRESET, OFFICIAL, freeName, inOrder, isOfficial, sameRoles, type Preset } from '../game/presets';
+import { DEFAULT_PRESET, OFFICIAL, catchUp, freeName, guideName, inOrder, isOfficial, sameRoles, type Preset } from '../game/presets';
 import { PRACTICE_LIST } from '../game/practice';
 import { defaultControls, type ScreenControls } from '../game/publicState';
 import { secureRng, uid } from '../game/random';
@@ -229,7 +229,7 @@ const defaultSettings = (): Settings => ({
 /** Characters may have been renamed or added since it was saved. */
 function savedPreset(value: unknown): Preset[] {
   if (!isObject(value) || typeof value.id !== 'string' || typeof value.name !== 'string' || !Array.isArray(value.roles) || isOfficial(value.id)) return [];
-  return [{ ...(value as unknown as Preset), roles: inOrder(value.roles.filter(isRole)) }];
+  return [catchUp({ ...(value as unknown as Preset), roles: inOrder(value.roles.filter(isRole)) })];
 }
 
 const onList = (list: readonly RoleId[], saved: unknown): RoleId[] => (Array.isArray(saved) ? list.filter((id) => saved.includes(id)) : [...list]);
@@ -253,12 +253,15 @@ function loadSettings(): Settings {
   // Older versions only had Trouble Brewing, and did not say so.
   const { id: preset, roles } = [...OFFICIAL, ...presets].find((p) => p.id === saved.preset) ?? DEFAULT_PRESET;
   const leftOut = Array.isArray(saved.leftOut) ? onList(roles, saved.leftOut) : base.leftOut;
+  // Nobody has switched off what was not there yet.
+  const before = Array.isArray(saved.presets) ? saved.presets.find((p) => isObject(p) && p.id === preset) : undefined;
+  const fresh = isObject(before) && Array.isArray(before.roles) ? roles.filter((id) => !(before.roles as unknown[]).includes(id)) : [];
   return {
     ...base,
     ...saved,
     preset,
     presets,
-    enabled: keepDemon(roles, onList(roles, saved.enabled)),
+    enabled: keepDemon(roles, roles.filter((id) => fresh.includes(id) || onList(roles, saved.enabled).includes(id))),
     leftOut: roles.filter(isDemon).every((id) => leftOut.includes(id)) ? leftOut.filter((id) => !isDemon(id)) : leftOut,
     links: Array.isArray(saved.links) ? saved.links.filter((l) => isObject(l) && typeof l.id === 'string' && typeof l.name === 'string' && videoOf(l.id) !== null) : base.links,
     controls: { ...base.controls, ...saved.controls, music: savedMusic(saved.controls), volumes: savedVolumes(saved.controls), timer: savedTimer(saved.controls?.timer) },
@@ -289,11 +292,10 @@ export function enabledRoles(): ReadonlySet<RoleId> {
   return enabledCache!.set;
 }
 
-/** What the players' guide is about, for its link. A set of the storyteller's own has a name of its own. */
+/** What the players' guide is about, for its link. */
 export function guideConfig(): GuideConfig {
   const { enabled, tips } = settingsStore.get();
-  const { id, name } = currentPreset();
-  return { roles: enabled, tips, ...(isOfficial(id) ? {} : { name }) };
+  return { roles: enabled, tips, ...guideName(currentPreset()) };
 }
 
 /** Whether taking these away would leave no Demon among the others. */

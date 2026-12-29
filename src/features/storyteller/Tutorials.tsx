@@ -342,7 +342,7 @@ function Tune({ tune }: { tune: NonNullable<WakeScene['tune']> }): ReactNode {
         onChange={(value) => showYes(value === 'yes')}
       />
     );
-  return <Segments big label="Number to show" value={tune.n} options={Array.from({ length: tune.max + 1 }, (_, n) => ({ value: n, label: n }))} onChange={showNumber} />;
+  return <Segments big label="Number to show" value={tune.n} options={Array.from({ length: tune.max - tune.min + 1 }, (_, i) => ({ value: tune.min + i, label: tune.min + i }))} onChange={showNumber} />;
 }
 
 /** What usually comes after this one. Characters follow each other in the order of the list, without those switched off. */

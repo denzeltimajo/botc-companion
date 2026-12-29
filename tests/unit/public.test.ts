@@ -45,8 +45,11 @@ const SECRETS = [
   'believes":"',
 ].filter((w) => w !== 'note' && w !== 'executed');
 
+/** Everything in it, except for the one word that has a Sage in it. */
+const textOf = (state: unknown): string => JSON.stringify(state).toLowerCase().replaceAll('"message":', '');
+
 function expectNoSecrets(game: Game) {
-  const text = JSON.stringify(snapshot(game)).toLowerCase();
+  const text = textOf(snapshot(game));
   for (const secret of SECRETS) expect(text, `${game.stage} leaks "${secret}"`).not.toContain(secret);
 }
 
@@ -148,7 +151,7 @@ describe('players joining', () => {
     seat(game, 1).believes = 'empath';
     for (const id of ['s1', 's4', 's5']) markTold(game, id);
     expect(picture(game).join?.ready).toEqual(['s1', 's4', 's5']);
-    const text = JSON.stringify(picture(game)).toLowerCase();
+    const text = textOf(picture(game));
     for (const secret of SECRETS) expect(text).not.toContain(secret);
   });
 });
@@ -217,7 +220,7 @@ describe('tutorials on the public screen', () => {
     // Slides about characters need the list everybody can read in the guide, and nothing else the phone knows about a tutorial.
     const general = { deck: 'types', at: 1, picks: [], roles: ['chef', 'imp'], seed: 7, actor: 's1' } as Lesson;
     expect(picture(game, {}, null, general).lesson).toEqual({ deck: 'types', at: 1, picks: [], roles: ['chef', 'imp'] });
-    const text = JSON.stringify(rest).toLowerCase();
+    const text = textOf(rest);
     for (const secret of SECRETS) expect(text).not.toContain(secret);
   });
 

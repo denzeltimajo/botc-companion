@@ -57,6 +57,7 @@ export const BAD_MOON_RISING: Record<(typeof BMR_IDS)[number], About> = {
       play: [
         'Check what people claim. An Innkeeper is woken every night except the first. A Minstrel never is.',
         'Choose one player you are sure about and one you doubt. Then the number is about the second one.',
+        'Check what people claim. An Empath is woken every night, but a Clockmaker only on the first. An Artist never is.',
         'The first night is different from all others. Exorcists, Gamblers and most Demons sleep through it.',
       ],
       bluff: ['You need a number every night that fits what people claim. Listen first, and name yours afterwards.'],

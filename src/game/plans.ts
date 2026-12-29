@@ -140,6 +140,7 @@ export const boffinSeat = (game: Game): Seat | undefined => players(game).find((
 const USEFUL: readonly RoleId[] = [
   'washerwoman', 'librarian', 'chef', 'empath', 'undertaker', 'virgin', 'slayer', 'mayor',
   'sailor', 'chambermaid', 'innkeeper', 'gossip', 'courtier', 'professor', 'minstrel', 'pacifist', 'fool',
+  'artist',
 ];
 
 /** What the Demon could be given: any good character nobody has, except for an Ogre, which the rules leave out. */

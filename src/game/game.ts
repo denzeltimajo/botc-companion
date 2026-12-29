@@ -384,13 +384,13 @@ export function goToStep(game: Game, key: string, enabled: ReadonlySet<RoleId>, 
 }
 
 /**
- * Somebody whose turn has gone by, but who has to be woken after all. A Ravenkeeper, if the storyteller moved a death over to
- * them later on. Or whoever has become the Demon, because the Demon died after their own turn.
+ * Somebody whose turn has gone by, but who has to be woken after all. A Ravenkeeper or a Sage, if the storyteller moved a death
+ * over to them later on. Or whoever has become the Demon, because the Demon died after their own turn.
  */
 export function overdueStep(game: Game, step: Step = currentStep(game)): Step | undefined {
   const steps = nightSteps(game);
   const at = steps.findIndex((s) => s.key === step.key);
-  return steps.slice(0, Math.max(0, at)).find((s) => ((s.type === 'role' && s.role === 'ravenkeeper') || s.type === 'become') && !game.night.done.includes(s.key));
+  return steps.slice(0, Math.max(0, at)).find((s) => ((s.type === 'role' && (s.role === 'ravenkeeper' || s.role === 'sage')) || s.type === 'become') && !game.night.done.includes(s.key));
 }
 
 /** What comes after a step: whoever has been missed, and then the next one that still needs doing. */

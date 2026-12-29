@@ -178,6 +178,12 @@ export function killSeat(game: Game, seatId: string): void {
   }
 }
 
+/** Somebody has died tonight, and it was the Demon. A Sage has to be told about it. */
+export function blameDemon(game: Game, seatId: string): void {
+  if (game.stage === 'night') game.night.byDemon = [...notBy(game, seatId), seatId];
+}
+const notBy = (game: Game, seatId: string): string[] => (game.night.byDemon ?? []).filter((id) => id !== seatId);
+
 /** Grandmothers who lose their grandchild to the Demon along with this player. */
 export const grandmothersOf = (game: Game, seatId: string): Seat[] =>
   seatById(game, seatId)?.tokens.some((t) => t.kind === 'grandchild' && holds(game, t)) ? working(game, 'grandmother').filter((s) => s.id !== seatId) : [];
@@ -193,6 +199,7 @@ export function strike(game: Game, seatId: string, cause: Cause): string[] {
   const grieving = cause === 'demon' ? grandmothersOf(game, seatId).map((s) => s.id) : [];
   if (wouldFeign(game, seat, cause)) feign(game, seatId);
   else killSeat(game, seatId);
+  if (cause === 'demon') blameDemon(game, seatId);
   return [seatId, ...grieving.flatMap((id) => strike(game, id, 'ability'))];
 }
 
@@ -209,8 +216,10 @@ export function resurrect(game: Game, seatId: string): void {
     seat.shownDead = false;
     return;
   }
-  if (!seat.shownDead) game.night.deaths = game.night.deaths.filter((id) => id !== seatId);
-  else game.night.revived = [...(game.night.revived ?? []).filter((id) => id !== seatId), seatId];
+  if (!seat.shownDead) {
+    game.night.deaths = game.night.deaths.filter((id) => id !== seatId);
+    if (game.night.byDemon) game.night.byDemon = notBy(game, seatId);
+  } else game.night.revived = [...(game.night.revived ?? []).filter((id) => id !== seatId), seatId];
 }
 
 /** The storyteller takes a death back. */
@@ -223,6 +232,7 @@ export function reviveSeat(game: Game, seatId: string): void {
   seat.shownDead = false;
   seat.ghostVote = true;
   game.night.deaths = game.night.deaths.filter((id) => id !== seatId);
+  if (game.night.byDemon) game.night.byDemon = notBy(game, seatId);
   if (game.day.deaths) game.day.deaths = game.day.deaths.filter((id) => id !== seatId);
 }
 

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { execute } from '../../src/game/day';
-import { TOKEN_LABEL, killSeat } from '../../src/game/effects';
+import { TOKEN_LABEL, killSeat, strike } from '../../src/game/effects';
 import { createGame, dealBag, newSeat, startNight } from '../../src/game/game';
 import { slidesOf, wakesUp, type Chair, type Play, type Slide, type WakeScene } from '../../src/game/lessons';
 import { blankAnswer, cardsFor, commitStep, nightSteps } from '../../src/game/night';
 import { defaultControls, toPracticeState, toPublicState, type PublicState } from '../../src/game/publicState';
 import { seededRng } from '../../src/game/random';
+import { nearestMinion } from '../../src/game/readings';
 import { ROLES, editionOf, isEvilTeam, teamOf } from '../../src/game/roles';
 import { livingNeighbors, players } from '../../src/game/seating';
 import { generateBag } from '../../src/game/setup';
@@ -26,7 +27,7 @@ const WOKEN = ROLE_IDS.filter(wakesUp);
 describe('practice nights', () => {
   it('exist for everybody who is ever woken, at every size of table', () => {
     for (const { id, wakes } of ROLES) if (wakes !== 'never') expect([id, wakesUp(id)]).toEqual([id, true]);
-    expect(ROLE_IDS.filter((id) => !wakesUp(id))).toEqual(['virgin', 'slayer', 'soldier', 'mayor', 'recluse', 'saint', 'gossip', 'minstrel', 'tealady', 'pacifist', 'fool', 'tinker', 'moonchild']);
+    expect(ROLE_IDS.filter((id) => !wakesUp(id))).toEqual(['virgin', 'slayer', 'soldier', 'mayor', 'recluse', 'saint', 'gossip', 'minstrel', 'tealady', 'pacifist', 'fool', 'tinker', 'moonchild', 'artist', 'klutz']);
     for (const role of WOKEN)
       for (let count = 5; count <= 15; count++)
         for (const seed of [1, 2, 3]) {
@@ -112,7 +113,8 @@ describe('practice nights', () => {
             const executed = game.day.execution?.seat;
             if (executed) execute(real, executed, 'vote', false);
             startNight(real, all, seededRng(1));
-            for (const id of game.night.deaths) killSeat(real, id);
+            for (const id of game.night.deaths) if (game.night.byDemon?.includes(id)) strike(real, id, 'demon');
+              else killSeat(real, id);
             for (const key of game.night.done) {
               // The Demon attacks the Goon.
               real.night.answers[key] = { ...game.night.answers[key]! };
@@ -126,7 +128,7 @@ describe('practice nights', () => {
           expect(picture(toPracticeState(game, card, defaultControls(), extras))).toEqual(picture({ ...toPublicState(real, defaultControls(), { ...extras, card, joinUrl: null, lesson: null }), ...(card?.kind === 'grimoire' ? { grimoire: toPracticeState(game, card, defaultControls(), extras).grimoire } : {}) }));
           // Questions and introductions are word for word the ones of the real night.
           const words = nightSteps(real).filter((s) => s.seats.includes('p0')).flatMap((s) => cardsFor(real, s, undefined, all));
-          if (card && (card.kind === 'choose' || (card.kind === 'roles' && role !== 'godfather') || (card.kind === 'seats' && !card.role) || (card.kind === 'role' && card.own)))
+          if (card && (card.kind === 'choose' || (card.kind === 'roles' && role !== 'godfather') || (card.kind === 'seats' && !card.role && role !== 'sage') || (card.kind === 'role' && card.own)))
             expect(words).toContainEqual(card.kind === 'choose' ? { kind: 'choose', lead: card.lead, count: card.count, blocked: card.blocked, ...(card.optional ? { optional: true } : {}) } : card);
         }
       }
@@ -158,6 +160,13 @@ describe('practice nights', () => {
         }
         const empath = night('empath', { seed }, table)[1]!.scene;
         expect(empath.card).toMatchObject({ n: livingNeighbors(empath.game, 'p0').filter((s) => isEvilTeam(teamOf(s.role!))).length });
+        const clock = night('clockmaker', { seed }, table)[1]!.scene;
+        expect(clock.card).toMatchObject({ n: nearestMinion(clock.game, { recluse: false, spy: false })!.steps });
+        expect(clock.tune).toEqual({ kind: 'number', n: (clock.card as { n: number }).n, min: 1, max: Math.floor(count / 2) });
+        const sage = night('sage', { seed }, table)[1]!.scene;
+        if (sage.card?.kind !== 'seats') throw new Error('the Sage was shown nothing');
+        expect([sage.card.seats.length, sage.card.seats.filter((id) => roleIn(sage.game, id) === 'imp').length, sage.card.seats.includes('p0')]).toEqual([2, 1, false]);
+        expect(sage.tune).toEqual({ kind: 'other' });
         const chef = night('chef', { seed }, table)[1]!.scene;
         const ring = players(chef.game).map((s) => isEvilTeam(teamOf(s.role!)));
         expect(chef.card).toMatchObject({ n: ring.filter((evil, i) => evil && ring[(i + 1) % ring.length]).length });

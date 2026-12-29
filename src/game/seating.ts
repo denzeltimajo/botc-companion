@@ -114,6 +114,13 @@ export function clockwiseFrom(game: Game, id: string): Seat[] {
   return [...ring.slice(at + 1), ...ring.slice(0, at)];
 }
 
+/** How many seats it is from one player to another, the shorter way round. Neighbors are one step apart, and gaps do not count. */
+export function stepsBetween(game: Game, a: string, b: string): number {
+  const ring = players(game);
+  const apart = Math.abs(ring.findIndex((s) => s.id === a) - ring.findIndex((s) => s.id === b));
+  return Math.min(apart, ring.length - apart);
+}
+
 /** Nearest living player on each side. Empty when nobody else is alive. */
 export function livingNeighbors(game: Game, id: string): Seat[] {
   const others = clockwiseFrom(game, id).filter(isAlive);

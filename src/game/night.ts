@@ -3,7 +3,7 @@ import { awake } from './acts/bmr';
 import { blowsOf, pukkaStrikes, pukkaVictim } from './acts/demons';
 import type { ShowCard } from './cards';
 import { isPairRole, plannedAnswer } from './hints';
-import { killSeat, log, placeToken, resolveAttack, reviveSeat, type Attack } from './effects';
+import { blameDemon, killSeat, log, placeToken, resolveAttack, reviveSeat, type Attack } from './effects';
 import { FIRST_NIGHT_ORDER, OTHER_NIGHT_ORDER } from './order';
 import { plannedGrandchild } from './plans';
 import { pick, type Rng } from './random';
@@ -188,6 +188,9 @@ export function decisionOf(game: Game, step: Step, answer: Answer): Decision | n
 }
 
 export const pairTeamOf = (step: Step): PairTeam | null => (step.type === 'role' && isPairRole(step.role) ? PAIRS[step.role] : null);
+
+/** The player is shown two others, and the storyteller may change who they are. */
+export const showsTwo = (step: Step): boolean => pairTeamOf(step) !== null || (step.type === 'role' && step.role === 'sage');
 
 /** Steps whose content the app decides (as opposed to a player's own choice). */
 export const givesInfo = (step: Step): boolean => step.type === 'role' && actOf(step.role)?.informs === true;
@@ -461,6 +464,7 @@ export function moveDeath(game: Game, step: Step, to: string): void {
   if (from === to) return;
   reviveSeat(game, from);
   killSeat(game, to);
+  blameDemon(game, to);
   answer.bounce = to === mayor ? null : to;
   const memory = game.memory?.[step.key];
   if (memory?.killed) memory.killed = [...memory.killed.filter((id) => id !== from), to];

@@ -1,6 +1,6 @@
 import { chance, pick, sample, type Rng } from './random';
-import { ROLES, isDemon, isEvilTeam, teamOf } from './roles';
-import { isEvil, isImpaired, livingNeighbors, players, seatById } from './seating';
+import { ROLES, isDemon, isEvilTeam, isMinion, teamOf } from './roles';
+import { isAlive, isEvil, isImpaired, livingNeighbors, players, seatById, stepsBetween } from './seating';
 import { rolesInPlay } from './setup';
 import type { Game, PairRole, Registers, RoleId, Seat, Team } from './types';
 
@@ -134,13 +134,56 @@ export function falsePair(
 }
 
 /** A believable wrong number. */
-export function falseNumber(truth: number, max: number, rng: Rng): number {
-  const options = Array.from({ length: Math.max(1, max) + 1 }, (_, n) => n).filter((n) => n !== truth);
+export function falseNumber(truth: number, max: number, rng: Rng, least = 0): number {
+  const options = Array.from({ length: Math.max(1, max - least) + 1 }, (_, n) => n + least).filter((n) => n !== truth);
   return pick(options, rng) ?? truth;
 }
 
 /** With n evil players in the circle there can be at most n - 1 neighboring pairs. */
 export const chefCeiling = (game: Game): number => Math.max(1, players(game).filter(isEvil).length - 1);
+
+/**
+ * The Demon and the Minion closest to it, for the Clockmaker. A Recluse may pass for a Minion and a Spy for none, unless there is
+ * nobody else to count to.
+ */
+export function nearestMinion(game: Game, registers: Registers): { demon: Seat; minion: Seat; steps: number } | null {
+  const everyone = players(game);
+  const demons = everyone.filter((s) => isDemon(s.role));
+  const living = demons.filter((s) => s.alive);
+  const minions = everyone.filter((s) => isMinion(s.role));
+  const known = minions.filter((s) => !(mayMisregister(game, s, 'spy') && registers.spy));
+  const recluse = everyone.filter((s) => mayMisregister(game, s, 'recluse') && registers.recluse);
+  const found = [...(known.length + recluse.length > 0 ? known : minions), ...recluse];
+  const pairs = (living.length > 0 ? living : demons).flatMap((demon) => found.map((minion) => ({ demon, minion, steps: stepsBetween(game, demon.id, minion.id) })));
+  return pairs.reduce<(typeof pairs)[number] | null>((best, now) => (best && best.steps <= now.steps ? best : now), null);
+}
+
+/** Nobody sits further apart than on opposite sides of the circle. */
+export const farthest = (game: Game): number => Math.floor(players(game).length / 2);
+
+/** Whoever could be the Demon as far as the table knows. A dead one would be no suspect at all. */
+const suspects = (game: Game, self: string, not: readonly string[], wanted: number): Seat[] => {
+  const others = players(game).filter((s) => s.id !== self && !not.includes(s.id));
+  const living = others.filter(isAlive);
+  return living.length >= wanted ? living : [...living, ...others.filter((s) => !isAlive(s))].slice(0, wanted);
+};
+
+/** Two players for a Sage whose ability works: the Demon first, or a Recluse who passes for it, and then somebody else. */
+export function trueSuspects(game: Game, self: string, registers: Registers, rng: Rng): string[] {
+  const others = players(game).filter((s) => s.id !== self);
+  const demon = others.find((s) => s.alive && isDemon(s.role)) ?? others.find((s) => isDemon(s.role));
+  const recluse = others.filter((s) => isAlive(s) && mayMisregister(game, s, 'recluse') && registers.recluse);
+  const match = pick([...(demon ? [demon] : []), ...recluse], rng);
+  if (!match) return [];
+  const decoy = pick(suspects(game, self, [match.id, ...(demon ? [demon.id] : [])], 1), rng) ?? demon;
+  return decoy && decoy.id !== match.id ? [match.id, decoy.id] : [match.id];
+}
+
+/** Two for a Sage who is drunk or poisoned: neither of them is the Demon. */
+export function falseSuspects(game: Game, self: string, rng: Rng): string[] {
+  const demons = players(game).filter((s) => isDemon(s.role)).map((s) => s.id);
+  return sample(suspects(game, self, demons, 2), 2, rng).map((s) => s.id);
+}
 
 export const falseRole = (truth: RoleId | null, acting: RoleId, enabled: ReadonlySet<RoleId>, rng: Rng): RoleId | null =>
   pick(

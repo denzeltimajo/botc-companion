@@ -62,7 +62,7 @@ export interface WakeScene {
   actor: string;
   card: ShowCard | null;
   /** What the storyteller may change about the answer, as in a real night. */
-  tune?: { kind: 'yes'; yes: boolean } | { kind: 'number'; n: number; max: number } | { kind: 'other' };
+  tune?: { kind: 'yes'; yes: boolean } | { kind: 'number'; n: number; min: number; max: number } | { kind: 'other' };
 }
 
 /** Small signs next to a player or in the middle of the table. */

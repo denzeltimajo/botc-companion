@@ -179,7 +179,7 @@ describe('tutorials', () => {
     const all = DECKS.map((deck) => pictureSlides(deck, []).map(({ title, line, scene }) => [title, line, scene.kind === 'picture' ? scene.picture : scene.kind]));
     const print = createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 8);
     // Different? Then raise SLIDES_VERSION, and write down both values here.
-    expect([SLIDES_VERSION, print]).toEqual([3, '4eb891eb']);
+    expect([SLIDES_VERSION, print]).toEqual([4, '766d7af3']);
   });
 
   it('shrug off seats that make no sense, so that a phone with another version cannot break a screen', () => {

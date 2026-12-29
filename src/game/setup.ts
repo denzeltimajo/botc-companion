@@ -39,19 +39,23 @@ export function baseCounts(playerCount: number): Counts {
 /** How a character changes the number of Outsiders. If there are several ways, any of them will do. */
 const OUTSIDERS: Partial<Record<RoleId, readonly number[]>> = { baron: [2], godfather: [-1, 1] };
 
-/** Every number of Outsiders that goes with these characters. */
-export function outsiderCounts(playerCount: number, bag: readonly RoleId[]): number[] {
+/**
+ * Every number of Outsiders that goes with these characters. A short list may not have as many as a Baron brings along. Then it
+ * is all of them, and whoever is missing stays a Townsfolk.
+ */
+export function outsiderCounts(playerCount: number, bag: readonly RoleId[], listed?: ReadonlySet<RoleId>): number[] {
   const base = baseCounts(playerCount);
+  const most = listed ? Math.max(base.outsider, new Set([...poolOf('outsider', listed), ...bag.filter((id) => teamOf(id) === 'outsider')]).size) : Infinity;
   const all = bag.reduce<number[]>((counts, id) => (OUTSIDERS[id] ? counts.flatMap((n) => OUTSIDERS[id]!.map((by) => n + by)) : counts), [base.outsider]);
-  const possible = [...new Set(all)].filter((n) => n >= 0 && n <= base.outsider + base.townsfolk);
+  const possible = [...new Set(all.map((n) => Math.min(n, most)))].filter((n) => n >= 0 && n <= base.outsider + base.townsfolk);
   return possible.length > 0 ? possible.sort((a, b) => a - b) : [base.outsider];
 }
 
 /** Table for this player count, with everything these characters change about it. Of several ways, the one that is closest. */
-export function expectedCounts(playerCount: number, bag: readonly RoleId[]): Counts {
+export function expectedCounts(playerCount: number, bag: readonly RoleId[], listed?: ReadonlySet<RoleId>): Counts {
   const counts = baseCounts(playerCount);
   const now = bag.filter((id) => teamOf(id) === 'outsider').length;
-  const wanted = outsiderCounts(playerCount, bag).reduce((best, n) => (Math.abs(n - now) <= Math.abs(best - now) ? n : best));
+  const wanted = outsiderCounts(playerCount, bag, listed).reduce((best, n) => (Math.abs(n - now) <= Math.abs(best - now) ? n : best));
   return { ...counts, townsfolk: counts.townsfolk - (wanted - counts.outsider), outsider: wanted };
 }
 
@@ -67,7 +71,7 @@ const poolOf = (team: Team, enabled: ReadonlySet<RoleId>): RoleId[] =>
 interface DrawOptions {
   /** Picked by the storyteller. They are in, whatever a standard game would have. */
   chosen?: readonly RoleId[];
-  /** Townsfolk a Drunk could believe in. May be wider than the characters that can be drawn. */
+  /** Everything that players can read about, and so what a Drunk could believe in. May be wider than what can be drawn. */
   believable?: ReadonlySet<RoleId>;
 }
 
@@ -87,14 +91,15 @@ export function generateBag(playerCount: number, pool: ReadonlySet<RoleId>, rng:
   };
 
   const base = baseCounts(playerCount);
-  // Minions first, because some change how many Outsiders there should be. Only drawn when that many of them can be found.
+  // Minions first, because some change how many Outsiders there should be. Only drawn when that changes something, and when that
+  // many of them can be found.
   const reach = (n: number) => have('outsider') <= n && have('outsider') + free('outsider').length >= n && have('townsfolk') <= base.townsfolk + base.outsider - n;
-  const fits = (id: RoleId) => !OUTSIDERS[id] || outsiderCounts(playerCount, [id]).some(reach);
+  const fits = (id: RoleId) => !OUTSIDERS[id] || outsiderCounts(playerCount, [id], believable).some((n) => n !== base.outsider && reach(n));
   drawUpTo(base.minion, 'minion', free('minion').filter(fits));
   drawUpTo(base.minion, 'minion');
-  const ways = outsiderCounts(playerCount, bag);
+  const ways = outsiderCounts(playerCount, bag, believable);
   const open = ways.filter(reach);
-  drawUpTo(open.length > 1 ? pick(open, rng)! : (open[0] ?? expectedCounts(playerCount, bag).outsider), 'outsider');
+  drawUpTo(open.length > 1 ? pick(open, rng)! : (open[0] ?? expectedCounts(playerCount, bag, believable).outsider), 'outsider');
   // Whoever is still missing becomes a Townsfolk, so nobody is left without a character.
   drawUpTo(playerCount, 'townsfolk');
 
@@ -127,7 +132,7 @@ export interface BagCheck {
 
 export function checkBag(playerCount: number, bag: readonly RoleId[], enabled: ReadonlySet<RoleId>): BagCheck {
   const counts = countTeams(bag);
-  const expected = expectedCounts(playerCount, bag);
+  const expected = expectedCounts(playerCount, bag, enabled);
   const issues: string[] = [];
   if (playerCount < MIN_PLAYERS) issues.push(`Add at least ${MIN_PLAYERS - playerCount} more to play. The game needs five.`);
   if (playerCount > MAX_PLAYERS) issues.push(`The game seats up to ${MAX_PLAYERS} players without Travellers.`);

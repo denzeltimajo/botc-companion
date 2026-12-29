@@ -4,7 +4,7 @@ import { go } from '../../app/router';
 import { useGame, usePreset } from '../../app/store';
 import { jukebox } from '../../audio';
 import { encodeGuide } from '../../game/guideLink';
-import { isOfficial } from '../../game/presets';
+import { guideName } from '../../game/presets';
 import { players } from '../../game/seating';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { Burst, Cut, Marquee } from '../../ui/Type';
@@ -23,7 +23,8 @@ export function Home() {
   const count = useGame((g) => players(g).length);
   const running = stage === 'night' || stage === 'day';
   // What this device plays with. For everybody but the storyteller that is the edition to begin with.
-  const { id, name, roles } = usePreset();
+  const preset = usePreset();
+  const { name, roles } = preset;
   const [first, second] = halves(name);
   const fit = { '--fit': Math.min(1, 7.5 / Math.max(first.length, second.length)), '--fit-wide': Math.min(1, 15.5 / name.length) } as CSSProperties;
   const enlarged = useEnlarged();
@@ -39,7 +40,7 @@ export function Home() {
             Storyteller’s companion
           </span>
         </div>
-        <a className="micro link" href={`#/guide/${encodeGuide({ roles, tips: true, ...(isOfficial(id) ? {} : { name }) })}`}>
+        <a className="micro link" href={`#/guide/${encodeGuide({ roles, tips: true, ...guideName(preset) })}`}>
           Characters
         </a>
       </header>

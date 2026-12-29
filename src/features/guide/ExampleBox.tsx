@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 import type { ShowCard } from '../../game/cards';
-import { EXAMPLES } from '../../game/examples';
+import { exampleFor } from '../../game/examples';
 import { roleName, teamOf } from '../../game/roles';
 import type { RoleId } from '../../game/types';
 import { Icon, RoleIcon } from '../../ui/Icon';
 
 /** How a character plays out at the table: who is involved, what is shown at night, and what it means. One of the tips. */
-export function ExampleBox({ role }: { role: RoleId }) {
-  const { seats, row, card, to, story } = EXAMPLES[role];
+export function ExampleBox({ role, listed }: { role: RoleId; listed: readonly RoleId[] }) {
+  const { seats, row, card, to, story } = exampleFor(role, listed);
   return (
     <section className="example">
       <h4 className="caps">For example</h4>
@@ -66,7 +66,7 @@ function Shown({ card }: { card: ShowCard }) {
   switch (card.kind) {
     case 'seats':
       return line(
-        card.role && <RoleIcon role={card.role} line={3.6} />,
+        card.role ? <RoleIcon role={card.role} line={3.6} /> : <Icon name="players" line={4} />,
         <>
           {card.lead}{' '}
           {card.role && <b>{roleName(card.role)}</b>}

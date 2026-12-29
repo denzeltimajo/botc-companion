@@ -1,10 +1,12 @@
 import type { ShowCard } from '../cards';
 import { execute } from '../day';
-import { killSeat } from '../effects';
+import { killSeat, strike } from '../effects';
 import { createGame, newSeat, seatMarionette, settleSecrets, startNight } from '../game';
 import { blankAnswer, cardsFor, choiceOf, commitStep, fillAnswer, namesCharacter, nightSteps, randomTargets, type Step } from '../night';
+import { OFFICIAL } from '../presets';
 import { pick, seededRng, shuffle, type Rng } from '../random';
-import { editionOf, isDemon, roleName } from '../roles';
+import { editionOf, isDemon, isWhole, roleName } from '../roles';
+import { farthest } from '../readings';
 import { isDupe, players, seatById, seatName } from '../seating';
 import { EVIL_INFO_FROM, MAX_PLAYERS, MIN_PLAYERS, generateBag } from '../setup';
 import { TB_IDS, type Game, type RoleId } from '../types';
@@ -16,11 +18,18 @@ import type { Chair, Play, Slide, WakeScene } from './scene';
  * ones that will come up later.
  */
 
-/** A character is practiced among those it was published with, which everybody at the table will see again, or among the best known. */
-const company = (role: RoleId): ReadonlySet<RoleId> => {
+/**
+ * A character is practiced among those that everybody at the table will see again: the script in use, if it is one that comes
+ * with the app and has enough of them for a table of this size. Otherwise among those it was published with, or the best known.
+ */
+function company(role: RoleId, count: number, listed: readonly RoleId[] = []): ReadonlySet<RoleId> {
+  const script = OFFICIAL.find(({ roles }) => roles.includes(role) && listed.length > 0 && listed.every((id) => roles.includes(id)) && count + SPARE <= roles.length);
+  if (script) return new Set(script.roles);
   const { id, roles } = editionOf(role);
-  return new Set(id === 'exp' ? [...TB_IDS, role] : roles);
-};
+  return new Set(isWhole(id) ? roles : [...TB_IDS, role]);
+}
+/** Characters that nobody has, so that there is something to choose from. */
+const SPARE = 3;
 const NAMES = ['Ana', 'Ben', 'Cleo', 'Dana', 'Eli', 'Farah', 'Gus'];
 
 /** What the Drunk and the Marionette believe in, in a practice night. */
@@ -80,6 +89,9 @@ const WAKES: Partial<Record<RoleId, Wake[]>> = {
   ogre: first('role'),
   boffin: first('gift', 'minions'),
   marionette: first('role'),
+
+  clockmaker: first('role'),
+  sage: later('role'),
 };
 
 /** Characters the storyteller wakes at some point, for any reason. */
@@ -89,9 +101,8 @@ export const wakesUp = (role: RoleId): boolean => role in WAKES;
 const WITH: Partial<Record<RoleId, RoleId[]>> = { librarian: ['baron'], godfather: ['moonchild'], professor: ['chambermaid'] };
 
 /** Everybody gets a character at random, except whoever plays the one being practiced. */
-function deal(role: RoleId, play: Play, chairs: readonly Chair[]): { game: Game; actor: string } {
+function deal(role: RoleId, play: Play, chairs: readonly Chair[], all: ReadonlySet<RoleId>): { game: Game; actor: string } {
   const rng = seededRng(play.seed);
-  const all = company(role);
   const game = createGame(chairs.map(({ id, name, empty }) => ({ ...newSeat(empty ? 'empty' : 'player', name), id })));
   const everyone = players(game);
   const actor = everyone.find((s) => s.id === play.actor) ?? everyone[0]!;
@@ -117,7 +128,7 @@ function deal(role: RoleId, play: Play, chairs: readonly Chair[]): { game: Game;
 }
 
 /** Whatever has to happen by day or in the dark for this character to be woken on the second night. */
-function secondNight(role: RoleId, actor: string, night: Game, rng: Rng): Game {
+function secondNight(role: RoleId, actor: string, night: Game, all: ReadonlySet<RoleId>, rng: Rng): Game {
   const game = structuredClone(night);
   game.stage = 'day';
   const others = players(game).filter((s) => s.id !== actor);
@@ -127,8 +138,9 @@ function secondNight(role: RoleId, actor: string, night: Game, rng: Rng): Game {
   if (role === 'scarletwoman') execute(game, holder('imp'), 'vote');
   if (role === 'godfather') execute(game, holder('moonchild'), 'vote', false);
   if (role === 'professor') execute(game, holder('chambermaid'), 'vote', false);
-  startNight(game, company(role), rng);
+  startNight(game, all, rng);
   if (role === 'ravenkeeper') killSeat(game, actor);
+  if (role === 'sage') strike(game, actor, 'demon');
   if (role === 'goon') {
     // The Demon is the first to choose them, or whoever wakes before.
     const demon = nightSteps(game).find((s) => s.type === 'role' && isDemon(s.role));
@@ -203,6 +215,10 @@ function wordsFor(role: RoleId, step: Step, card: ShowCard, tapping: boolean): s
       return card.kind === 'role' ? 'Open your eyes. This is the character of the player who was executed today.' : '';
     case 'ravenkeeper':
       return 'This is the character of the player you pointed at. You may tell everyone in the morning.';
+    case 'clockmaker':
+      return 'Open your eyes. This is how many steps it is from the Demon to the nearest Minion, the shorter way round. You see it once.';
+    case 'sage':
+      return 'The Demon has killed you, so I wake you one last time. One of these two is the Demon. In the morning you can tell everybody.';
     case 'grandmother':
       return 'Open your eyes. This player is your grandchild, and this is who they are. If the Demon kills them, you die as well.';
     case 'chambermaid':
@@ -221,9 +237,11 @@ export function wakeSlides(role: RoleId, play: Play, chairs: readonly Chair[]): 
   const wakes = WAKES[role];
   if (!wakes) return [];
   const rng = seededRng(play.seed * 31 + play.round);
-  const { game: table, actor } = deal(role, play, practiceTable(chairs));
-  startNight(table, company(role), rng);
-  const nights: Record<Wake['night'], Game> = { 1: table, 2: wakes.some((w) => w.night === 2) ? secondNight(role, actor, table, rng) : table };
+  const people = practiceTable(chairs);
+  const all = company(role, people.filter((c) => !c.empty).length, play.listed);
+  const { game: table, actor } = deal(role, play, people, all);
+  startNight(table, all, rng);
+  const nights: Record<Wake['night'], Game> = { 1: table, 2: wakes.some((w) => w.night === 2) ? secondNight(role, actor, table, all, rng) : table };
 
   const small = players(table).length < EVIL_INFO_FROM;
   const turns = wakes.flatMap(({ night, step: type }) => {
@@ -242,11 +260,11 @@ export function wakeSlides(role: RoleId, play: Play, chairs: readonly Chair[]): 
     const before = turns[i - 1];
     sleep(game, 'Everyone is asleep', !before ? opening(role, game, actor) : before.game === game ? 'Close your eyes again. Later that night I wake you once more.' : 'Close your eyes again. Then comes the day, and after it the next night.', step.seats.length > 1 ? 'Wake the Minions' : `Wake ${name}`);
     const tapping = namesCharacter(step) && !play.pointing;
-    const cards = cardsOf(game, step, play, rng).map((card) => (tapping && card.kind === 'guess' ? { ...card, tapped: true as const } : card));
+    const cards = cardsOf(game, step, play, all, rng).map((card) => (tapping && card.kind === 'guess' ? { ...card, tapped: true as const } : card));
     cards.forEach((card, c) => {
       const last = c === cards.length - 1;
       const asks = card.kind === 'choose' || card.kind === 'guess';
-      const tune = asks || step.type !== 'role' ? undefined : tuneOf(role, card);
+      const tune = asks || step.type !== 'role' ? undefined : tuneOf(game, role, card);
       slides.push({
         id: `wake-${slides.length}`,
         title: `The ${tapping && card.kind === 'guess' ? 'phone' : 'screen'} ${asks ? 'asks' : 'shows'} ${name}`,
@@ -265,18 +283,16 @@ export function wakeSlides(role: RoleId, play: Play, chairs: readonly Chair[]): 
 function opening(role: RoleId, game: Game, actor: string): string {
   const name = seatName(game, actor);
   if (role === 'undertaker') return `Today ${seatName(game, game.day.execution?.seat)} was executed. Now it is night. Everyone, close your eyes.`;
-  if (role === 'ravenkeeper') return `Everyone, close your eyes. Tonight the Demon kills ${name}, who is the Ravenkeeper.`;
+  if (role === 'ravenkeeper' || role === 'sage') return `Everyone, close your eyes. Tonight the Demon kills ${name}, who is the ${roleName(role)}.`;
   if (role === 'professor') return `Today ${seatName(game, game.day.execution?.seat)} was executed. Now it is night. Everyone, close your eyes.`;
   if (role === 'goon') return `Everyone, close your eyes. Tonight the Demon is the first to choose ${name}, who is the Goon.`;
   return 'It is night. Everyone, close your eyes. Nobody says a word.';
 }
 
 /** The cards of a real night, with the storyteller's own choices on them. */
-function cardsOf(game: Game, step: Step, play: Play, rng: Rng): ShowCard[] {
+function cardsOf(game: Game, step: Step, play: Play, all: ReadonlySet<RoleId>, rng: Rng): ShowCard[] {
   if (step.type !== 'role') return cardsFor(game, step, undefined);
   const choice = choiceOf(game, step);
-  const role = step.role!;
-  const all = company(role);
   // As long as nobody has pointed, the answer behind the question is about somebody at random.
   const targets = !choice || choice.count === 0 ? [] : play.pass ? [] : play.picks.length >= choice.count ? play.picks.slice(0, choice.count) : randomTargets(game, step, rng);
   const answer = fillAnswer(game, step, { ...blankAnswer(), truthful: !step.impaired, registers: { recluse: false, spy: false }, targets }, all, rng);
@@ -289,12 +305,12 @@ function cardsOf(game: Game, step: Step, play: Play, rng: Rng): ShowCard[] {
   );
 }
 
-function tuneOf(role: RoleId, card: ShowCard): WakeScene['tune'] {
+function tuneOf(game: Game, role: RoleId, card: ShowCard): WakeScene['tune'] {
   if (card.kind === 'yesno') return { kind: 'yes', yes: card.yes };
   if (role === 'librarian') return { kind: 'other' };
   if (role === 'godfather') return undefined;
-  if (card.kind === 'number') return { kind: 'number', n: card.n, max: role === 'chef' ? 3 : 2 };
-  return role === 'washerwoman' || role === 'investigator' || role === 'undertaker' || role === 'grandmother' ? { kind: 'other' } : undefined;
+  if (card.kind === 'number') return { kind: 'number', n: card.n, min: role === 'clockmaker' ? 1 : 0, max: role === 'clockmaker' ? farthest(game) : role === 'chef' ? 3 : 2 };
+  return role === 'washerwoman' || role === 'investigator' || role === 'sage' || role === 'undertaker' || role === 'grandmother' ? { kind: 'other' } : undefined;
 }
 
 /** Everybody who can be tapped at the practice table. */

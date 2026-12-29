@@ -1,9 +1,9 @@
 import { otherCharacter, plainId } from './official';
 import { FIRST_NIGHT_ORDER, OTHER_NIGHT_ORDER, type Slot } from './order';
-import { EDITIONS, ROLES, TEAMS, isDemon, isRole, teamOf } from './roles';
+import { EDITIONS, ROLES, TEAMS, isDemon, isRole, isWhole, teamOf } from './roles';
 import type { RoleId } from './types';
 
-/** A set of characters to play with. Two come with the app, and the storyteller can have as many of their own as they like. */
+/** A set of characters to play with. Some come with the app, and the storyteller can have as many of their own as they like. */
 export interface Preset {
   id: string;
   name: string;
@@ -13,6 +13,8 @@ export interface Preset {
   others?: Other[];
   /** Whatever else the file said about itself, such as a logo or a house rule. */
   meta?: Record<string, unknown>;
+  /** For how many players it was made, if that is not any number. */
+  players?: readonly [from: number, to: number];
   /** Made by changing one of the app's own. As long as nothing else is done with it, changing it back removes it again. */
   from?: string;
 }
@@ -24,9 +26,23 @@ export interface Other {
   entry: unknown;
 }
 
-export const OFFICIAL: readonly Preset[] = EDITIONS.filter((e) => e.id !== 'exp').map(({ id, name, roles }) => ({ id, name, roles: [...roles] }));
+/** Scripts by the designer of the game that take their characters from several sets. As listed on https://www.botcscripts.com/script/77/4.0.0 */
+const SCRIPTS: readonly Preset[] = [
+  {
+    id: 'ngj',
+    name: 'No Greater Joy',
+    author: 'Steven Medway',
+    roles: ['investigator', 'empath', 'drunk', 'scarletwoman', 'baron', 'imp', 'chambermaid', 'clockmaker', 'artist', 'sage', 'klutz'],
+    players: [5, 6],
+  },
+];
+
+export const OFFICIAL: readonly Preset[] = [...EDITIONS.filter((e) => isWhole(e.id)).map(({ id, name, roles }) => ({ id, name, roles: [...roles] })), ...SCRIPTS];
 export const DEFAULT_PRESET = OFFICIAL[0]!;
 export const isOfficial = (id: string): boolean => OFFICIAL.some((p) => p.id === id);
+
+/** The players' guide knows by itself what to call a set that was published as one. All others tell it their name. */
+export const guideName = ({ id, name }: Pick<Preset, 'id' | 'name'>): { name?: string } => (EDITIONS.some((e) => e.id === id) ? {} : { name });
 
 /** Always in the same order, whatever they were tapped or listed in. */
 export const inOrder = (roles: Iterable<RoleId>): RoleId[] => {
@@ -120,6 +136,15 @@ export function readScript(text: string, fallback = ''): Read {
   };
 }
 
+/** Characters that an older copy of the app did not have when it imported this. Some of them are here by now. */
+export function catchUp(preset: Preset): Preset {
+  const { others = [], ...rest } = preset;
+  const here = others.filter((o) => isRole(o.id)).map((o) => o.id as RoleId);
+  if (here.length === 0) return preset;
+  const missing = others.filter((o) => !isRole(o.id));
+  return { ...rest, roles: inOrder([...preset.roles, ...here]), ...(missing.length > 0 ? { others: missing } : {}) };
+}
+
 const MARKS: ReadonlySet<string> = new Set(['dusk', 'minioninfo', 'demoninfo', 'dawn']);
 
 /** A night order of the script's own goes along with its characters: whoever has left is taken out, and new ones get their usual place. */
@@ -135,7 +160,7 @@ function follow(own: unknown, usual: readonly Slot[], ids: ReadonlySet<string>):
 }
 
 /** The same file again. Townsfolk first and the Demon last, as everybody is used to, and then whatever the app cannot use. */
-export function writeScript({ name, author, roles, others = [], meta = {} }: Omit<Preset, 'id'>): string {
+export function writeScript({ name, author, roles, others = [], meta = {} }: Omit<Preset, 'id' | 'players'>): string {
   const list = TEAMS.flatMap((team) => roles.filter((id) => teamOf(id) === team));
   const ids = new Set<string>([...list, ...others.map((o) => o.id)]);
   const rest = {

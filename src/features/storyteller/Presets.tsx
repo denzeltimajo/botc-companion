@@ -16,6 +16,7 @@ const useMaySwap = (): boolean => {
 };
 
 const many = (count: number): string => (count === 1 ? '1 character' : `${count} characters`);
+const madeFor = ({ players }: Preset): string => (players ? ` for ${players.join(' or ')} players` : '');
 
 /** Which characters there are to choose from, on top of every page that is about them. */
 export function PresetBar() {
@@ -27,7 +28,10 @@ export function PresetBar() {
         <Icon name="list" />
         <span>
           <span className="caps">{preset.name}</span>
-          <small>Preset with {many(preset.roles.length)}</small>
+          <small>
+            Preset with {many(preset.roles.length)}
+            {madeFor(preset)}
+          </small>
         </span>
         <span className="micro preset__change">
           Change <Icon name="chevron" line={9} />
@@ -73,6 +77,7 @@ function PresetSheet({ onClose, onEdit }: { onClose: () => void; onEdit: () => v
             <span className="caps">{name}</span>
             <small>
               {many(roles.length)}
+              {madeFor(preset)}
               {author && ` · by ${author}`}
             </small>
           </span>
@@ -101,7 +106,7 @@ function PresetSheet({ onClose, onEdit }: { onClose: () => void; onEdit: () => v
         <ul className="presets">{allPresets({ presets: [] }).map(row)}</ul>
         <section className="presets__own">
           <h3 className="micro dim">Your own, saved on this device</h3>
-          {own.length > 0 ? <ul className="presets">{own.map(row)}</ul> : <p className="fine dim">None yet. Make one, import one, or change one of the two above, which makes a copy.</p>}
+          {own.length > 0 ? <ul className="presets">{own.map(row)}</ul> : <p className="fine dim">None yet. Make one, import one, or change one of those above, which makes a copy.</p>}
         </section>
         <div className="actions">
           <Pill

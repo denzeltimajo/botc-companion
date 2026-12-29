@@ -3,7 +3,7 @@ import { act, drawPool, enabledRoles, gameStore, replaceGame, setControls, undo,
 import { useHeld } from '../../app/hooks';
 import { hasNominated, onTheBlock, tallyOf, votesNeeded, votesToBlock, wasNominated } from '../../game/day';
 import { currentStep, dealBag, dealRest, rematch, startNight } from '../../game/game';
-import { choiceOf, decisionOf, nightSteps, pairTeamOf, progress } from '../../game/night';
+import { choiceOf, decisionOf, nightSteps, progress, showsTwo } from '../../game/night';
 import { secureRng } from '../../game/random';
 import { isDemon } from '../../game/roles';
 import { isGood, knowsCharacter, players, seatById, seatName, survivors } from '../../game/seating';
@@ -59,7 +59,9 @@ export function GrimoirePage() {
       pickTargets(step, had ? answer.targets.filter((t) => t !== id) : [...answer.targets, id].slice(-choice.count));
       return true;
     }
-    if (pairTeamOf(step)) {
+    if (showsTwo(step)) {
+      // Whoever has been killed is no suspect.
+      if (step.role === 'sage' && step.seats.includes(id)) return true;
       const had = answer.targets.includes(id);
       const targets = had ? answer.targets.filter((t) => t !== id) : [...answer.targets, id].slice(-2);
       editAnswer(step, { targets, none: false }, false, `Choose ${seatName(game, id)}`);
@@ -111,8 +113,8 @@ export function GrimoirePage() {
         target: task.by === id,
         muted: task.by ? wasNominated(game, id) : seatById(game, id)?.shownDead || hasNominated(game, id),
       };
-    if (task.kind === 'shot' || task.kind === 'curse') return { target: task.by === id || task.target === id };
-    if (task.kind === 'gossip') return { target: task.by === id };
+    if (task.kind === 'shot' || task.kind === 'curse' || task.kind === 'stumble') return { target: task.by === id || task.target === id };
+    if (task.kind === 'gossip' || task.kind === 'question') return { target: task.by === id };
     // Now it is up to the storyteller who that is.
     if (task.kind === 'ending') return { ...today, doomed: task.pick === id };
     return today;

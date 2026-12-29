@@ -50,12 +50,17 @@ export const DOES: Partial<Record<RoleId, string>> = {
   ogre: 'joins a friend',
   boffin: 'lends an ability',
   marionette: 'evil, unknowingly',
+
+  clockmaker: 'counts the steps',
+  artist: 'asks one question',
+  sage: 'knows their killer',
+  klutz: 'must choose well',
 };
 
 /** Good ones to meet first: short names, and three of a type that have little in common. All others come after them. */
 const FIRST: Record<Team, readonly RoleId[]> = {
-  townsfolk: ['empath', 'monk', 'slayer', 'chef', 'fortuneteller', 'virgin', 'chambermaid', 'innkeeper', 'professor', 'exorcist', 'gambler', 'sailor'],
-  outsider: ['drunk', 'recluse', 'saint', 'butler', 'goon', 'tinker', 'moonchild', 'lunatic'],
+  townsfolk: ['empath', 'monk', 'slayer', 'artist', 'sage', 'chef', 'fortuneteller', 'virgin', 'chambermaid', 'innkeeper', 'professor', 'exorcist', 'gambler', 'sailor'],
+  outsider: ['drunk', 'recluse', 'saint', 'butler', 'klutz', 'goon', 'tinker', 'moonchild', 'lunatic'],
   minion: ['poisoner', 'spy', 'baron', 'scarletwoman', 'godfather', 'assassin', 'mastermind', 'devilsadvocate'],
   demon: ['imp'],
 };

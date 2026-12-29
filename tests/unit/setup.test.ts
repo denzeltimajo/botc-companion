@@ -8,8 +8,9 @@ import { createGame, newSeat, shuffleSeats } from '../../src/game/game';
 import { ALL, seat, table } from './helpers';
 
 describe('roles', () => {
-  it('covers all 22 characters of Trouble Brewing, all 25 of Bad Moon Rising, and three more', () => {
-    expect(ROLES.map((r) => r.id)).toEqual([...TB_IDS, ...BMR_IDS, 'ogre', 'boffin', 'marionette']);
+  it('covers all 22 characters of Trouble Brewing, all 25 of Bad Moon Rising, and seven more', () => {
+    // The order counts, because the links of players’ guides that are out there depend on it.
+    expect(ROLES.map((r) => r.id)).toEqual([...TB_IDS, ...BMR_IDS, 'ogre', 'boffin', 'marionette', 'clockmaker', 'artist', 'sage', 'klutz']);
     expect(countTeams(TB_IDS)).toEqual({ townsfolk: 13, outsider: 4, minion: 4, demon: 1 });
     expect(countTeams(BMR_IDS)).toEqual({ townsfolk: 13, outsider: 4, minion: 4, demon: 4 });
   });

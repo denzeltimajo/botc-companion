@@ -3,6 +3,7 @@ import { act, createStore, enabledRoles, setControls, setSettings, settingsStore
 import { useReady } from '../../app/hooks';
 import {
   MERCY,
+  answerQuestion,
   butlerNote,
   butlerRule,
   checkWin,
@@ -17,18 +18,23 @@ import {
   gossipNote,
   hasNominated,
   hearGossip,
+  lastWords,
   nominationVerdict,
   onTheBlock,
+  questionNote,
   resolveShot,
   setNominee,
   slayerShot,
   startCount,
+  stumble,
+  stumbleNote,
   tallyOf,
   toggleExtra,
   toggleVote,
   votesNeeded,
   votesToBlock,
   wasNominated,
+  type Reply,
 } from '../../game/day';
 import { announceDeaths, closeDay, endGame, openDay, startNight } from '../../game/game';
 import { secureRng } from '../../game/random';
@@ -44,9 +50,10 @@ import { linkStore } from './session';
 export type DayTask =
   | { kind: 'idle' }
   | { kind: 'nominate'; by: string | null }
-  /** Somebody says that they are the Slayer, or that they are the Moonchild, and chooses somebody. */
-  | { kind: 'shot' | 'curse'; by: string | null; target: string | null }
-  | { kind: 'gossip'; by: string | null }
+  /** Somebody says that they are the Slayer, the Moonchild or the Klutz, and chooses somebody. */
+  | { kind: 'shot' | 'curse' | 'stumble'; by: string | null; target: string | null }
+  /** Somebody says that they are the Gossip, or the Artist, and has something to say. */
+  | { kind: 'gossip' | 'question'; by: string | null }
   | { kind: 'ending'; pick: string | null };
 
 export const dayTask = createStore<DayTask>({ kind: 'idle' });
@@ -77,13 +84,13 @@ export function tapByDay(game: Game, id: string): boolean {
     }
     return true;
   }
-  if (task.kind === 'shot' || task.kind === 'curse') {
+  if (task.kind === 'shot' || task.kind === 'curse' || task.kind === 'stumble') {
     if (!task.by) dayTask.set({ ...task, by: id });
     else dayTask.set({ ...task, target: id });
     return true;
   }
-  if (task.kind === 'gossip') {
-    dayTask.set({ kind: 'gossip', by: id });
+  if (task.kind === 'gossip' || task.kind === 'question') {
+    dayTask.set({ kind: task.kind, by: id });
     return true;
   }
   if (task.kind === 'ending') {
@@ -109,7 +116,13 @@ export function DayDock() {
         <Headline big>Good morning</Headline>
         <p className="dim">Ask everyone to open their eyes.{game.cycle === 1 && ' From now on, characters only show while you hold the eye in the corner.'}</p>
         <Whisper idle="Hold to see who died">
-          {`${game.night.deaths.length === 0 ? 'Nobody died in the night.' : `Died in the night: ${list(game, game.night.deaths)}.`}${game.night.revived?.length ? ` Alive again: ${list(game, game.night.revived)}.` : ''}`}
+          {[
+            game.night.deaths.length === 0 ? 'Nobody died in the night.' : `Died in the night: ${list(game, game.night.deaths)}.`,
+            game.night.revived?.length ? `Alive again: ${list(game, game.night.revived)}.` : null,
+            ...game.night.deaths.map((id) => lastWords(game, id)),
+          ]
+            .filter(Boolean)
+            .join(' ')}
         </Whisper>
         <Cta onClick={() => act('Announce the night', announceDeaths)}>
           Break <em>the news</em>
@@ -154,8 +167,9 @@ export function DayDock() {
     );
 
   if (day.vote) return <VotePanel key={`${day.vote.by}>${day.vote.target}`} game={game} />;
-  // Whoever was just executed may turn out to be the Moonchild.
+  // Whoever was just executed may turn out to be the Moonchild or the Klutz.
   if (task.kind === 'curse') return <CursePanel game={game} task={task} />;
+  if (task.kind === 'stumble') return <StumblePanel game={game} task={task} />;
 
   if (day.execution)
     return (
@@ -181,9 +195,9 @@ export function DayDock() {
           <p className="dim">{executionNote(game)}</p>
         )}
         <Onward game={game} />
-        {!day.goesOn && mayHave(['moonchild']) && (
+        {!day.goesOn && mayHave(['moonchild', 'klutz']) && (
           <div className="actions">
-            <MoonchildPill />
+            <LastWordsPills />
           </div>
         )}
       </Panel>
@@ -220,6 +234,7 @@ export function DayDock() {
 
   if (task.kind === 'shot') return <ShotPanel game={game} task={task} />;
   if (task.kind === 'gossip') return <GossipPanel game={game} by={task.by} />;
+  if (task.kind === 'question') return <QuestionPanel game={game} by={task.by} />;
   if (task.kind === 'ending') return <EndingPanel game={game} pick={task.pick} />;
 
   const block = onTheBlock(game);
@@ -280,7 +295,12 @@ export function DayDock() {
             Gossip
           </Pill>
         )}
-        {mayHave(['moonchild']) && <MoonchildPill />}
+        {mayHave(['artist']) && (
+          <Pill icon="help" onClick={() => dayTask.set({ kind: 'question', by: null })}>
+            Artist
+          </Pill>
+        )}
+        <LastWordsPills />
       </div>
       {day.nominations.length > 0 && (
         <ul className="ledger nominations">
@@ -330,10 +350,20 @@ const Executed = ({ game }: { game: Game }) => (
   </>
 );
 
-const MoonchildPill = () => (
-  <Pill icon="ghost" onClick={() => dayTask.set({ kind: 'curse', by: null, target: null })}>
-    Moonchild
-  </Pill>
+/** For those who choose somebody once they have died. */
+const LastWordsPills = () => (
+  <>
+    {mayHave(['moonchild']) && (
+      <Pill icon="ghost" onClick={() => dayTask.set({ kind: 'curse', by: null, target: null })}>
+        Moonchild
+      </Pill>
+    )}
+    {mayHave(['klutz']) && (
+      <Pill icon="dizzy" onClick={() => dayTask.set({ kind: 'stumble', by: null, target: null })}>
+        Klutz
+      </Pill>
+    )}
+  </>
 );
 
 /** The way from the day into the night. With a public screen it goes past the question whether that was the end. */
@@ -789,6 +819,113 @@ function CursePanel({ game, task }: { game: Game; task: Extract<DayTask, { targe
         <Pill icon="arrow-left" onClick={back}>
           Back
         </Pill>
+      </div>
+    </Panel>
+  );
+}
+
+/** Another one who has died and chooses somebody. This time the game itself is at stake. */
+function StumblePanel({ game, task }: { game: Game; task: Extract<DayTask, { target: string | null }> }) {
+  const { by, target } = task;
+  const [read, setRead] = useState<string | null>(null);
+  const checked = target !== null && read === target;
+  const back = () => (target ? dayTask.set({ ...task, target: null }) : by ? dayTask.set({ ...task, by: null }) : idle());
+  const resolve = (loses: boolean) => {
+    if (by && target) act('Note the Klutz’s choice', (g) => stumble(g, by, target, loses));
+    idle();
+  };
+  return (
+    <Panel>
+      <Headline>
+        {!by ? (
+          <>
+            Who <em>is the Klutz?</em>
+          </>
+        ) : !target ? (
+          <>
+            {seatName(game, by)} <em>chooses…</em>
+          </>
+        ) : (
+          <>
+            {seatName(game, by)} <em>chooses</em> {seatName(game, target)}
+          </>
+        )}
+      </Headline>
+      {by && target ? (
+        <>
+          <Whisper key={target} idle="Hold to see what it does" onRead={() => setRead(target)}>
+            {stumbleNote(game, by, target).note}
+          </Whisper>
+          <p className="dim">{checked ? 'Tap what the box says. If their team loses, the game is over.' : 'Hold the box first, whoever it is.'}</p>
+          <div className="pair">
+            <Cta quiet icon="skull" disabled={!checked} onClick={() => resolve(true)}>
+              They lose
+            </Cta>
+            <Cta quiet icon="close" disabled={!checked} onClick={() => resolve(false)}>
+              Nothing
+            </Cta>
+          </div>
+        </>
+      ) : (
+        <p className="dim">{by ? 'Tap the living player they choose.' : 'Tap the dead player who says they are the Klutz. Anybody may claim it, so it looks the same for everyone.'}</p>
+      )}
+      <div className="actions">
+        <Pill icon="arrow-left" onClick={back}>
+          Back
+        </Pill>
+      </div>
+    </Panel>
+  );
+}
+
+/** Anybody may take the storyteller aside and say that they are the Artist. What they ask is between the two of them. */
+function QuestionPanel({ game, by }: { game: Game; by: string | null }) {
+  const [read, setRead] = useState<string | null>(null);
+  const checked = by !== null && read === by;
+  const reply = (said: Reply) => {
+    if (by) act('Note your answer', (g) => answerQuestion(g, by, said));
+    idle();
+  };
+  return (
+    <Panel>
+      <Headline>
+        {by ? (
+          <>
+            {seatName(game, by)} <em>asks you something</em>
+          </>
+        ) : (
+          <>
+            Who <em>is the Artist?</em>
+          </>
+        )}
+      </Headline>
+      {by ? (
+        <>
+          <Whisper key={by} idle="Hold to see how to answer" onRead={() => setRead(by)}>
+            {questionNote(game, by).note}
+          </Whisper>
+          <p className="dim">{checked ? 'Answer them quietly. Then tap what you have said.' : 'Listen to the question. Then hold the box before you answer, whoever it is.'}</p>
+          <div className="pair">
+            <Cta quiet icon="check" disabled={!checked} onClick={() => reply('yes')}>
+              Yes
+            </Cta>
+            <Cta quiet icon="close" disabled={!checked} onClick={() => reply('no')}>
+              No
+            </Cta>
+          </div>
+        </>
+      ) : (
+        <p className="dim">Tap whoever has taken you aside and says they are the Artist. Anybody may claim it, so it looks the same for everyone.</p>
+      )}
+      <div className="actions">
+        <Pill icon="arrow-left" onClick={() => (by ? dayTask.set({ kind: 'question', by: null }) : idle())}>
+          Back
+        </Pill>
+        {by && (
+          <Pill icon="help" disabled={!checked} onClick={() => reply('unknown')}>
+            I do not know
+          </Pill>
+        )}
       </div>
     </Panel>
   );

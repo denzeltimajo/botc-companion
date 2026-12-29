@@ -23,6 +23,7 @@ import {
   pairTeamOf,
   randomTargets,
   relevantRegisters,
+  showsTwo,
   stepName,
   type Step,
 } from '../../game/night';
@@ -429,7 +430,8 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
   const decision = ready ? decisionOf(game, step, answer) : null;
   const mayor = ready ? mayorAttacked(game, step, answer) : null;
   const attack = ready && step.role === 'imp' ? attackOf(game, step, answer) : null;
-  const { most } = (actOf(step.role) ?? {}) as Act;
+  const { most, least = 0 } = (actOf(step.role) ?? {}) as Act;
+  const top = typeof most === 'function' ? most(game) : most;
 
   return (
     <>
@@ -501,10 +503,16 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
         </div>
       )}
 
-      {pair && (
+      {showsTwo(step) && (
         <>
           <div className="line">
-            {answer.none ? <p className="picked">Show that there are no Outsiders</p> : <RoleChip role={answer.role} onClick={() => setPicking('role')} />}
+            {answer.none ? (
+              <p className="picked">Show that there are no Outsiders</p>
+            ) : pair ? (
+              <RoleChip role={answer.role} onClick={() => setPicking('role')} />
+            ) : (
+              <p className="picked">One of these two is the Demon</p>
+            )}
             <Pill icon="dice" onClick={() => editAnswer(step, { registers: rollRegisters(secureRng) }, true, 'Pick again')}>
               Another
             </Pill>
@@ -522,12 +530,12 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
         </>
       )}
 
-      {answer.number !== null && most !== undefined && (
+      {answer.number !== null && top !== undefined && (
         <Segments
           big
           label="Number to show"
           value={answer.number}
-          options={Array.from({ length: most + 1 }, (_, n) => ({ value: n, label: n }))}
+          options={range(Math.min(least, answer.number), Math.max(top, answer.number)).map((n) => ({ value: n, label: n }))}
           onChange={(number) => editAnswer(step, { number }, false)}
         />
       )}
@@ -605,6 +613,8 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
   );
 }
 
+const range = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
 /** What comes of a turn, one line for everybody it happens to. */
 const Outcomes = ({ lines }: { lines: readonly Outcome[] }) => (
   <>
@@ -654,12 +664,18 @@ function Chosen({ game, step }: { game: Game; step: Step }) {
 function MayorDeath({ game, answer, mayor, candidates, onPick }: { game: Game; answer: Answer; mayor: string; candidates: string[]; onPick: (id: string) => void }) {
   const dies = answer.bounce ?? mayor;
   const name = (id: string) => seatName(game, id);
-  const raven = seatById(game, dies);
+  const victim = seatById(game, dies);
+  const role = victim && actingRole(victim);
   return (
     <>
       <p>
         {name(mayor)} is the Mayor. <b>{answer.bounce ? `${name(dies)} dies instead.` : `${name(dies)} dies.`}</b> <span className="dim">Tap a name to change who dies.</span>
-        {raven && actingRole(raven) === 'ravenkeeper' && <span className="dim"> {name(dies)} is the Ravenkeeper, and is woken for it.</span>}
+        {role && (role === 'ravenkeeper' || role === 'sage') && (
+          <span className="dim">
+            {' '}
+            {name(dies)} is the {roleName(role)}, and is woken for it.
+          </span>
+        )}
       </p>
       <NamePills label="Who dies" ids={[mayor, ...candidates]} value={dies} name={name} onPick={onPick} />
     </>

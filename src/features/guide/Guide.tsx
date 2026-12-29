@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useThemeColor } from '../../app/hooks';
 import { decodeGuide, guideTitle } from '../../game/guideLink';
 import { FIRST_NIGHT_ORDER, OTHER_NIGHT_ORDER, type Slot } from '../../game/order';
-import { EDITIONS, ROLES, TEAMS, actsAt, isRole, roleName, roleOf, teamTitle } from '../../game/roles';
+import { EDITIONS, ROLES, TEAMS, actsAt, isRole, roleName, roleOf, teamOf, teamTitle } from '../../game/roles';
 import { TABLE_SIZES, baseCounts } from '../../game/setup';
 import { isStatus, statusesWith } from '../../game/statuses';
 import { TB_IDS, type RoleId } from '../../game/types';
@@ -84,9 +84,12 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
     <Row key={id} id={id} listed={listed} tips={tips} open={open.has(id)} pinned={pins.includes(id)} onToggle={() => toggle(id)} onClose={() => close(id)} onPin={() => togglePin(id)} onShow={show} />
   );
   const night = (order: readonly Slot[], which: 'first' | 'others') => order.filter((id): id is RoleId => isRole(id) && listed.includes(id) && actsAt(roleOf(id), which));
+  const outsiders = listed.filter((id) => teamOf(id) === 'outsider').length;
   const shifts = [
     listed.includes('baron') && 'With a Baron in play there are two more Outsiders and two fewer Townsfolk.',
     listed.includes('godfather') && 'With a Godfather in play there is one Outsider more or one fewer, and one Townsfolk fewer or more.',
+    // On a short list it can take more of them than there are.
+    (listed.includes('baron') || listed.includes('godfather')) && outsiders > 0 && outsiders < 4 && `But there are never more Outsiders than the ${['', 'one', 'two', 'three'][outsiders]} on this list.`,
   ].filter((text): text is string => text !== false);
 
   return (

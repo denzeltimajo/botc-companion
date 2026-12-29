@@ -60,6 +60,11 @@ const SHORT: Record<RoleId, string> = {
   ogre: 'Joins the side of a friend',
   boffin: 'Gives the Demon a good ability',
   marionette: 'Is evil, and does not know it',
+
+  clockmaker: 'Knows how far evil sits apart',
+  artist: 'Has one question, yes or no',
+  sage: 'Dies, and learns who it was',
+  klutz: 'Dies, and has to choose well',
 };
 
 const WHEN: Record<Role['wakes'], string | null> = {
@@ -80,6 +85,7 @@ const ONLY: Partial<Record<RoleId, string>> = {
   goon: 'When they change sides',
   lunatic: 'Like a Demon',
   boffin: 'First night, with the Demon',
+  sage: 'If the Demon kills them',
 };
 
 const meet = (role: RoleId): Slide => ({
@@ -541,6 +547,85 @@ const marionette: Show = () => {
   ];
 };
 
+// Sects & Violets ---------------------------------------------------------------------------------
+
+const clockmaker: Show = () => {
+  // On the right, where the arrows stay clear of the number.
+  const game = seatPeople(['clockmaker', 'imp', 'monk', 'poisoner', 'chef', 'virgin', 'empath']);
+  const [demon, between, minion] = [holderOf(game, 'imp'), holderOf(game, 'monk'), holderOf(game, 'poisoner')];
+  return [
+    {
+      id: 'table-steps',
+      title: 'Count from the Demon',
+      say: 'I count from the Demon to the nearest Minion, the shorter way round. If they sit side by side, it is one step. Here it is two.',
+      scene: still(look(game, { sky: 'day', known: [demon, minion], lit: [demon, minion], links: [...point(demon, between), ...point(between, minion)], middle: { number: 2, word: 'steps' } })),
+    },
+  ];
+};
+
+const artist: Show = (picks) => {
+  const game = seatPeople(['artist', 'chef', 'imp', 'monk', 'poisoner', 'virgin', 'empath']);
+  const about = picks[0] ?? holderOf(game, 'poisoner');
+  const evil = alignmentOf(roleAt(game, about)) === 'evil';
+  return [
+    {
+      id: 'table-question',
+      title: 'One question, in private',
+      say: 'Once per game, by day, the Artist takes me aside and asks me anything that has yes or no for an answer. Here they ask whether somebody is evil.',
+      scene: still(look(game, { sky: 'day', known: ['s0'], lit: ['s0', ...picks], talk: ['s0'], middle: { icon: 'help' } })),
+      pick: { count: 1, blocked: ['s0'], hint: 'Tap who it is about' },
+    },
+    {
+      id: 'table-answer',
+      title: `“Is ${nameOf(game, about)} evil?”`,
+      say: `${nameOf(game, about)} is ${evil ? 'evil' : 'good'}, and I have to tell the truth, unless the Artist is drunk or poisoned. After that they cannot ask me anything else.`,
+      scene: still(look(game, { sky: 'day', known: ['s0'], lit: ['s0', about], middle: { word: evil ? 'Yes' : 'No' } })),
+    },
+  ];
+};
+
+const sage: Show = () => {
+  const cast: Cast = ['sage', 'chef', 'imp', 'monk', 'poisoner', 'virgin', 'empath'];
+  const game = seatPeople(cast);
+  const [demon, other] = [holderOf(game, 'imp'), holderOf(game, 'virgin')];
+  return [
+    {
+      id: 'table-killed',
+      title: 'The Demon kills the Sage',
+      say: 'It has to be the Demon. If the town executes the Sage, they learn nothing.',
+      scene: still(look(game, { sky: 'night', awake: [demon], known: ['s0', demon], lit: ['s0'], links: [{ from: demon, to: 's0', kind: 'kill' }] })),
+    },
+    {
+      id: 'table-suspects',
+      title: 'One of two is the Demon',
+      say: 'In the morning everybody hears that the Sage is dead. But the dead can talk, so now the town knows two suspects.',
+      scene: still(look(after(game, 's0'), { sky: 'day', known: ['s0'], lit: [demon, other], talk: ['s0'], links: point('s0', demon, other) })),
+    },
+  ];
+};
+
+const klutz: Show = (picks) => {
+  const cast: Cast = ['klutz', 'chef', 'imp', 'monk', 'poisoner', 'virgin', 'empath'];
+  const before = after(seatPeople(cast), 's0');
+  const chosen = picks[0] ?? holderOf(before, 'poisoner');
+  const evil = alignmentOf(roleAt(before, chosen)) === 'evil';
+  return [
+    {
+      id: 'table-day',
+      title: 'Dead, they choose somebody',
+      say: 'When the Klutz hears that they are dead, they choose a living player right away, so that everybody can hear it.',
+      scene: still(look(before, { sky: 'day', known: ['s0'], lit: ['s0', ...picks], links: point('s0', ...picks) })),
+      pick: { count: 1, blocked: ['s0'], hint: 'Tap who they choose' },
+    },
+    {
+      id: 'table-result',
+      title: evil ? 'An evil player? Evil wins' : 'A good one? Nothing happens',
+      say: evil ? `${nameOf(before, chosen)} is evil, so the good team has lost, and the game is over on the spot.` : `${nameOf(before, chosen)} is good, so the game goes on. Now everybody knows that they can trust ${nameOf(before, chosen)}.`,
+      scene: still(look(before, { sky: 'day', known: evil ? 'all' : ['s0'], lit: [chosen], ...(evil ? { middle: { word: 'Evil wins', team: 'demon' } } : { links: point('s0', chosen) }) })),
+    },
+  ];
+};
+
 /** The same table once this player is dead. */
 function after(game: ReturnType<typeof seatPeople>, id: string): ReturnType<typeof seatPeople> {
   const later = structuredClone(game);
@@ -570,6 +655,10 @@ const SHOWS: Partial<Record<RoleId, Show>> = {
   ogre,
   boffin,
   marionette,
+  clockmaker,
+  artist,
+  sage,
+  klutz,
 };
 
 /** Who this is and what they do, in pictures that every device draws for itself. */
