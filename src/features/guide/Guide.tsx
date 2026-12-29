@@ -6,11 +6,12 @@ import { EDITIONS, ROLES, TEAMS, actsAt, isRole, roleName, roleOf, teamTitle } f
 import { MAX_PLAYERS, MIN_PLAYERS, baseCounts } from '../../game/setup';
 import { isStatus, statusesWith } from '../../game/statuses';
 import { TB_IDS, type RoleId } from '../../game/types';
-import { Pill } from '../../ui/Controls';
+import { Pill, Segments } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { Burst } from '../../ui/Type';
 import { Pins } from './Pins';
 import { Row } from './Row';
+import { SIZES, useGuideSize } from './useGuideSize';
 import { usePins, type EntryId } from './usePins';
 
 const RULES: Array<[string, string]> = [
@@ -47,6 +48,7 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
   const statuses = statusesWith(listed);
   const [open, setOpen] = useState<ReadonlySet<EntryId>>(new Set());
   const { pins, toggle: togglePin, clear } = usePins();
+  const [size, setSize] = useGuideSize();
   const top = useRef<HTMLElement>(null);
   const [below, setBelow] = useState(false);
   useThemeColor(you ? null : '#000000');
@@ -88,7 +90,7 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
   ].filter((text): text is string => text !== false);
 
   return (
-    <main className="guide grain">
+    <main className="guide grain" data-size={size}>
       <Pins ids={pins.filter(inGuide)} listed={listed} onUnpin={togglePin} onClear={clear} onShow={show} />
 
       <header className="guide__top" ref={top}>
@@ -119,6 +121,12 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
             )}
           </div>
         )}
+        <div className="guide__sizes">
+          <span className="micro dim" aria-hidden="true">
+            Size
+          </span>
+          <Segments label="Size of icons and text" value={size} options={SIZES} onChange={setSize} />
+        </div>
       </header>
 
       <div className="guide__index">

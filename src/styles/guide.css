@@ -1,3 +1,30 @@
+/*
+ * Five sizes, for players who want more on their screen, or less. Everything is measured in --p, which is one pixel at M. The top
+ * of the page has a measure of its own (--h), so that the switch stays under the finger of somebody who tries them one by one,
+ * and so does the round button back to the top (--b), which has to stay easy to hit.
+ */
+.guide {
+  --p: 1px;
+  --h: 1px;
+  --b: 1px;
+}
+.guide[data-size='xs'] {
+  --p: 0.74px;
+}
+.guide[data-size='s'] {
+  --p: 0.87px;
+}
+.guide[data-size='l'] {
+  --p: 1.26px;
+  --b: 1.15px;
+}
+/* For a wall. It grows with the screen: three times as large as M in 4K, and six times in 8K. */
+.guide[data-size='xl'] {
+  --p: max(2.2px, 100vw / 1280);
+  --h: var(--p);
+  --b: var(--p);
+  --gutter: calc(16 * var(--p));
+}
 .guide {
   min-height: 100dvh;
   padding-top: var(--safe-top);
@@ -5,37 +32,41 @@
   overflow-anchor: none;
 }
 .guide > * {
-  max-width: 980px;
+  max-width: max(980px, 980 * var(--p));
   margin-inline: auto;
 }
 .guide__top {
   position: relative;
   overflow: hidden;
-  padding: 16px var(--gutter) 22px;
+  padding: calc(16 * var(--h)) var(--gutter) calc(22 * var(--h));
 }
 .guide__brand {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8 * var(--h));
+  font-size: calc(12 * var(--h));
 }
 .guide__brand .icon {
-  font-size: 26px;
+  font-size: calc(26 * var(--h));
   --line: 4.4;
 }
 .guide__top h1 {
   position: relative;
-  margin-top: 14px;
+  margin-top: calc(14 * var(--h));
   /* One line on every phone. */
-  font-size: clamp(34px, 11.6vw, 92px);
+  font-size: clamp(34px, 11.6vw, 92 * var(--h));
   white-space: nowrap;
   color: #dcdcd8;
 }
+.guide[data-size='xl'] h1 {
+  font-size: clamp(34px, (100vw - 2 * var(--gutter)) / 7.8, 92 * var(--h));
+}
 .guide__burst {
   position: absolute;
-  right: -40px;
-  top: -34px;
-  width: min(40vw, 240px);
+  right: calc(-40 * var(--h));
+  top: calc(-34 * var(--h));
+  width: min(40vw, 240 * var(--h));
   color: var(--pale);
   opacity: 0.4;
   animation: turn 120s linear infinite;
@@ -43,40 +74,71 @@
 .guide__intro {
   position: relative;
   max-width: 54ch;
-  margin-top: 14px;
-  font-size: 15.5px;
+  margin-top: calc(14 * var(--h));
+  font-size: calc(15.5 * var(--h));
   line-height: 1.42;
 }
 .guide__top .fine {
   position: relative;
-  margin-top: 7px;
+  margin-top: calc(7 * var(--h));
+  font-size: calc(13 * var(--h));
 }
 
+.guide__sizes {
+  position: relative;
+  display: grid;
+  grid-template-columns: max-content minmax(0, calc(330 * var(--h)));
+  align-items: center;
+  justify-content: start;
+  gap: calc(14 * var(--h));
+  margin-top: calc(16 * var(--h));
+}
+.guide__sizes > .micro {
+  font-size: calc(12 * var(--h));
+}
+.guide__sizes .segments span {
+  min-height: calc(44 * var(--h));
+  padding: calc(4 * var(--h));
+  font-size: calc(12.5 * var(--h));
+}
+
+/* How many fit next to each other depends on the size as well, so the parts of the page are measured in their own letters. */
+.pins,
+.guide__index,
+.guide__fold {
+  container: guide / inline-size;
+  font-size: calc(16 * var(--p));
+}
+:where(.pins, .guide__index, .guide__fold) .micro {
+  font-size: max(9px, 12 * var(--p));
+}
 /* One row for each character, on paper tinted by team. */
 .guide__index {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
-  padding-bottom: 34px;
+  gap: calc(24 * var(--p));
+  padding-bottom: calc(34 * var(--p));
 }
 .guide__index h2 {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  padding: 0 var(--gutter) 7px;
-  font-size: 25px;
+  column-gap: 0.3em;
+  padding: 0 var(--gutter) calc(7 * var(--p));
+  font-size: calc(25 * var(--p));
 }
 .guide__index h2 .numeral {
-  font-size: 22px;
+  font-size: calc(22 * var(--p));
 }
 .role {
-  scroll-margin-top: calc(var(--pins, 0px) + 6px);
+  scroll-margin-top: calc(var(--pins, 0px) + 6 * var(--p));
   --sheet: hsl(var(--paper, 70 5%) var(--shade));
   background: var(--sheet);
   color: #000;
 }
 .role + .role {
-  border-top: 1px solid rgb(0 0 0 / 0.55);
+  border-top: max(1px, var(--p)) solid rgb(0 0 0 / 0.55);
 }
 /* Inks a little deeper than elsewhere, so that small labels stay readable on the tinted paper. */
 .role[data-theme='day'] {
@@ -106,46 +168,46 @@
 .role__row {
   position: relative;
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  column-gap: 11px;
-  padding: 10px var(--gutter) 12px;
+  grid-template-columns: calc(40 * var(--p)) minmax(0, 1fr);
+  column-gap: calc(11 * var(--p));
+  padding: calc(10 * var(--p)) var(--gutter) calc(12 * var(--p));
   cursor: pointer;
 }
 .role__row > .icon {
   grid-row: 1 / span 2;
-  font-size: 40px;
+  font-size: calc(40 * var(--p));
   color: var(--team);
 }
 .role__who {
-  padding-right: 42px;
+  padding-right: calc(42 * var(--p));
 }
 .role__who .micro {
-  font-size: 10px;
+  font-size: max(8.5px, 10 * var(--p));
   color: var(--team);
 }
 .role__who h3 {
-  font-size: 23px;
+  font-size: calc(23 * var(--p));
   line-height: 1.05;
   font-weight: 600;
 }
 .role__who button {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8 * var(--p));
   text-align: left;
 }
 .role__who button .icon {
   flex: none;
-  margin-top: 3px;
-  font-size: 13px;
+  margin-top: calc(3 * var(--p));
+  font-size: calc(13 * var(--p));
   transition: rotate 0.25s;
 }
 .role__who button[aria-expanded='true'] .icon {
   rotate: 180deg;
 }
 .role__ability {
-  margin-top: 3px;
-  font-size: 14.5px;
+  margin-top: calc(3 * var(--p));
+  font-size: calc(14.5 * var(--p));
   line-height: 1.32;
 }
 /* Pinned, it is filled in. */
@@ -155,13 +217,13 @@
   right: calc(var(--gutter) - 12px);
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  font-size: 21px;
+  width: max(44px, 48 * var(--p));
+  height: max(44px, 48 * var(--p));
+  font-size: calc(21 * var(--p));
 }
 .role__pin .icon {
   box-sizing: content-box;
-  padding: 5px;
+  padding: calc(5 * var(--p));
   border-radius: 50%;
   --line: 6;
 }
@@ -171,40 +233,40 @@
 }
 .role__more {
   display: grid;
-  gap: 10px;
+  gap: calc(10 * var(--p));
   max-width: 66ch;
-  padding: 2px var(--gutter) 20px;
-  font-size: 15px;
+  padding: calc(2 * var(--p)) var(--gutter) calc(20 * var(--p));
+  font-size: calc(15 * var(--p));
   line-height: 1.44;
   animation: enter-up 0.35s var(--ease);
 }
 @keyframes enter-up {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(calc(14 * var(--p)));
   }
 }
 .role__wakes {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8 * var(--p));
 }
 .role__wakes .icon {
-  font-size: 19px;
+  font-size: calc(19 * var(--p));
 }
 .role__more section {
-  margin-top: 8px;
+  margin-top: calc(8 * var(--p));
 }
 .role__more h4 {
   margin: 0;
-  padding-bottom: 6px;
-  border-bottom: 1px solid rgb(0 0 0 / 0.4);
-  font-size: 21px;
+  padding-bottom: calc(6 * var(--p));
+  border-bottom: max(1px, var(--p)) solid rgb(0 0 0 / 0.4);
+  font-size: calc(21 * var(--p));
   font-weight: 600;
 }
 .role__more section > ul > li {
-  padding: 8px 0;
-  border-bottom: 1px solid rgb(0 0 0 / 0.18);
+  padding: calc(8 * var(--p)) 0;
+  border-bottom: max(1px, var(--p)) solid rgb(0 0 0 / 0.18);
 }
 .role[data-team='demon'] h4 {
   border-color: var(--hair);
@@ -214,10 +276,10 @@
 }
 .role__more .link {
   justify-self: start;
-  min-height: 44px;
+  min-height: max(40px, 44 * var(--p));
 }
 .role__more .link .icon {
-  font-size: 17px;
+  font-size: calc(17 * var(--p));
 }
 
 /* Always on top of the screen, and of anything else on it. There is no limit, so in the end they scroll by themselves. */
@@ -241,57 +303,58 @@
 .pins ul::after {
   content: '';
   display: block;
-  height: 2px;
+  height: max(2px, 2 * var(--p));
   background: #000;
 }
 .pins .role__row {
-  grid-template-columns: 32px minmax(0, 1fr);
-  padding-block: 7px 9px;
+  grid-template-columns: calc(32 * var(--p)) minmax(0, 1fr);
+  padding-block: calc(7 * var(--p)) calc(9 * var(--p));
 }
 .pins .role__row > .icon {
-  font-size: 32px;
+  font-size: calc(32 * var(--p));
 }
 .pins .role__who {
   display: flex;
   flex-direction: row-reverse;
   align-items: baseline;
   justify-content: flex-end;
-  gap: 8px;
+  gap: calc(8 * var(--p));
 }
 .pins .role__who h3 {
-  font-size: 20px;
+  font-size: calc(20 * var(--p));
   line-height: 1.12;
 }
 .pins .role__ability {
-  margin-top: 1px;
-  font-size: 14px;
+  margin-top: calc(1 * var(--p));
+  font-size: calc(14 * var(--p));
   line-height: 1.28;
 }
 /* Small enough to stay on the line with the name. */
 .pins .role__pin {
-  top: -7px;
+  top: calc(-7 * var(--p));
 }
 .pins .role__pin .icon {
-  padding: 4px;
-  font-size: 16px;
+  padding: calc(4 * var(--p));
+  font-size: calc(16 * var(--p));
 }
 .pins__bar {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: calc(12 * var(--p));
   padding: 0 var(--gutter);
+  font-size: max(10.5px, 12 * var(--p));
 }
 .pins__bar button {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-height: 40px;
+  gap: calc(9 * var(--p));
+  min-height: max(38px, 40 * var(--p));
 }
 .pins__bar button > .icon {
   flex: none;
-  font-size: 13px;
+  font-size: calc(13 * var(--p));
   rotate: 180deg;
   transition: rotate 0.25s;
 }
@@ -304,36 +367,36 @@
 .pins__faces {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 7px;
-  padding: 6px 0;
-  font-size: 23px;
+  gap: calc(4 * var(--p)) calc(7 * var(--p));
+  padding: calc(6 * var(--p)) 0;
+  font-size: calc(23 * var(--p));
 }
 
 /* A moment from a made-up game, at the end of the tips. */
 .example {
   display: grid;
-  gap: 14px;
+  gap: calc(14 * var(--p));
   max-width: 60ch;
 }
 .example__scene {
   display: grid;
-  gap: 14px;
+  gap: calc(14 * var(--p));
   align-content: start;
 }
 .example__seats {
-  --gap: 6px;
+  --gap: calc(6 * var(--p));
   isolation: isolate;
   display: flex;
   gap: var(--gap);
 }
 .example__seats li {
   position: relative;
-  flex: 0 1 72px;
+  flex: 0 1 calc(72 * var(--p));
   min-width: 0;
   display: grid;
   justify-items: center;
   align-content: start;
-  font-size: 13.5px;
+  font-size: calc(13.5 * var(--p));
   line-height: 1.15;
   text-align: center;
 }
@@ -341,35 +404,35 @@
 .example__seats[data-row] li + li::before {
   content: '';
   position: absolute;
-  top: 30px;
+  top: calc(30 * var(--p));
   right: 50%;
   z-index: -1;
   width: calc(100% + var(--gap));
-  height: 1px;
+  height: max(1px, 1 * var(--p));
   background: currentColor;
 }
 .example__oval {
   position: relative;
   display: grid;
   place-items: center;
-  width: min(48px, 100%);
+  width: min(48 * var(--p), 100%);
   aspect-ratio: 4 / 5;
-  margin-bottom: 6px;
-  border: 1px solid var(--team);
+  margin-bottom: calc(6 * var(--p));
+  border: max(1px, var(--p)) solid var(--team);
   border-radius: 50%;
   background: var(--sheet);
   color: var(--team);
-  font-size: 31px;
+  font-size: calc(31 * var(--p));
 }
 .example__seats b {
   font-weight: 600;
 }
 .example__seats small {
   color: var(--team);
-  font-size: 11.5px;
+  font-size: calc(11.5 * var(--p));
 }
 .example__seats [data-marked] .example__oval {
-  border-width: 3px;
+  border-width: max(3px, 3 * var(--p));
   background: color-mix(in srgb, var(--team) 20%, var(--sheet));
 }
 .example__seats [data-you] .example__oval {
@@ -383,7 +446,7 @@
   content: '';
   position: absolute;
   width: 100%;
-  height: 1.5px;
+  height: max(1.5px, 1.5 * var(--p));
   background: currentColor;
   rotate: -51deg;
 }
@@ -393,21 +456,21 @@
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: calc(22 * var(--p));
+  height: calc(22 * var(--p));
   border-radius: 50%;
-  font-size: 15px;
+  font-size: calc(15 * var(--p));
 }
 .example__badge {
-  right: -6px;
-  bottom: -2px;
+  right: calc(-6 * var(--p));
+  bottom: calc(-2 * var(--p));
   background: var(--fg);
   color: var(--bg);
 }
 .example__belief {
-  left: -9px;
-  top: -3px;
-  border: 1px solid var(--team);
+  left: calc(-9 * var(--p));
+  top: calc(-3 * var(--p));
+  border: max(1px, var(--p)) solid var(--team);
   background: var(--sheet);
   color: var(--team);
 }
@@ -415,8 +478,8 @@
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 6px 14px;
-  padding: 11px 14px 14px;
+  gap: calc(6 * var(--p)) calc(14 * var(--p));
+  padding: calc(11 * var(--p)) calc(14 * var(--p)) calc(14 * var(--p));
   background: #000;
   color: var(--pale);
 }
@@ -426,18 +489,18 @@
 }
 .example__sign {
   display: grid;
-  min-width: 40px;
+  min-width: calc(40 * var(--p));
   justify-items: center;
 }
 .example__sign .icon {
-  font-size: 44px;
+  font-size: calc(44 * var(--p));
 }
 .example__sign .numeral {
-  font-size: 46px;
+  font-size: calc(46 * var(--p));
   line-height: 1;
 }
 .example__card .caps {
-  font-size: 19px;
+  font-size: calc(19 * var(--p));
   line-height: 1.12;
 }
 .example__card b {
@@ -448,9 +511,9 @@
 }
 .example__story {
   display: grid;
-  gap: 10px;
+  gap: calc(10 * var(--p));
   align-content: start;
-  font-size: 16px;
+  font-size: calc(16 * var(--p));
   line-height: 1.45;
 }
 
@@ -458,35 +521,35 @@
 .guide__back {
   position: fixed;
   z-index: 5;
-  right: calc(12px + env(safe-area-inset-right, 0px));
-  bottom: calc(14px + var(--safe-bottom));
+  right: calc(12 * var(--b) + env(safe-area-inset-right, 0px));
+  bottom: calc(14 * var(--b) + var(--safe-bottom));
   display: grid;
   place-items: center;
-  width: 50px;
-  height: 50px;
-  border: 1px solid var(--pale);
+  width: calc(50 * var(--b));
+  height: calc(50 * var(--b));
+  border: max(1px, var(--b)) solid var(--pale);
   border-radius: 50%;
   background: #000;
   color: var(--pale);
-  font-size: 24px;
+  font-size: calc(24 * var(--b));
   animation: enter-up 0.35s var(--ease);
 }
 
 /* The rest of what players may want to look up. */
 .guide > .guide__fold {
   width: calc(100% - 2 * var(--gutter));
-  max-width: calc(980px - 2 * var(--gutter));
-  border-top: 1px solid var(--hair);
+  max-width: calc(max(980px, 980 * var(--p)) - 2 * var(--gutter));
+  border-top: max(1px, var(--p)) solid var(--hair);
 }
 .guide__fold[open] {
-  padding-bottom: 26px;
+  padding-bottom: calc(26 * var(--p));
 }
 .guide__fold summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 58px;
-  font-size: 25px;
+  min-height: max(46px, 58 * var(--p));
+  font-size: calc(25 * var(--p));
   cursor: pointer;
   list-style: none;
 }
@@ -494,7 +557,7 @@
   display: none;
 }
 .guide__fold summary .icon {
-  font-size: 16px;
+  font-size: calc(16 * var(--p));
   transition: rotate 0.25s;
 }
 .guide__fold[open] summary .icon {
@@ -502,16 +565,16 @@
 }
 .guide__fold dl > div {
   display: grid;
-  grid-template-columns: 118px 1fr;
-  gap: 14px;
-  padding: 13px 0;
-  border-top: 1px solid var(--hair);
+  grid-template-columns: calc(118 * var(--p)) 1fr;
+  gap: calc(14 * var(--p));
+  padding: calc(13 * var(--p)) 0;
+  border-top: max(1px, var(--p)) solid var(--hair);
 }
 .guide__fold dt {
-  font-size: 20px;
+  font-size: calc(20 * var(--p));
 }
 .guide__fold dd {
-  font-size: 15.5px;
+  font-size: calc(15.5 * var(--p));
   line-height: 1.42;
 }
 .guide__fold table {
@@ -520,8 +583,8 @@
 }
 .guide__fold th,
 .guide__fold td {
-  padding: 8px 2px 7px;
-  border-bottom: 1px solid var(--hair);
+  padding: calc(8 * var(--p)) calc(2 * var(--p)) calc(7 * var(--p));
+  border-bottom: max(1px, var(--p)) solid var(--hair);
   font-weight: 500;
   text-align: right;
 }
@@ -529,25 +592,25 @@
   text-align: left;
 }
 .guide__fold thead th {
-  font-size: 10px;
+  font-size: max(8.5px, 10 * var(--p));
   color: var(--dim);
 }
 .guide__fold tbody th {
-  font: 900 21px/1 var(--serif);
+  font: 900 calc(21 * var(--p))/1 var(--serif);
   font-stretch: 62.5%;
 }
 .guide__fold td {
-  font-size: 15px;
+  font-size: calc(15 * var(--p));
 }
 .guide__fine {
-  margin-top: 12px;
-  font-size: 14px;
+  margin-top: calc(12 * var(--p));
+  font-size: calc(14 * var(--p));
   color: var(--dim);
 }
 .guide__nights {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 18px;
+  gap: calc(18 * var(--p));
 }
 .guide__nights h3 {
   color: var(--accent);
@@ -555,41 +618,140 @@
 .guide__nights li {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--hair);
-  font-size: 14.5px;
+  gap: calc(9 * var(--p));
+  padding: calc(7 * var(--p)) 0;
+  border-bottom: max(1px, var(--p)) solid var(--hair);
+  font-size: calc(14.5 * var(--p));
 }
 .guide__nights .icon {
-  font-size: 23px;
+  font-size: calc(23 * var(--p));
 }
 .guide__foot {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: calc(14 * var(--p));
   /* Clear of the button back to the top. */
-  padding: 24px calc(var(--gutter) + 58px) calc(28px + var(--safe-bottom)) var(--gutter);
-  font-size: 12px;
+  padding: calc(24 * var(--p)) min(var(--gutter) + 58 * var(--p), 24vw) calc(28 * var(--p) + var(--safe-bottom)) var(--gutter);
+  font-size: calc(12 * var(--p));
   line-height: 1.4;
   color: var(--dim);
 }
 .guide__foot .icon {
-  font-size: 40px;
+  font-size: calc(40 * var(--p));
   color: var(--fg);
   --line: 4;
 }
-@media (min-width: 700px) {
+/* Smaller: the type moves next to the name, as it does in a pinned row. */
+:where(.guide:is([data-size='s'], [data-size='xs'])) .role__who {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: calc(8 * var(--p));
+}
+/* The text begins higher up now, so the pin does as well. */
+:where(.guide[data-size='s']) .role__pin {
+  top: calc(-4 * var(--p));
+}
+/* Smallest: the name is the first word of the text, as in a dictionary. That leaves two lines for most characters. */
+@container guide (max-width: 43.74em) {
+  :where(.guide[data-size='xs']) :is(.role__row, .pins .role__row) {
+    display: block;
+    min-height: calc(33 * var(--p) + 11px);
+    padding: 5px 42px 6px calc(var(--gutter) + 35 * var(--p));
+  }
+  :where(.guide[data-size='xs']) :is(.role__row, .pins .role__row) > .icon {
+    position: absolute;
+    left: calc(var(--gutter) - 3 * var(--p));
+    top: 6px;
+    font-size: calc(33 * var(--p));
+  }
+  :where(.guide[data-size='xs']) :is(.role__who, .pins .role__who, .role__who h3, .role__ability) {
+    display: inline;
+    padding: 0;
+  }
+  :where(.guide[data-size='xs']) :is(.role__who .micro, .pins .role__who .micro) {
+    display: none;
+  }
+  :where(.guide[data-size='xs']) :is(.role__who h3, .pins .role__who h3) {
+    font-size: calc(20.5 * var(--p));
+    line-height: 1;
+  }
+  :where(.guide[data-size='xs']) .role__who h3 button {
+    margin-right: 0.35em;
+  }
+  :where(.guide[data-size='xs']) .role__who h3 button .icon {
+    display: none;
+  }
+  :where(.guide[data-size='xs']) :is(.role__ability, .pins .role__ability) {
+    font-size: calc(14.8 * var(--p));
+    line-height: 1.3;
+  }
+  :where(.guide[data-size='xs']) :is(.role__pin, .pins .role__pin) {
+    top: 0;
+    height: 100%;
+  }
+}
+/* Too large for two columns, so the drawing stands above the text. */
+@container guide (max-width: 17em) {
   .role__row,
   .pins .role__row {
-    grid-template-columns: 46px 172px minmax(0, 1fr) 40px;
-    column-gap: 18px;
-    align-items: center;
-    padding-block: 10px;
+    grid-template-columns: minmax(0, 1fr);
   }
   .role__row > .icon,
   .pins .role__row > .icon {
     grid-row: auto;
-    font-size: 46px;
+  }
+  .role__who,
+  .pins .role__who {
+    display: block;
+    padding-right: 0;
+  }
+  .role__who h3,
+  .role__more,
+  .guide__fold :is(dt, dd, p) {
+    overflow-wrap: anywhere;
+  }
+  .role__more,
+  .example,
+  .example__scene,
+  .example__card,
+  .guide__fold dl > div,
+  .guide__nights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .role__more .micro {
+    white-space: normal;
+  }
+  .example__sign {
+    justify-items: start;
+  }
+  /* A row of players and a table with numbers only make sense side by side. */
+  .example__seats li {
+    font-size: min(13.5 * var(--p), 3.4cqw);
+  }
+  .example__seats small {
+    font-size: min(11.5 * var(--p), 2.9cqw);
+  }
+  .example__oval {
+    font-size: min(31 * var(--p), 8cqw);
+  }
+  .guide__fold :is(td, thead th) {
+    font-size: min(10 * var(--p), 3.6cqw);
+  }
+}
+@container guide (min-width: 43.75em) {
+  .role__row,
+  .pins .role__row {
+    grid-template-columns: calc(46 * var(--p)) calc(172 * var(--p)) minmax(0, 1fr) calc(40 * var(--p));
+    column-gap: calc(18 * var(--p));
+    align-items: center;
+    padding-block: calc(10 * var(--p));
+  }
+  .role__row > .icon,
+  .pins .role__row > .icon {
+    grid-row: auto;
+    font-size: calc(46 * var(--p));
   }
   .role__who,
   .pins .role__who {
@@ -598,12 +760,12 @@
   }
   .role__who h3,
   .pins .role__who h3 {
-    font-size: 24px;
+    font-size: calc(24 * var(--p));
   }
   .role__ability,
   .pins .role__ability {
     margin-top: 0;
-    font-size: 15.5px;
+    font-size: calc(15.5 * var(--p));
     line-height: 1.36;
   }
   .role__pin,
@@ -612,14 +774,14 @@
     translate: 0 -50%;
   }
   .pins .role__pin .icon {
-    padding: 5px;
-    font-size: 21px;
+    padding: calc(5 * var(--p));
+    font-size: calc(21 * var(--p));
   }
   .role__more {
     grid-template-columns: 1fr 1fr;
-    gap: 12px 34px;
+    gap: calc(12 * var(--p)) calc(34 * var(--p));
     max-width: none;
-    padding: 4px var(--gutter) 24px calc(var(--gutter) + 64px);
+    padding: calc(4 * var(--p)) var(--gutter) calc(24 * var(--p)) calc(var(--gutter) + 64 * var(--p));
   }
   .role__more > p,
   .role__more > .example,
@@ -628,11 +790,25 @@
   }
   .example {
     grid-template-columns: 1fr 1fr;
-    gap: 14px 30px;
+    gap: calc(14 * var(--p)) calc(30 * var(--p));
     max-width: none;
   }
   .example h4 {
     grid-column: 1 / -1;
+  }
+}
+/* Smallest, side by side: one line for most characters. */
+@container guide (min-width: 43.75em) {
+  :where(.guide[data-size='xs']) :is(.role__row, .pins .role__row) {
+    grid-template-columns: calc(32 * var(--p)) calc(164 * var(--p)) minmax(0, 1fr) calc(36 * var(--p));
+    column-gap: calc(12 * var(--p));
+    padding-block: calc(6 * var(--p));
+  }
+  :where(.guide[data-size='xs']) :is(.role__row, .pins .role__row) > .icon {
+    font-size: calc(32 * var(--p));
+  }
+  :where(.guide[data-size='xs']) :is(.role__who .micro, .pins .role__who .micro) {
+    display: none;
   }
 }
 @media print {

@@ -123,9 +123,13 @@ The QR code opens a page with every character in one row each: icon, type, name 
 
 Below the characters, **Status** explains what being poisoned or drunk means: what stops working, for how long, and how to notice it. Each of the two is listed only if a character in the guide can cause it, says what it means with these characters, and is linked from them.
 
+There are five sizes for icons and text, so that players can have more on their screen, or less. On a phone, **XS** shows twice as many characters at once as **M**, which is where everyone starts. **XL** is not meant for phones: it fills a 4K or 8K screen on the wall.
+
+![The same guide in XS, M and L](docs/sizes.jpg)
+
 Players can pin the characters and statuses they want to keep track of. Pins stay on top of the screen with their ability, however far the page is scrolled. There is no limit, even if they cover the whole screen, and a tap folds them away for a moment.
 
-Switch characters or tips off and the code changes to match. The settings live inside the link, and pins stay on the player's own phone for the evening.
+Switch characters or tips off and the code changes to match. The settings live inside the link. Pins stay on the player's own phone for the evening, and the size for good.
 
 ## Running it locally
 
