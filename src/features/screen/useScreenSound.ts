@@ -35,12 +35,32 @@ function announcement(state: PublicState): string | null {
   }
 }
 
+/** Whether the game on the screen is under way. Everything not in here says nothing about that. */
+const UNDER_WAY: Partial<Record<PublicScene, boolean>> = {
+  night: true,
+  card: true,
+  wake: true,
+  news: true,
+  day: true,
+  vote: true,
+  execution: true,
+  question: true,
+  ongoing: true,
+  lobby: false,
+  join: false,
+  over: false,
+};
+
+/** Whether there is an ending to come. The storyteller may leave a finished game and come back to it, and then nobody has won again. */
+export const endingAhead = (before: boolean, { scene, practice }: Pick<PublicState, 'scene' | 'practice'>): boolean => (practice ? before : (UNDER_WAY[scene] ?? before));
+
 /** How long an announcement waits for the sound that opens its scene, in milliseconds. */
 const SPEAK_AFTER: Partial<Record<PublicScene, number>> = { wake: 2600, question: 300, ongoing: 900 };
 
 /** Plays the music, the cues and the spoken lines that belong to each change in the public picture. */
 export function useScreenSound(state: PublicState | null): void {
   const before = useRef<PublicState | null>(null);
+  const ahead = useRef(true);
   const speaking = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
@@ -59,6 +79,8 @@ export function useScreenSound(state: PublicState | null): void {
     jukebox.play(link ? null : piece, volume);
     videos.play(link ? piece : null, volume, retry);
 
+    const expected = ahead.current;
+    ahead.current = endingAhead(ahead.current, state);
     // The first picture after joining is not news.
     if (!last) return;
     if (state.scene !== last.scene) {
@@ -66,6 +88,7 @@ export function useScreenSound(state: PublicState | null): void {
       clearTimeout(speaking.current);
       // Nothing in a tutorial or a practice night is news, and neither is coming back from one.
       if (state.practice || last.practice || last.scene === 'lesson') return;
+      if (state.scene === 'over' && !expected) return;
       if (state.scene === 'night' && last.scene !== 'card') jukebox.cue('nightfall');
       else if (state.scene === 'wake') jukebox.cue('wake');
       else if (state.scene === 'news') jukebox.cue(state.news.length > 0 ? 'toll' : 'quiet');

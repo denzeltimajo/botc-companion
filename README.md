@@ -56,6 +56,7 @@ If you have played a few games and now want to run one, the app takes you throug
 - **The Butler's vote.** Every count has a private box for special votes. It says who the Butler is, who their master is, and what to do if only one of the two votes. If you count by names, it tells you when that happens, and **+1** raises the count by one: the table sees the higher number, but not whose vote it is. The box is there even if there is no Butler, so it gives nothing away.
 - **A timer for the day.** One, three or five minutes, or any time of your own, which is one tap away from then on. It runs on the public screen as well, rings when the time is up, and ends at nightfall.
 - **Undo** for everything.
+- When a game has ended, **Play again** waits for six seconds, so that nobody takes the characters off the public screen by accident. If it happens anyway, **Back to the last game** brings everything back.
 
 ### Teaching the game
 

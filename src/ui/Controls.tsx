@@ -3,16 +3,25 @@ import { ignoreLift, useHeld, useHoldToConfirm } from '../app/hooks';
 import { Icon, type IconName } from './Icon';
 
 /** The one main action of a view. */
-export function Cta(props: { children: ReactNode; onClick: () => void; disabled?: boolean; icon?: IconName; quiet?: boolean; className?: string }) {
+export function Cta(props: {
+  children: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  /** Seconds until it can be used. They count down where the drawing will be. */
+  wait?: number;
+  icon?: IconName;
+  quiet?: boolean;
+  className?: string;
+}) {
   return (
     <button
       type="button"
       className={`cta caps ${props.quiet ? 'cta--quiet' : ''} ${props.className ?? ''}`}
       onClick={props.onClick}
-      disabled={props.disabled}
+      disabled={props.disabled || Boolean(props.wait)}
     >
       <span>{props.children}</span>
-      <Icon name={props.icon ?? 'arrow'} />
+      {props.wait ? <span className="cta__wait">{props.wait}</span> : <Icon name={props.icon ?? 'arrow'} />}
     </button>
   );
 }

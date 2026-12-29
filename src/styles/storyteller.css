@@ -1437,6 +1437,10 @@ button.corner--tr {
   padding: 4px 0 14px;
   background: var(--bg);
 }
+/* As much as two buttons take at the bottom, and what fades out above them. */
+.wayback {
+  scroll-margin-bottom: 176px;
+}
 /* Stays in reach while a long panel scrolls behind it. */
 .cta--stay {
   position: sticky;

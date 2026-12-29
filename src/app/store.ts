@@ -1,7 +1,7 @@
 import { produce, setAutoFreeze } from 'immer';
 import { useSyncExternalStore } from 'react';
 import type { ShowCard } from '../game/cards';
-import { createGame, followList, keepTold } from '../game/game';
+import { createGame, followList, keepTold, rematch } from '../game/game';
 import type { GuideConfig } from '../game/guideLink';
 import { savedMusic, savedVolumes } from '../game/music';
 import { DEFAULT_PRESET, OFFICIAL, catchUp, freeName, guideName, inOrder, isOfficial, sameRoles, type Preset } from '../game/presets';
@@ -118,9 +118,57 @@ export function undo(): void {
   saveSoon();
 }
 
-/** Replaces the whole game, for example to start again. */
-export function replaceGame(game: Game): void {
-  gameStore.set({ game, past: [] });
+// The next game ---------------------------------------------------------------------------------
+
+/** A game that has made way for the next one. It is put away, not thrown away, because that may have been an accident. */
+interface Before extends GameState {
+  /** The game that has taken its place. */
+  next: string;
+}
+
+const BEFORE_KEY = 'belfry.before';
+const isBefore = (value: unknown): value is { game: Game; next: string } => isObject(value) && isGame(value.game) && typeof value.next === 'string';
+
+function loadBefore(): Before | null {
+  const saved = read(BEFORE_KEY, isBefore);
+  return saved && { game: { ...createGame(), ...saved.game }, past: [], next: saved.next };
+}
+
+export const beforeStore = createStore<Before | null>(loadBefore());
+
+/** What had been prepared for the next game when the storyteller went back to the one before. That may have been an accident, too. */
+let prepared: { after: Game; next: GameState } | null = null;
+
+/** The same people play again. */
+export function playAgain(): void {
+  const now = gameStore.get();
+  const next = prepared?.after === now.game ? prepared.next : { game: rematch(now.game), past: [] };
+  prepared = null;
+  beforeStore.set({ ...now, next: next.game.id });
+  write(BEFORE_KEY, { game: now.game, next: next.game.id });
+  gameStore.set(next);
+  saveSoon();
+}
+
+/** The game before this one, as long as nobody has been able to look at a new character. */
+export const gameBefore = (game: Game, before: Before | null): Game | null => (before?.next === game.id && game.stage === 'setup' && !game.mayLook ? before.game : null);
+
+/** Back to the game before this one, exactly as it was. */
+export function goBack(): void {
+  const now = gameStore.get();
+  const before = beforeStore.get();
+  if (!before || !gameBefore(now.game, before)) return;
+  prepared = { after: before.game, next: now };
+  gameStore.set({ game: before.game, past: before.past });
+  saveSoon();
+}
+
+/** Other people, another table. */
+export function clearTable(): void {
+  prepared = null;
+  beforeStore.set(null);
+  write(BEFORE_KEY, null);
+  gameStore.set({ game: createGame(), past: [] });
   saveSoon();
 }
 

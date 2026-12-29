@@ -26,6 +26,19 @@ export const openStore = createStore(false);
 /** The list of who wakes tonight is open. */
 export const tonightStore = createStore(false);
 
+/**
+ * When the game on this phone has ended, or has come back after it had ended, by `performance.now()`. For a moment nothing may
+ * put it away then, because the button for that is right where the last tap was.
+ */
+export const endedStore = createStore(-Infinity);
+
+let shown = gameStore.get().game;
+gameStore.subscribe(() => {
+  const { game } = gameStore.get();
+  if (game.stage === 'over' && (shown.stage !== 'over' || shown.id !== game.id)) endedStore.set(performance.now());
+  shown = game;
+});
+
 // The players' guide ----------------------------------------------------------------------------
 
 const currentGuideUrl = (): string => guideUrl(guideConfig(), location);

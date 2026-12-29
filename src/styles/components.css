@@ -94,6 +94,14 @@
   color: var(--faint);
   box-shadow: inset 0 0 0 1px var(--hair);
 }
+/* As wide as the drawing that comes after it. */
+.cta__wait {
+  flex: none;
+  width: 32px;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
 .cta--quiet {
   background: transparent;
   color: var(--fg);

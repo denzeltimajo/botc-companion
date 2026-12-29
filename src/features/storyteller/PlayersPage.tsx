@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { act, gameStore, replaceGame, setSettings, useGame, useSettings } from '../../app/store';
-import { MAX_SEATS, addNames, addSeat, createGame, moveSeat, rematch, removeSeat, setSeatKind, shuffleSeats } from '../../game/game';
+import { act, clearTable, playAgain, setSettings, useGame, useSettings } from '../../app/store';
+import { MAX_SEATS, addNames, addSeat, moveSeat, removeSeat, setSeatKind, shuffleSeats } from '../../game/game';
 import { secureRng } from '../../game/random';
 import { seatById } from '../../game/seating';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../../game/setup';
@@ -11,6 +11,7 @@ import { SeatRing } from '../../ui/SeatRing';
 import { PageTitle } from './PageTitle';
 import { tabStore } from './session';
 import { openHosting, openTutorials } from './Tutorials';
+import { WayBack } from './WayBack';
 
 const ROW = 56;
 
@@ -40,6 +41,7 @@ export function PlayersPage() {
           Tutorials
         </Pill>
       </PageTitle>
+      <WayBack />
 
       {seats.length === 0 && !toured && (
         <section className="offer" aria-label="First time?">
@@ -137,14 +139,14 @@ export function PlayersPage() {
           {stage !== 'setup' && (
             <HoldButton
               onDone={() => {
-                replaceGame(rematch(gameStore.get().game));
+                playAgain();
                 tabStore.set('characters');
               }}
             >
               Hold for a new game, same seats
             </HoldButton>
           )}
-          <HoldButton onDone={() => replaceGame(createGame())}>Hold to clear the table</HoldButton>
+          <HoldButton onDone={clearTable}>Hold to clear the table</HoldButton>
         </section>
       )}
 

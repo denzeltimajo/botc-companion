@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { act, drawPool, enabledRoles, gameStore, replaceGame, setControls, undo, useGame, usePracticing, useSettings } from '../../app/store';
-import { useHeld } from '../../app/hooks';
+import { act, drawPool, enabledRoles, gameStore, playAgain, setControls, undo, useGame, usePracticing, useSettings } from '../../app/store';
+import { useCountdown, useHeld } from '../../app/hooks';
 import { hasNominated, onTheBlock, tallyOf, votesNeeded, votesToBlock, wasNominated } from '../../game/day';
-import { currentStep, dealBag, dealRest, rematch, startNight } from '../../game/game';
+import { currentStep, dealBag, dealRest, startNight } from '../../game/game';
 import { choiceOf, decisionOf, nightSteps, progress, showsTwo } from '../../game/night';
 import { secureRng } from '../../game/random';
 import { isDemon } from '../../game/roles';
@@ -23,7 +23,8 @@ import { NightDock } from './NightDock';
 import { PassAround } from './PassAround';
 import { leavePractice } from './practice';
 import { SeatSheet } from './SeatSheet';
-import { editAnswer, linkStore, openStore, pickTargets, tabStore, tonightStore } from './session';
+import { editAnswer, endedStore, linkStore, openStore, pickTargets, tabStore, tonightStore } from './session';
+import { WayBack } from './WayBack';
 
 export function GrimoirePage() {
   const game = useGame((g) => g);
@@ -290,7 +291,12 @@ function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJo
       Who gets what
     </Pill>
   );
-  const onlyWho = <div className="actions">{who}</div>;
+  const onlyWho = (
+    <div className="actions">
+      {who}
+      <WayBack small />
+    </div>
+  );
   if (!dealt)
     return (
       <div className="dock__panel">
@@ -390,6 +396,7 @@ function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJo
         <div className="actions">
           {who}
           {again}
+          <WayBack small />
         </div>
         <Cta className="cta--stay" icon="eye" onClick={onChoose}>
           See <em>your choices</em>
@@ -471,8 +478,16 @@ function SetupDock(props: { game: Game; dealt: boolean; onPass: () => void; onJo
   );
 }
 
+/**
+ * Whoever has just tapped to end the game may still be tapping. Two things down here would take everybody's character off the
+ * public screen: the next game, which can wait, and the switch, which only has to outlast a second tap.
+ */
+const LOCKED_MS = 6000;
+const DOUBLE_TAP_S = 2;
+
 function OverDock({ game }: { game: Game }) {
   const reveal = useSettings((s) => s.controls.reveal);
+  const wait = useCountdown(endedStore.use((at) => at) + LOCKED_MS);
   const practicing = usePracticing();
   const result = (
     <>
@@ -494,13 +509,14 @@ function OverDock({ game }: { game: Game }) {
   return (
     <div className="dock__panel">
       {result}
-      <Switch checked={reveal} onChange={(on) => setControls({ reveal: on })}>
+      <Switch checked={reveal} disabled={wait > LOCKED_MS / 1000 - DOUBLE_TAP_S} onChange={(on) => setControls({ reveal: on })}>
         Show every character on the public screen
       </Switch>
       <Cta
         icon="turn"
+        wait={wait}
         onClick={() => {
-          replaceGame(rematch(game));
+          playAgain();
           tabStore.set('characters');
         }}
       >

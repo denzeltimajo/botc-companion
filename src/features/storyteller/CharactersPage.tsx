@@ -13,6 +13,7 @@ import { AssignSheet } from './AssignSheet';
 import { PageTitle } from './PageTitle';
 import { PresetBar } from './Presets';
 import { openStore, tabStore } from './session';
+import { WayBack } from './WayBack';
 
 /**
  * Before the game: which characters are in it. Two separate things are decided here, with a control each.
@@ -67,6 +68,7 @@ export function CharactersPage() {
       <PageTitle lines={['Pick the', 'characters']} note={`Step 1 of 4 · ${count > 0 ? `${cast.length} of ${count} picked` : 'no players yet'}`}>
         <IconButton icon="undo" caption="Undo" label={lastChange ? `Undo: ${lastChange}` : 'Nothing to undo'} disabled={!lastChange} onClick={undo} />
       </PageTitle>
+      <WayBack />
       <PresetBar />
       <p>
         Tap the characters you want in this game, or let the button below pick them for you. The <Icon name="dice" label="dice" className="inline-icon" /> on a character

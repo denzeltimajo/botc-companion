@@ -173,6 +173,19 @@ export function useReady(ms: number): boolean {
   return ready;
 }
 
+/** Whole seconds until then, counting down to 0, by `performance.now()`, which nobody can set. For a button that has to wait. */
+export function useCountdown(until: number): number {
+  const [, next] = useState(0);
+  const left = Math.max(0, until - performance.now());
+  // After every render, because every one of them has looked at the clock.
+  useEffect(() => {
+    if (left === 0) return;
+    const timer = setTimeout(() => next((n) => n + 1), left % 1000 || 1000);
+    return () => clearTimeout(timer);
+  });
+  return Math.ceil(left / 1000);
+}
+
 /** Re-renders on an interval while `active`, for clocks. */
 export function useNow(active: boolean, ms = 250): number {
   const [now, setNow] = useState(() => Date.now());
