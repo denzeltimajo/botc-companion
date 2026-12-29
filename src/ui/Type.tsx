@@ -59,21 +59,6 @@ export function Cut({ text, cuts: wanted, className }: { text: string; cuts: Cut
   );
 }
 
-/** Rays around a point. Alternating lengths keep it from looking like a loading spinner. */
-export function Burst({ rays = 26, className, inner = 3 }: { rays?: number; className?: string; inner?: number }) {
-  const lines = Array.from({ length: rays }, (_, i) => {
-    const angle = (i / rays) * Math.PI * 2;
-    const reach = i % 2 === 0 ? 49 : 45;
-    const point = (r: number) => `${(50 + Math.sin(angle) * r).toFixed(2)} ${(50 - Math.cos(angle) * r).toFixed(2)}`;
-    return `M${point(inner)}L${point(reach)}`;
-  }).join('');
-  return (
-    <svg viewBox="0 0 100 100" className={`burst ${className ?? ''}`} aria-hidden="true">
-      <path d={lines} />
-    </svg>
-  );
-}
-
 export function Marquee({ items, className }: { items: string[]; className?: string }) {
   const run = items.map((item) => `${item}  /  `).join('').repeat(Math.max(2, Math.ceil(14 / items.length)));
   return (

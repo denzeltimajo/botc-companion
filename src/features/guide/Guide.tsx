@@ -8,7 +8,7 @@ import { isStatus, statusesWith } from '../../game/statuses';
 import { TB_IDS, type RoleId } from '../../game/types';
 import { Pill, Segments } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
-import { Burst } from '../../ui/Type';
+import { Lava } from '../../ui/Lava';
 import { Pins } from './Pins';
 import { Row } from './Row';
 import { SIZES, useGuideSize } from './useGuideSize';
@@ -97,7 +97,7 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
       <Pins ids={pins.filter(inGuide)} listed={listed} onUnpin={togglePin} onClear={clear} onShow={show} />
 
       <header className="guide__top" ref={top}>
-        <Burst className="guide__burst" rays={26} />
+        <Lava className="guide__lava" />
         <p className="micro guide__brand">
           <Icon name="bell" /> {title}
         </p>

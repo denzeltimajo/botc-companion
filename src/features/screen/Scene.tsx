@@ -5,7 +5,8 @@ import { Icon, type IconName } from '../../ui/Icon';
 import { GrimoireSpot, PlayerCard, fitName, fitWhole, linesUnder, type CardSeat } from '../../ui/PlayerCard';
 import { QrCode } from '../../ui/QrCode';
 import { SeatRing, roomFor } from '../../ui/SeatRing';
-import { Burst, Cut, Marquee } from '../../ui/Type';
+import { Lava } from '../../ui/Lava';
+import { Cut, Marquee } from '../../ui/Type';
 import { formatTime } from '../../game/time';
 import { LessonShow } from '../lesson/LessonShow';
 
@@ -30,7 +31,7 @@ export function Scene({ state }: { state: PublicState }) {
     case 'message':
       return (
         <div className="scene scene--words" key="message">
-          <Burst className="scene__burst" rays={30} />
+          <Lava className="scene__lava" />
           <p className="display">{state.message || 'Back soon'}</p>
         </div>
       );
@@ -62,7 +63,7 @@ export function Scene({ state }: { state: PublicState }) {
     case 'wake':
       return (
         <div className="scene scene--wake" key="wake">
-          <Burst className="scene__burst" rays={36} />
+          <Lava className="scene__lava" />
           <p className="display">
             {/* On the big screen a hairline or a sliced letter looks like a fault, so the cut runs unseen between the words. */}
             <Cut text="Wake up" cuts={[{ at: 68, lean: -1.6, slip: -0.06, line: false }]} />
@@ -75,14 +76,14 @@ export function Scene({ state }: { state: PublicState }) {
     case 'question':
       return (
         <div className="scene scene--question" key="question">
-          <Burst className="scene__burst" rays={36} />
+          <Lava className="scene__lava" />
           <p className="display">Is it over?</p>
         </div>
       );
     case 'ongoing':
       return (
         <div className="scene scene--ongoing" key="ongoing">
-          <Burst className="scene__burst" rays={36} />
+          <Lava className="scene__lava" />
           {state.suspense ? (
             <>
               <p className="display">Not yet</p>

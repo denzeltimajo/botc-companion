@@ -2,13 +2,13 @@
 
 .join-page {
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: 18px;
   min-height: 100dvh;
-  max-width: 640px;
-  margin-inline: auto;
-  padding: calc(18px + var(--safe-top)) var(--gutter) calc(22px + var(--safe-bottom));
+  /* A column in the middle of a tablet. What is behind it fills all of the tablet. */
+  padding: calc(18px + var(--safe-top)) max(var(--gutter), (100% - 640px) / 2 + var(--gutter)) calc(22px + var(--safe-bottom));
   overflow: hidden;
   font-size: 17px;
   line-height: 1.4;
@@ -43,15 +43,9 @@
 .join-page__title > span:last-child {
   padding-left: 0.5em;
 }
-.join-page__burst {
-  position: absolute;
-  z-index: 0;
-  right: -70px;
-  top: 10px;
-  width: min(66vw, 380px);
+.join-page__lava {
   color: var(--pale);
-  opacity: 0.5;
-  animation: turn 120s linear infinite;
+  opacity: 0.13;
 }
 .join-page__names {
   display: grid;

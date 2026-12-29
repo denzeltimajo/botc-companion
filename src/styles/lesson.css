@@ -7,6 +7,7 @@
 .lesson {
   position: absolute;
   inset: 0;
+  isolation: isolate;
   container: lesson / size;
   overflow: hidden;
   background: var(--bg);
@@ -427,15 +428,9 @@ button.who[aria-pressed='true'] .who__oval {
   align-items: center;
   gap: calc(var(--s) * 4);
 }
-.meet__burst {
-  position: absolute;
-  left: 25cqw;
-  top: 50cqh;
-  width: calc(var(--s) * 64);
-  translate: -50% -50%;
+.meet__lava {
   color: var(--team);
-  opacity: 0.28;
-  animation: turn 90s linear infinite;
+  opacity: 0.2;
 }
 .meet__icon {
   position: relative;
@@ -490,11 +485,6 @@ button.who[aria-pressed='true'] .who__oval {
   .lesson--meet .lesson__stage {
     grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   }
-  .meet__burst {
-    left: 50cqw;
-    top: 34cqh;
-    width: calc(var(--s) * 62);
-  }
   .meet__icon {
     font-size: calc(var(--s) * 36);
   }
@@ -525,14 +515,8 @@ button.who[aria-pressed='true'] .who__oval {
   gap: calc(var(--s) * 3.4);
   animation: words-in 0.4s var(--ease) both;
 }
-.pic__burst {
-  position: absolute;
-  left: 50%;
-  top: 40%;
-  width: calc(var(--s) * 78);
-  translate: -50% -50%;
-  opacity: 0.2;
-  animation: turn 120s linear infinite;
+.lesson__lava {
+  opacity: 0.14;
 }
 .trio {
   position: relative;

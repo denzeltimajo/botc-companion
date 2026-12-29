@@ -5,7 +5,8 @@ import { PlayerLink, type JoinSnapshot } from '../../net/playerLink';
 import { Cta, Pill } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { fitName } from '../../ui/PlayerCard';
-import { Burst, Cut } from '../../ui/Type';
+import { Lava } from '../../ui/Lava';
+import { Cut } from '../../ui/Type';
 import { Guide } from '../guide/Guide';
 import { CharacterScreen } from './CharacterScreen';
 
@@ -123,7 +124,7 @@ const Title = ({ lines }: { lines: [string, string] }) => (
 function Notice({ lines, children, action, online }: { lines: [string, string]; children: ReactNode; action?: ReactNode; online?: boolean }) {
   return (
     <Frame {...(online === undefined ? {} : { online })}>
-      <Burst className="join-page__burst" rays={26} />
+      <Lava className="join-page__lava" />
       <Title lines={lines} />
       <p role="status">{children}</p>
       {action && <div className="join-page__foot">{action}</div>}
@@ -170,7 +171,7 @@ function Confirm(props: { you: NonNullable<PlayerView['you']>; asking: boolean; 
   const { you } = props;
   return (
     <Frame online={props.online}>
-      <Burst className="join-page__burst" rays={26} />
+      <Lava className="join-page__lava" />
       <p className="caps join-page__lead">
         {you.kept ? (
           <>

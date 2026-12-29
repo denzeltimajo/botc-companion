@@ -211,6 +211,7 @@
 .joinup {
   position: absolute;
   inset: 0;
+  isolation: isolate;
   display: grid;
   grid-template-rows: auto 1fr auto auto;
 }
@@ -229,14 +230,9 @@
   margin-top: calc(var(--u) * 1.8);
   font-size: calc(var(--u) * 2.9);
 }
-.joinup__burst {
-  position: absolute;
-  right: calc(var(--u) * -10);
-  top: calc(var(--u) * -14);
-  width: calc(var(--u) * 52);
+.joinup__lava {
   color: var(--pale);
-  opacity: 0.5;
-  animation: turn 160s linear infinite;
+  opacity: 0.15;
 }
 .joinup__code {
   position: relative;
@@ -655,6 +651,7 @@
 .scene {
   position: absolute;
   inset: 0;
+  isolation: isolate;
   display: grid;
   align-content: center;
   justify-items: center;
@@ -666,14 +663,9 @@
 .scene > * {
   position: relative;
 }
-.scene .scene__burst {
+.scene .scene__lava {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: calc(var(--u) * 96);
-  translate: -50% -50%;
-  opacity: 0.35;
-  animation: turn 120s linear infinite;
+  opacity: 0.15;
 }
 .scene--words .display {
   max-width: 12em;
@@ -691,6 +683,9 @@
   to {
     clip-path: circle(100% at 50% 50%);
   }
+}
+.scene--wake .scene__lava {
+  opacity: 0.09;
 }
 .scene--wake .display {
   font-size: min(calc(var(--u) * 24), calc(var(--w) * 23));
@@ -712,8 +707,7 @@
     approach 3.2s linear both,
     heartbeat 1s 0.1s 3;
 }
-.scene--question .scene__burst {
-  opacity: 0.22;
+.scene--question .scene__lava {
   animation: close-in 3.2s linear both;
 }
 .scene--ongoing {
@@ -734,10 +728,8 @@
   font-size: calc(var(--u) * 5.6);
   animation: fade 1s 0.9s both;
 }
-.scene--ongoing .scene__burst {
-  animation:
-    burst-out 1.1s var(--ease) both,
-    turn 120s linear infinite;
+.scene--ongoing .scene__lava {
+  animation: draw-back 1.1s var(--ease) both;
 }
 @keyframes approach {
   from {
@@ -759,11 +751,8 @@
   }
 }
 @keyframes close-in {
-  from {
-    transform: scale(1.7);
-  }
   to {
-    transform: scale(0.8);
+    transform: scale(1.35);
   }
 }
 @keyframes land {
@@ -772,9 +761,9 @@
     transform: scale(1.35);
   }
 }
-@keyframes burst-out {
+@keyframes draw-back {
   from {
-    scale: 0.3;
+    transform: scale(1.35);
     opacity: 0;
   }
 }

@@ -37,6 +37,7 @@
 }
 .guide__top {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   padding: calc(16 * var(--h)) var(--gutter) calc(22 * var(--h));
 }
@@ -62,14 +63,17 @@
 .guide[data-size='xl'] h1 {
   font-size: clamp(34px, (100vw - 2 * var(--gutter)) / 7.8, 92 * var(--h));
 }
-.guide__burst {
-  position: absolute;
-  right: calc(-40 * var(--h));
-  top: calc(-34 * var(--h));
-  width: min(40vw, 240 * var(--h));
+/* From one edge of the window to the other, while the words stay in the column. */
+.guide > .guide__top {
+  --column: max(980px, 980 * var(--p));
+  max-width: none;
+  padding-inline: max(var(--gutter), (100% - var(--column)) / 2 + var(--gutter));
+}
+.guide__lava {
   color: var(--pale);
-  opacity: 0.4;
-  animation: turn 120s linear infinite;
+  opacity: 0.13;
+  /* The page goes on below, so there is no bottom for it to lie on. */
+  mask-image: linear-gradient(#000 45%, transparent 96%);
 }
 .guide__intro {
   position: relative;
@@ -811,7 +815,7 @@
   }
 }
 @media print {
-  .guide__burst,
+  .guide__lava,
   .guide__back,
   .role__pin,
   .role__more .link {

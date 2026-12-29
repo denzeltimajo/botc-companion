@@ -7,7 +7,8 @@ import { encodeGuide } from '../../game/guideLink';
 import { guideName } from '../../game/presets';
 import { players } from '../../game/seating';
 import { Icon, RoleIcon } from '../../ui/Icon';
-import { Burst, Cut, Marquee } from '../../ui/Type';
+import { Lava } from '../../ui/Lava';
+import { Cut, Marquee } from '../../ui/Type';
 
 /** A name on two lines, cut where the longer one is shortest. */
 function halves(name: string): [string, string] {
@@ -31,6 +32,7 @@ export function Home() {
 
   return (
     <main className="home grain" data-enlarged={enlarged > 1 ? '' : undefined} style={{ '--enlarged': enlarged } as CSSProperties}>
+      <Lava className="home__lava" />
       <header className="home__top">
         <div className="home__brand micro">
           <Icon name="bell" />
@@ -47,7 +49,6 @@ export function Home() {
 
       <div className="home__hero">
         <h1 className="display">
-          <Burst className="home__burst" />
           {/* Four lines on an upright screen, two on a wide one. */}
           <span className="home__name">
             <span>

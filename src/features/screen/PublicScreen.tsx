@@ -11,7 +11,8 @@ import { ScreenHost, type HostSnapshot } from '../../net/screenHost';
 import { Pill } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { CornerContext } from '../../ui/SeatRing';
-import { Burst, Marquee } from '../../ui/Type';
+import { Lava } from '../../ui/Lava';
+import { Marquee } from '../../ui/Type';
 import { Scene, hasStrip, isWords } from './Scene';
 import { useScreenSound } from './useScreenSound';
 import { useSuspense } from './useSuspense';
@@ -176,7 +177,7 @@ function Join({ link }: { link: HostSnapshot }) {
   const problem = status === 'offline' ? 'No internet connection. Still trying.' : status === 'unsupported' ? 'This browser cannot connect to other devices. Try Chrome, Edge, Safari or Firefox.' : null;
   return (
     <div className="joinup">
-      <Burst className="joinup__burst" rays={28} />
+      <Lava className="joinup__lava" />
       <header>
         <h1 className="display">
           Public <span>screen</span>

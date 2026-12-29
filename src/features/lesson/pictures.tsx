@@ -4,7 +4,6 @@ import { TEAMS, TEAM_LABEL, roleName, teamCount, teamOf, teamTitle } from '../..
 import { TABLE_SIZES, baseCounts, isTableSize } from '../../game/setup';
 import type { RoleId, Team } from '../../game/types';
 import { Icon, RoleIcon, type IconName } from '../../ui/Icon';
-import { Burst } from '../../ui/Type';
 
 interface Shown {
   /** The characters people are going to play with. Nobody should wait for one that is not among them. */
@@ -173,7 +172,6 @@ const Sign = ({ icon, children }: { icon: IconName; children: ReactNode }) => (
 /** The two games everybody knows, and ours between them. */
 const Similar = () => (
   <div className="pic pic--similar">
-    <Burst className="pic__burst" rays={32} />
     <div className="trio">
       <span className="trio__side">
         <Icon name="wolf" line={3.4} />

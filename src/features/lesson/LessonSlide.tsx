@@ -4,7 +4,7 @@ import { TEAM_LABEL, isEvilTeam, teamOf } from '../../game/roles';
 import { isTableSize } from '../../game/setup';
 import { TB_IDS, type RoleId, type Team } from '../../game/types';
 import { Icon, RoleIcon } from '../../ui/Icon';
-import { Burst } from '../../ui/Type';
+import { Lava } from '../../ui/Lava';
 import { LessonTable } from './LessonTable';
 import { Picture } from './pictures';
 
@@ -29,7 +29,7 @@ export function LessonSlide({ slide, id, roles, players, onPick }: Props) {
   // The only slide that is about the people who are really there.
   const line = scene.kind === 'picture' && scene.picture === 'numbers' && isTableSize(players) ? `There are ${players} of you` : slide.line;
   return (
-    <Stage title={title} line={line ? { text: line, team } : undefined} sky={sky}>
+    <Stage title={title} line={line ? { text: line, team } : undefined} sky={sky} lava={scene.kind === 'picture' && scene.picture === 'similar'}>
       {scene.kind === 'table' ? <LessonTable view={scene.view} {...tap(slide.pick, onPick, scene.view)} /> : <Picture id={scene.picture} roles={roles?.length ? roles : TB_IDS} players={players} key={id} />}
     </Stage>
   );
@@ -37,9 +37,11 @@ export function LessonSlide({ slide, id, roles, players, onPick }: Props) {
 
 const tap = (pick: Pick | undefined, onPick: Props['onPick'], view: TableView) => (pick && onPick ? { onPick, blocked: pick.blocked.filter((id) => view.people.some((p) => p.id === id)) } : {});
 
-function Stage({ title, line, sky, children }: { title: string; line: { text: string; team: Team | undefined } | undefined; sky: TableView['sky'] | undefined; children: ReactNode }) {
+function Stage(props: { title: string; line: { text: string; team: Team | undefined } | undefined; sky: TableView['sky'] | undefined; lava: boolean; children: ReactNode }) {
+  const { title, line, sky, lava, children } = props;
   return (
     <section className="lesson" data-theme={sky === 'day' ? 'day' : 'night'}>
+      {lava && <Lava className="lesson__lava" />}
       <div className="lesson__stage">
         {sky && (
           <span className="lesson__sky" data-day={sky === 'day' ? '' : undefined} aria-hidden="true">
@@ -67,7 +69,7 @@ function Meet({ role, name, short, when }: { role: RoleId; name: string; short: 
   return (
     <section className="lesson lesson--meet" data-theme="night">
       <div className="lesson__stage" data-team={team}>
-        <Burst className="meet__burst" rays={40} />
+        <Lava className="meet__lava" />
         <RoleIcon role={role} line={2.6} className="meet__icon" />
         <div className="meet__words">
           <p className="caps meet__team">

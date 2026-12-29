@@ -1,4 +1,6 @@
 .home {
+  position: relative;
+  isolation: isolate;
   min-height: calc(100dvh / var(--enlarged, 1));
   display: flex;
   flex-direction: column;
@@ -52,18 +54,9 @@
   font-size: calc(1em * var(--fit, 1));
   letter-spacing: -0.012em;
 }
-.home__burst {
-  position: absolute;
-  width: 1.7em;
-  height: 1.7em;
+.home__lava {
   color: var(--pale);
-  opacity: 0.75;
-  animation: turn 90s linear infinite;
-}
-@keyframes turn {
-  to {
-    rotate: 360deg;
-  }
+  opacity: 0.15;
 }
 .home__choices {
   padding: 0 var(--gutter);
@@ -155,10 +148,6 @@
   }
   .home__name > span:last-child {
     padding: 0;
-  }
-  .home__burst {
-    right: 0.1em;
-    top: -0.32em;
   }
 }
 /* A television, read from the sofa. */
