@@ -162,6 +162,7 @@ Pushing to `main` tests, builds and publishes the site with GitHub Pages (`.gith
 | `src/net` | The links between the storyteller's phone, the public screen and players' phones. |
 | `src/audio` | The synthesizer, the music, the sound cues, and the player for links to YouTube. |
 | `src/icons` | One SVG per character and per interface icon, all drawn for this project. |
+| `src/fonts` | Merriweather in a narrow cut, made by `scripts/fonts.py`, and its license. |
 | `src/features` | The home page, storyteller, public screen, guide and tutorial slides. |
 
 The devices find each other through the free [PeerJS](https://peerjs.com) introduction server. To use your own, set `VITE_PEER_HOST`, `VITE_PEER_PORT`, `VITE_PEER_PATH` and `VITE_PEER_SECURE` when building.
@@ -170,4 +171,4 @@ The devices find each other through the free [PeerJS](https://peerjs.com) introd
 
 This is a free fan project. It is not made, endorsed or supported by The Pandemonium Institute, who own Blood on the Clocktower and its characters. It contains no official artwork, and the character text is written in our own words. You need the [real game](https://bloodontheclocktower.com/) to play, and the [official wiki](https://wiki.bloodontheclocktower.com/) has the exact rulings. The app is about the characters that sit at the table all game. Travellers and Fabled are not in it.
 
-The look takes its cue from the website of [Synchronized](https://synchronized.studio/), without using any of its files. The typefaces are Noto Serif Display and Familjen Grotesk, both under the SIL Open Font License.
+The look takes its cue from the website of [Synchronized](https://synchronized.studio/), without using any of its files. The typefaces are [Merriweather](https://github.com/EbenSorkin/Merriweather4) by Eben Sorkin and Familjen Grotesk, both under the SIL Open Font License. Merriweather comes in a narrow cut made for this app, so that phones only load what they need. `scripts/fonts.py` makes it from the original.

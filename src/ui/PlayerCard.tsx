@@ -300,7 +300,7 @@ const [GAP, LOWEST, SMALLEST] = [5, 42, 11];
 
 /**
  * For a phone or tablet in somebody's hands: as large as all of them fit at once. If they cannot, the list scrolls, and has as
- * many next to each other as can still be read. Washerwoman is up to 7.2 times as wide as its letters are high, and the few
+ * many next to each other as can still be read. Washerwoman is almost 7 times as wide as its letters are high, and the few
  * names that are longer get smaller letters.
  */
 function handGrid(count: number, width: number, height: number): CSSProperties {
@@ -317,10 +317,10 @@ function handGrid(count: number, width: number, height: number): CSSProperties {
 
 /**
  * The number of columns that leaves the most room for letters, for a space that is so many times as wide as it is high. The
- * style sheet has the same two limits: Washerwoman has to fit across, and Devil’s Advocate on two lines below its picture.
+ * style sheet has the same two limits: Scarlet Woman has to fit across, and Devil’s Advocate on two lines below its picture.
  */
 function columnsFor(count: number, shape: number): number {
-  const letters = (columns: number) => Math.min(shape / columns / 7.8, 0.195 / Math.ceil(count / columns));
+  const letters = (columns: number) => Math.min(shape / columns / 7.9, 0.195 / Math.ceil(count / columns));
   return Array.from({ length: 14 }, (_, i) => i + 1).reduce((best, columns) => (letters(columns) > letters(best) ? columns : best));
 }
 

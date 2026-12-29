@@ -262,7 +262,7 @@
   padding-bottom: calc(6 * var(--p));
   border-bottom: max(1px, var(--p)) solid rgb(0 0 0 / 0.4);
   font-size: calc(21 * var(--p));
-  font-weight: 600;
+  font-weight: 500;
 }
 .role__more section > ul > li {
   padding: calc(8 * var(--p)) 0;
@@ -597,7 +597,6 @@
 }
 .guide__fold tbody th {
   font: 900 calc(21 * var(--p))/1 var(--serif);
-  font-stretch: 62.5%;
 }
 .guide__fold td {
   font-size: calc(15 * var(--p));

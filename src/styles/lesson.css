@@ -34,6 +34,7 @@
 }
 .lesson__words .display {
   font-size: calc(var(--s) * 6.7);
+  line-height: var(--two-lines);
   padding-bottom: 0.05em;
 }
 .lesson__words .caps {
@@ -460,6 +461,7 @@ button.who[aria-pressed='true'] .who__oval {
 }
 .meet__words .display {
   font-size: min(calc(var(--s) * 11), calc(var(--s) * 88 / var(--len)));
+  line-height: var(--two-lines);
   padding-bottom: 0.08em;
 }
 .meet__team {
@@ -470,7 +472,7 @@ button.who[aria-pressed='true'] .who__oval {
   color: inherit;
 }
 .meet__words .meet__short {
-  font-size: calc(var(--s) * 4.6);
+  font-size: calc(var(--s) * 4.35);
   text-wrap: balance;
 }
 .meet__when {
@@ -505,7 +507,7 @@ button.who[aria-pressed='true'] .who__oval {
     font-size: min(calc(var(--s) * 10.4), calc(var(--s) * 90 / var(--len)));
   }
   .meet__words .meet__short {
-    font-size: calc(var(--s) * 5);
+    font-size: calc(var(--s) * 4.75);
   }
   .meet__when {
     font-size: max(9px, calc(var(--s) * 2));
@@ -1301,7 +1303,7 @@ button.who[aria-pressed='true'] .who__oval {
   background: var(--key);
   color: var(--key-ink);
   font-size: calc(var(--s) * 6.6);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
 }
 .piece__cta em {
@@ -1430,7 +1432,7 @@ button.who[aria-pressed='true'] .who__oval {
   justify-items: start;
 }
 .deck .caps {
-  font-size: clamp(24px, 7.6vw, 30px);
+  font-size: clamp(23px, 7.3vw, 30px);
   line-height: 0.96;
 }
 .deck small {
@@ -1712,6 +1714,7 @@ button.who[aria-pressed='true'] .who__oval {
   font-size: min(44px, calc(var(--ch) * 0.2));
 }
 .wake__hub .display {
+  line-height: var(--two-lines);
   font-size: min(34px, calc(var(--cw) * 0.2), calc(var(--ch) * 0.2));
 }
 .wake__hub .caps {

@@ -517,14 +517,19 @@
 }
 .hub .display {
   font-size: min(calc(var(--u) * 8.6), calc(var(--cw) * 0.15), calc(var(--ch) * 0.24));
+  line-height: var(--two-lines);
 }
 .hub .hub__title {
+  line-height: 0.86;
   font-size: min(calc(var(--u) * 13.5), calc(var(--cw) * 0.25), calc(var(--ch) * 0.42));
+  /* Room for the tail of the y in “Day”. */
+  padding-bottom: 0.12em;
 }
 .hub .hub__name {
   /* A long name gets smaller letters rather than being cut in two. */
   font-size: calc(min(calc(var(--u) * 13), calc(var(--cw) * 0.22), calc(var(--ch) * 0.34)) * var(--fit, 1));
-  padding-bottom: 0.06em;
+  line-height: 0.98;
+  padding-bottom: 0.05em;
   overflow-wrap: anywhere;
 }
 .hub:not(.hub--vote) .hub__name {
@@ -629,6 +634,7 @@
 }
 .scene--words .display {
   max-width: 12em;
+  line-height: 1;
   font-size: calc(var(--u) * 11);
 }
 .scene--wake {
@@ -813,7 +819,7 @@
   min-height: 0;
   padding: 0;
   border-width: var(--thin);
-  font-size: min(calc(var(--tile-w) / 7.8), calc(var(--tile-h) * 0.195));
+  font-size: min(calc(var(--tile-w) / 7.9), calc(var(--tile-h) * 0.195));
 }
 .scene__card .card__cast .icon {
   font-size: min(calc(var(--tile-w) * 0.46), calc(var(--tile-h) * 0.47));

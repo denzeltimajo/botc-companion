@@ -484,7 +484,8 @@ function VotePanel({ game }: { game: Game }) {
         <div className="doubts">
           <Whisper idle="Hold to check for special votes">{butlerRule(game) ?? 'Nobody to look out for. Every hand counts.'}</Whisper>
           <button type="button" className="doubts__extra" aria-label="One hand less" disabled={tally === 0} onClick={() => add(-1)}>
-            <span className="numeral">−1</span>
+            {/* A dash, because the minus sign of this font is hardly longer than a hyphen. The button has a name of its own. */}
+            <span className="numeral">–1</span>
           </button>
         </div>
         {/*

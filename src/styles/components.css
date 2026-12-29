@@ -71,9 +71,9 @@
   width: 100%;
   min-height: 60px;
   padding: 12px 18px 14px;
-  font-size: 27px;
+  font-size: 26px;
   line-height: 0.98;
-  font-weight: 600;
+  font-weight: 500;
   background: var(--key);
   color: var(--key-ink);
   transition: opacity 0.2s;
@@ -280,7 +280,6 @@
   min-height: 54px;
   padding-bottom: 7px;
   font: 900 34px/1 var(--serif);
-  font-stretch: 62.5%;
   text-transform: none;
 }
 .segments input:checked + span {

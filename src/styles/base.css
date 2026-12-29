@@ -1,32 +1,59 @@
 /* Type -------------------------------------------------------------------------------------- */
 
+/*
+ * Merriweather, in a narrow cut made for this app, see scripts/fonts.py. The heavy weight is for headlines and numbers, the others for
+ * headings. Accented letters are in files of their own, which are only loaded once somebody's name has them.
+ */
 @font-face {
-  font-family: 'Sentry Display';
-  src: url('@fontsource-variable/noto-serif-display/files/noto-serif-display-latin-standard-normal.woff2') format('woff2');
-  font-weight: 100 900;
-  font-stretch: 62.5% 100%;
+  font-family: 'Sentry Serif';
+  src: url('../fonts/serif-headline.woff2') format('woff2');
+  font-weight: 900;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
-    U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range: U+0020-007E, U+00A0, U+00B7, U+00D7, U+2010-2015, U+2018-201D, U+2022, U+2026, U+2032-2033, U+2212;
 }
 @font-face {
-  font-family: 'Sentry Display';
-  src: url('@fontsource-variable/noto-serif-display/files/noto-serif-display-latin-ext-standard-normal.woff2') format('woff2');
-  font-weight: 100 900;
-  font-stretch: 62.5% 100%;
+  font-family: 'Sentry Serif';
+  src: url('../fonts/serif-headline-more.woff2') format('woff2');
+  font-weight: 900;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
-    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  unicode-range: U+00A1-00B6, U+00B8-00D6, U+00D8-024F, U+0259, U+02B0-036F, U+1E00-1EFF, U+201E-2021, U+2030, U+2039-203A, U+20A0-20C0,
+    U+2122;
 }
 @font-face {
-  font-family: 'Sentry Display';
-  src: url('@fontsource-variable/noto-serif-display/files/noto-serif-display-latin-standard-italic.woff2') format('woff2');
-  font-weight: 100 900;
-  font-stretch: 62.5% 100%;
+  font-family: 'Sentry Serif';
+  src: url('../fonts/serif-heading.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0020-007E, U+00A0, U+00B7, U+00D7, U+2010-2015, U+2018-201D, U+2022, U+2026, U+2032-2033, U+2212;
+}
+@font-face {
+  font-family: 'Sentry Serif';
+  src: url('../fonts/serif-heading-more.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+00A1-00B6, U+00B8-00D6, U+00D8-024F, U+0259, U+02B0-036F, U+1E00-1EFF, U+201E-2021, U+2030, U+2039-203A, U+20A0-20C0,
+    U+2122;
+}
+@font-face {
+  font-family: 'Sentry Serif';
+  src: url('../fonts/serif-heading-italic.woff2') format('woff2');
+  font-weight: 400 700;
   font-style: italic;
   font-display: swap;
+  unicode-range: U+0020-007E, U+00A0, U+00B7, U+00D7, U+2010-2015, U+2018-201D, U+2022, U+2026, U+2032-2033, U+2212;
+}
+@font-face {
+  font-family: 'Sentry Serif';
+  src: url('../fonts/serif-heading-italic-more.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: italic;
+  font-display: swap;
+  unicode-range: U+00A1-00B6, U+00B8-00D6, U+00D8-024F, U+0259, U+02B0-036F, U+1E00-1EFF, U+201E-2021, U+2030, U+2039-203A, U+20A0-20C0,
+    U+2122;
 }
 @font-face {
   font-family: 'Sentry Text';
@@ -51,13 +78,16 @@
 /* Tokens ------------------------------------------------------------------------------------ */
 
 :root {
-  --serif: 'Sentry Display', 'Bodoni 72', Didot, 'Times New Roman', serif;
+  /* Until the font is there, one that takes up about as much room. */
+  --serif: 'Sentry Serif', 'Times New Roman', Georgia, serif;
   --sans: 'Sentry Text', 'Helvetica Neue', Arial, sans-serif;
   --pale: #deebc8;
   --ease: cubic-bezier(0.2, 0.75, 0.15, 1);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --gutter: 16px;
+  /* So that the tail of a y does not run into the letters below it. */
+  --two-lines: 0.94;
 }
 
 /* Night, setup and everything private: grainy black. */
@@ -211,12 +241,11 @@ a {
 
 /* Text styles ------------------------------------------------------------------------------- */
 
-/* Huge, tight, high contrast. Used for one thing per view. */
+/* Huge and tight. Used for one thing per view. Where it can take two lines, they need a little more space (--two-lines). */
 .display {
   font-family: var(--serif);
   font-weight: 900;
-  font-stretch: 62.5%;
-  letter-spacing: -0.022em;
+  letter-spacing: -0.012em;
   line-height: 0.86;
   font-kerning: normal;
   text-wrap: balance;
@@ -224,10 +253,9 @@ a {
 /* Capitals for headings and choices. Emphasis is italic and picks up the accent. */
 .caps {
   font-family: var(--serif);
-  font-weight: 500;
-  font-stretch: 62.5%;
+  font-weight: 400;
   text-transform: uppercase;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.012em;
   line-height: 1.02;
 }
 .caps em {
@@ -247,7 +275,6 @@ a {
 .numeral {
   font-family: var(--serif);
   font-weight: 900;
-  font-stretch: 62.5%;
   line-height: 0.8;
   font-variant-numeric: lining-nums;
 }

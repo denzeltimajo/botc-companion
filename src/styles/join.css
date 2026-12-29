@@ -32,6 +32,8 @@
 .join-page__title {
   position: relative;
   margin-top: 26px;
+  /* Clear of the tail of the y in “you”. */
+  padding-bottom: 0.1em;
   font-size: clamp(64px, 21vw, 130px);
   color: #dcdcd8;
 }
@@ -133,7 +135,6 @@
 .whoami__who .whoami__name {
   font-size: 17px;
   font-weight: 400;
-  font-stretch: 75%;
   letter-spacing: 0.02em;
 }
 .whoami em {

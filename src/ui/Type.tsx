@@ -11,8 +11,26 @@ export interface CutSpec {
   line?: boolean;
 }
 
+/** Where a cut goes through these words, in this font, without leaving a crumb of a letter behind. Found by trying every position. */
+const CLEAN: Record<string, number[]> = {
+  Sentry: [26.5, 62],
+  Bell: [50.5],
+  Brewing: [54],
+  'Bad Moon': [23, 70],
+  Rising: [60.5],
+  'your seats': [63.5],
+  screen: [52.5],
+  guide: [64],
+  'is who': [53],
+  yet: [47],
+  answer: [54],
+  moment: [47.5],
+  'to see': [43],
+};
+
 /** A word sliced by fine lines, each piece slightly out of place, like glass cut with a wire. */
-export function Cut({ text, cuts, className }: { text: string; cuts: CutSpec[]; className?: string }) {
+export function Cut({ text, cuts: wanted, className }: { text: string; cuts: CutSpec[]; className?: string }) {
+  const cuts = wanted.map((cut, i) => ({ ...cut, at: CLEAN[text]?.[i] ?? cut.at }));
   const edges = [{ at: -20, lean: 0, slip: 0 }, ...cuts, { at: 120, lean: 0, slip: 0 }];
   return (
     <span className={`cut ${className ?? ''}`}>

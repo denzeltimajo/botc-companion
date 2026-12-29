@@ -50,7 +50,7 @@
 /* The preset in use. Names can be long, so their letters get smaller to fit: two lines on an upright screen, one on a wide one. */
 .home__script {
   font-size: calc(1em * var(--fit, 1));
-  letter-spacing: -0.022em;
+  letter-spacing: -0.012em;
 }
 .home__burst {
   position: absolute;
