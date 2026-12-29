@@ -12,7 +12,7 @@ import { Pill } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { CornerContext } from '../../ui/SeatRing';
 import { Burst, Marquee } from '../../ui/Type';
-import { Scene, isWords } from './Scene';
+import { Scene, hasStrip, isWords } from './Scene';
 import { useScreenSound } from './useScreenSound';
 import { useSuspense } from './useSuspense';
 
@@ -115,12 +115,12 @@ export function PublicScreen() {
       style={{ '--enlarged': enlarged } as CSSProperties}
     >
       <CornerContext.Provider value={inCorner}>
-        <div className="screen__stage">{state ? <Scene state={state} lost={status === 'lost' ? code : null} /> : <Join link={link} />}</div>
+        <div className="screen__stage">{state ? <Scene state={state} /> : <Join link={link} />}</div>
       </CornerContext.Provider>
 
       {/* Always in the same place, because a player that is moved starts all over. */}
       <div className="screen__video" ref={room} />
-      {video.visible && video.waiting && (
+      {video.visible && video.waiting && status !== 'lost' && (
         <p className="screen__tap micro" role="status">
           Tap the video once to start the music
         </p>
@@ -128,15 +128,17 @@ export function PublicScreen() {
 
       {state?.practice && <p className="screen__practice micro">Practice{onPhone(state) && ', on the storyteller’s phone'}</p>}
 
+      {state && status === 'lost' && (
+        <p className="screen__lost micro" role="status" data-strip={hasStrip(state) ? '' : undefined}>
+          <span>
+            Storyteller disconnected. Code <b>{code}</b>
+          </span>
+        </p>
+      )}
+
       <div className="screen__menu" data-open={menu ? '' : undefined}>
         {menu && (
           <div className="screen__panel">
-            {/* Not every picture has the running text that says it. */}
-            {state && (
-              <p className="screen__code micro">
-                Code <b>{code}</b>
-              </p>
-            )}
             <Pill icon={sound ? 'volume' : 'mute'} disabled={sound}>
               {sound ? 'Sound is on' : 'Tap for sound'}
             </Pill>

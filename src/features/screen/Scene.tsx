@@ -18,10 +18,12 @@ const nameOf = (state: PublicState, id: string | null): string => {
 export const isWords = ({ scene, card }: PublicState): boolean =>
   scene === 'card' ? card !== null && !['seats', 'choose', 'grimoire'].includes(card.kind) : ['message', 'guide', 'wake', 'question', 'ongoing'].includes(scene);
 
+/** Names around a table, with the running text below them. */
+export const hasStrip = ({ scene }: PublicState): boolean => !['blank', 'message', 'guide', 'lesson', 'card', 'wake', 'question', 'ongoing'].includes(scene);
+
 const place = (state: PublicState) => (i: number, n: number) => screenFraction(i, n, state.screenAt, state.flip);
 
-/** `lost` is the code of this screen while the storyteller's phone is out of reach, so that they can find their way back. */
-export function Scene({ state, lost = null }: { state: PublicState; lost?: string | null }) {
+export function Scene({ state }: { state: PublicState }) {
   switch (state.scene) {
     case 'blank':
       return null;
@@ -102,7 +104,7 @@ export function Scene({ state, lost = null }: { state: PublicState; lost?: strin
         </div>
       );
     default:
-      return <Town state={state} lost={lost} />;
+      return <Town state={state} />;
   }
 }
 
@@ -129,7 +131,7 @@ function NightCard({ state }: { state: PublicState }) {
   );
 }
 
-function Town({ state, lost }: { state: PublicState; lost: string | null }) {
+function Town({ state }: { state: PublicState }) {
   const { scene, vote } = state;
   const reveal = new Map(state.reveal?.map((s) => [s.id, s]));
   const shown: CardSeat[] = state.seats.map((seat) => ({ ...seat, role: reveal.get(seat.id)?.role, believes: reveal.get(seat.id)?.believes, turned: reveal.get(seat.id)?.turned }));
@@ -177,8 +179,7 @@ function Town({ state, lost }: { state: PublicState; lost: string | null }) {
         </SeatRing>
       </div>
       {(scene === 'day' || scene === 'vote') && <Legend seats={state.seats} doomed={state.block.seat} />}
-      {/* A phone that is put away for a moment is nothing to look up for. */}
-      <Marquee items={ticker(state)} once={lost && `Storyteller disconnected, code ${lost}`} />
+      <Marquee items={ticker(state)} />
     </div>
   );
 }

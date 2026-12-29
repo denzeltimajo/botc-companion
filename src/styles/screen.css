@@ -152,10 +152,58 @@
   background: var(--bg);
   cursor: pointer;
 }
-.screen__code {
-  align-self: center;
-  padding: 6px 10px;
-  background: var(--bg);
+/* At the lower edge, because there it is in front of nobody's name. Without the running text it goes down even further. */
+.screen__lost {
+  --room: 100%;
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--room) / 2);
+  z-index: 4;
+  max-width: var(--room);
+  translate: -50% 0;
+  padding: 0 calc(var(--u) * 0.4) calc(var(--u) * 0.3);
+  pointer-events: none;
+  animation: fade 0.6s both;
+}
+.screen[data-video] .screen__lost {
+  --room: calc(100% - var(--corner));
+}
+/* On a card the names go down as far as they can. A round table leaves more room in the corner. */
+.screen[data-scene='card'] .screen__lost {
+  left: 0;
+  translate: none;
+  padding-left: var(--u);
+}
+/* Nothing is bright on a dark screen. */
+.screen[data-scene='card'] .screen__lost,
+.screen[data-scene='blank'] .screen__lost {
+  opacity: 0.6;
+}
+/* Just as high as the running text, which fades away before it gets there. */
+.screen__lost[data-strip] {
+  border-block: max(1px, calc(var(--u) * 0.105)) solid transparent;
+  padding: calc(var(--u) * 0.5) calc(var(--u) * 4);
+  background: linear-gradient(90deg, transparent, var(--bg) calc(var(--u) * 3.6), var(--bg) calc(100% - var(--u) * 3.6), transparent) padding-box;
+}
+.screen__lost span {
+  display: block;
+  padding: calc(var(--u) * 0.25) calc(var(--u) * 3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 50%;
+  background: var(--fg);
+  /* A slide may be as light as this is. */
+  box-shadow: 0 0 0 max(1px, calc(var(--u) * 0.12)) var(--bg);
+  color: var(--bg);
+}
+@media (max-width: 640px) {
+  .screen[data-video] .screen__lost {
+    padding-inline: var(--u);
+  }
+  .screen[data-video] .screen__lost span {
+    padding-inline: calc(var(--u) * 1.5);
+  }
 }
 
 /* Join -------------------------------------------------------------------------------------- */
