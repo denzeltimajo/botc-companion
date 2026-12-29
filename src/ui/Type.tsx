@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 
 export interface CutSpec {
   /** Where the cut crosses the word, in percent of its width. */
@@ -74,12 +74,30 @@ export function Burst({ rays = 26, className, inner = 3 }: { rays?: number; clas
   );
 }
 
-export function Marquee({ items, className }: { items: string[]; className?: string }) {
-  const run = items.map((item) => `${item}  /  `).join('').repeat(Math.max(2, Math.ceil(14 / items.length)));
+/** Longer than the line takes to fade, because a slow screen is late to begin. See `.marquee__track`. */
+const FADE_MS = 750;
+
+/**
+ * Words that run along the edge of the screen, the same few over and over, to fill the widest one.
+ *
+ * `once` is for something that is said in passing. It comes up once each time round, near the beginning, where it can be seen even
+ * if nothing moves. All the words after it have to make room, and would jump. So the line fades out, and comes back with it.
+ */
+export function Marquee({ items, once, className }: { items: string[]; once?: string | null; className?: string }) {
+  const line = (words: string[]) => words.map((word) => `${word}  /  `).join('');
+  const passing = once || null;
+  const [shown, setShown] = useState(passing);
+  const run = line(items) + line(shown ? [shown] : []) + line(items).repeat(Math.max(1, Math.ceil(14 / items.length) - 1));
+  useEffect(() => {
+    if (shown === passing) return;
+    // Without movement nothing jumps, and nothing fades either.
+    const timer = setTimeout(() => setShown(passing), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : FADE_MS);
+    return () => clearTimeout(timer);
+  }, [shown, passing]);
   return (
     <div className={`marquee micro ${className ?? ''}`}>
-      <span className="sr-only">{items.join('. ')}</span>
-      <div aria-hidden="true" className="marquee__track">
+      <span className="sr-only">{[...items, ...(passing ? [passing] : [])].join('. ')}</span>
+      <div aria-hidden="true" className="marquee__track" data-fading={shown === passing ? undefined : ''}>
         <span>{run}</span>
         <span>{run}</span>
       </div>

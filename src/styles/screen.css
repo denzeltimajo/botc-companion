@@ -152,15 +152,10 @@
   background: var(--bg);
   cursor: pointer;
 }
-.screen__lost {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--u) * 5);
-  translate: -50% 0;
-  padding: 10px 26px;
-  border-radius: 50%;
-  background: var(--fg);
-  color: var(--bg);
+.screen__code {
+  align-self: center;
+  padding: 6px 10px;
+  background: var(--bg);
 }
 
 /* Join -------------------------------------------------------------------------------------- */

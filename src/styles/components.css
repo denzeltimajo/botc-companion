@@ -54,6 +54,10 @@
   display: flex;
   width: max-content;
   animation: slide 60s linear infinite;
+  transition: opacity 0.5s;
+}
+.marquee__track[data-fading] {
+  opacity: 0;
 }
 @keyframes slide {
   to {

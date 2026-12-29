@@ -115,7 +115,7 @@ export function PublicScreen() {
       style={{ '--enlarged': enlarged } as CSSProperties}
     >
       <CornerContext.Provider value={inCorner}>
-        <div className="screen__stage">{state ? <Scene state={state} /> : <Join link={link} />}</div>
+        <div className="screen__stage">{state ? <Scene state={state} lost={status === 'lost' ? code : null} /> : <Join link={link} />}</div>
       </CornerContext.Provider>
 
       {/* Always in the same place, because a player that is moved starts all over. */}
@@ -128,15 +128,15 @@ export function PublicScreen() {
 
       {state?.practice && <p className="screen__practice micro">Practice{onPhone(state) && ', on the storyteller’s phone'}</p>}
 
-      {state && status === 'lost' && (
-        <p className="screen__lost micro" role="status">
-          Storyteller disconnected. Code <b>{code}</b>
-        </p>
-      )}
-
       <div className="screen__menu" data-open={menu ? '' : undefined}>
         {menu && (
           <div className="screen__panel">
+            {/* Not every picture has the running text that says it. */}
+            {state && (
+              <p className="screen__code micro">
+                Code <b>{code}</b>
+              </p>
+            )}
             <Pill icon={sound ? 'volume' : 'mute'} disabled={sound}>
               {sound ? 'Sound is on' : 'Tap for sound'}
             </Pill>
