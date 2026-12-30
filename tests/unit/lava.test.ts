@@ -26,6 +26,15 @@ function lines(path: string): Array<{ points: Array<[number, number]>; area: num
     });
 }
 
+type Point = [number, number];
+
+/** How far a place is from the edge of what is liquid. */
+function awayFrom(blobs: readonly Blob[], x: number, y: number): number {
+  const warm = (px: number, py: number) => blobs.reduce((sum, b) => sum + Math.max(0, 1 - ((px - b.x) ** 2 + (py - b.y) ** 2) / (4 * b.r * b.r)) ** 3, 0);
+  const steep = Math.hypot(warm(x + 0.01, y) - warm(x - 0.01, y), warm(x, y + 0.01) - warm(x, y - 0.01)) / 0.02;
+  return Math.abs(warm(x, y) - 0.75 ** 3) / steep;
+}
+
 const picture = (seconds: number, width: number, height: number) => lines(lavaPath(blobsAt(seconds, width, height), width, height));
 const liquid = (all: ReturnType<typeof lines>) => all.reduce((sum, { area }) => sum + area, 0);
 
@@ -34,7 +43,7 @@ describe('the lava lamp', () => {
     const [circle, ...more] = lines(lavaPath([{ x: 50, y: 40, r: 20 }], 100, 100));
     expect(more).toEqual([]);
     expect(circle!.area / (Math.PI * 400)).toBeCloseTo(1, 1);
-    for (const [x, y] of circle!.points) expect(Math.abs(Math.hypot(x - 50, y - 40) - 20)).toBeLessThan(0.2);
+    for (const [x, y] of circle!.points) expect(Math.abs(Math.hypot(x - 50, y - 40) - 20)).toBeLessThan(0.05);
   });
 
   it('lets two blobs flow into each other before they touch, and apart again', () => {
@@ -57,6 +66,27 @@ describe('the lava lamp', () => {
     }
     expect(seen / (300 * FPS)).toBeLessThan(0.03);
     expect(longest / FPS).toBeLessThan(1);
+  });
+
+  it('goes exactly around what is liquid, without corners or flat places', () => {
+    const [width, height] = [178, 100];
+    let [curves, off] = [0, 0];
+    for (let t = 0; t < 600; t += 1.7) {
+      const blobs = blobsAt(t, width, height);
+      for (const { points } of picture(t, width, height)) {
+        for (let k = 0; k + 3 < points.length; k += 3) {
+          const [from, one, two, to] = points.slice(k, k + 4) as [Point, Point, Point, Point];
+          const [x, y] = [0, 1].map((i) => (from[i]! + 3 * one[i]! + 3 * two[i]! + to[i]!) / 8) as Point;
+          // Nobody can see what happens outside.
+          if (Math.min(x, y, width - x, height - y) < 2.5) continue;
+          curves++;
+          if (awayFrom(blobs, x, y) > 0.1) off++;
+        }
+      }
+    }
+    expect(curves).toBeGreaterThan(50000);
+    // Only where two blobs are just about to meet is it a guess, and that does not take long.
+    expect(off / curves).toBeLessThan(0.025);
   });
 
   it('is the same at the same time, wherever it is', () => {
@@ -88,7 +118,7 @@ describe('the lava lamp', () => {
     for (const [width, height] of [...SHAPES, [100, 100], [900, 100], [100, 1200]] as Array<[number, number]>) {
       for (const t of [0, 45, 132, 3600, 86400 * 30]) {
         const path = lavaPath(blobsAt(t, width, height), width, height);
-        expect(path).toMatch(/^(M-?[\d.]+ -?[\d.]+(Q-?[\d.]+ -?[\d.]+ -?[\d.]+ -?[\d.]+)+Z)+$/);
+        expect(path).toMatch(/^(M-?[\d.]+ -?[\d.]+(C-?[\d.]+ -?[\d.]+ -?[\d.]+ -?[\d.]+ -?[\d.]+ -?[\d.]+)+Z)+$/);
         for (const { points } of lines(path))
           for (const [x, y] of points) {
             expect(x).toBeGreaterThanOrEqual(-5);

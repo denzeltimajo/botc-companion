@@ -429,8 +429,9 @@ button.who[aria-pressed='true'] .who__oval {
   gap: calc(var(--s) * 4);
 }
 .meet__lava {
+  /* These are darker than white. */
+  --lava: 0.1;
   color: var(--team);
-  opacity: 0.2;
 }
 .meet__icon {
   position: relative;
@@ -514,9 +515,6 @@ button.who[aria-pressed='true'] .who__oval {
   justify-items: center;
   gap: calc(var(--s) * 3.4);
   animation: words-in 0.4s var(--ease) both;
-}
-.lesson__lava {
-  opacity: 0.14;
 }
 .trio {
   position: relative;

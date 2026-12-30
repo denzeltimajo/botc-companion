@@ -1,25 +1,25 @@
 /* The public screen. Sizes follow the shorter side, so it works on a TV, a laptop or an upright tablet. */
 
-.screen {
-  /* The room that large words leave for a video: a column on the right, or a row at the bottom of an upright screen. */
-  --side: 0px;
-  --below: 0px;
-  /* A hundredth of the window as it is laid out, before it is enlarged. */
-  --vw: calc(1vw / var(--enlarged, 1));
-  --vh: calc(1vh / var(--enlarged, 1));
-  /* A hundredth of what is left for the picture. */
-  --w: calc(var(--vw) - var(--side) / 100);
-  --h: calc(var(--vh) - var(--below) / 100);
+.screen,
+.screen__stage {
+  /* A hundredth of the picture. Words that would reach into a video have to be smaller. See `useBeside`. */
+  --w: calc(var(--vw) * var(--beside, 1));
+  --h: calc(var(--vh) * var(--beside, 1));
   --u: min(var(--w), calc(var(--h) * 1.72));
   /* The thinnest line that can still be seen from across the room. */
   --thin: max(1.4px, calc(var(--u) * 0.13));
+  --gutter: calc(var(--u) * 2.4);
+}
+.screen {
+  /* A hundredth of the window as it is laid out, before it is enlarged. */
+  --vw: calc(1vw / var(--enlarged, 1));
+  --vh: calc(1vh / var(--enlarged, 1));
   /*
    * YouTube's player is there for the sound. It is 200 by 200 pixels, the least that YouTube allows, on every screen: it is
    * left out when the rest is enlarged. This is the corner it takes up, with a little room around it.
    */
   --video-gap: clamp(8px, calc(var(--vw) * 0.7), 14px);
   --corner: calc(200px / var(--enlarged, 1) + 2 * var(--video-gap));
-  --gutter: calc(var(--u) * 2.4);
   position: fixed;
   inset: 0 auto auto 0;
   width: calc(var(--vw) * 100);
@@ -28,23 +28,31 @@
   color: var(--fg);
   transition: background-color 1.2s;
 }
-/* Names around a table stay clear of the corner by themselves. See `SeatRing`. */
-.screen[data-aside] {
-  --side: var(--corner);
+.screen__stage {
+  /* What smaller words leave free, the same on either side, so that they stay in the middle. */
+  --free-x: calc((var(--vw) - var(--w)) * 50);
+  --free-y: calc((var(--vh) - var(--h)) * 50);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+/* The copy that is measured. */
+.screen__stage[data-still] * {
+  animation: none !important;
+}
+/* All characters at once would reach into every corner, so they end above the video. */
+.screen__stage[data-cast] {
+  --h: calc(var(--vh) - var(--corner) / 100);
+  --free-y: 0px;
+}
+.screen__stage[data-cast] .scene__card {
+  bottom: var(--corner);
 }
 @media (orientation: portrait) {
-  .screen {
+  .screen,
+  .screen__stage {
     --u: min(calc(var(--w) * 1.72), var(--h));
   }
-  .screen[data-aside] {
-    --side: 0px;
-    --below: var(--corner);
-  }
-}
-.screen__stage {
-  position: absolute;
-  inset: 0 var(--side) var(--below) 0;
-  overflow: hidden;
 }
 /* Nothing may ever be in front of it. */
 .screen__video {
@@ -154,23 +162,23 @@
 }
 /* At the lower edge, because there it is in front of nobody's name. Without the running text it goes down even further. */
 .screen__lost {
-  --room: 100%;
   position: absolute;
   bottom: 0;
-  left: calc(var(--room) / 2);
+  left: 0;
   z-index: 4;
-  max-width: var(--room);
-  translate: -50% 0;
+  max-width: 100%;
+  translate: calc(var(--vw) * 50 - 50%) 0;
   padding: 0 calc(var(--u) * 0.4) calc(var(--u) * 0.3);
   pointer-events: none;
   animation: fade 0.6s both;
 }
+/* Still in the middle, unless it is so long that it has to make way for the video. */
 .screen[data-video] .screen__lost {
-  --room: calc(100% - var(--corner));
+  max-width: calc(100% - var(--corner));
+  translate: min(calc(var(--vw) * 50 - 50%), calc(var(--vw) * 100 - var(--corner) - 100%)) 0;
 }
 /* On a card the names go down as far as they can. A round table leaves more room in the corner. */
 .screen[data-scene='card'] .screen__lost {
-  left: 0;
   translate: none;
   padding-left: var(--u);
 }
@@ -232,7 +240,6 @@
 }
 .joinup__lava {
   color: var(--pale);
-  opacity: 0.15;
 }
 .joinup__code {
   position: relative;
@@ -656,7 +663,7 @@
   align-content: center;
   justify-items: center;
   gap: calc(var(--u) * 3);
-  padding: calc(var(--u) * 4);
+  padding: calc(var(--free-y) + var(--u) * 4) calc(var(--free-x) + var(--u) * 4);
   text-align: center;
   animation: fade 0.8s both;
 }
@@ -665,7 +672,6 @@
 }
 .scene .scene__lava {
   position: absolute;
-  opacity: 0.15;
 }
 .scene--words .display {
   max-width: 12em;
@@ -684,9 +690,6 @@
     clip-path: circle(100% at 50% 50%);
   }
 }
-.scene--wake .scene__lava {
-  opacity: 0.09;
-}
 .scene--wake .display {
   font-size: min(calc(var(--u) * 24), calc(var(--w) * 23));
 }
@@ -702,6 +705,8 @@
   animation: fade 0.5s both;
 }
 .scene--question .display {
+  /* Nothing hangs below the line, so without this the words would be too high. */
+  padding-top: 0.1em;
   font-size: min(calc(var(--u) * 19), calc(var(--w) * 17.5));
   animation:
     approach 3.2s linear both,
@@ -723,8 +728,8 @@
   line-height: 1.02;
 }
 .scene--ongoing .caps {
-  /* Clear of the tail of the y. */
-  margin-top: calc(var(--u) * 3.4);
+  /* Clear of the tail of the y. The rest keeps all of it in the middle. */
+  margin: calc(var(--u) * 3.4) 0 calc(var(--u) * 1);
   font-size: calc(var(--u) * 5.6);
   animation: fade 1s 0.9s both;
 }
@@ -795,7 +800,7 @@
 .scene__card {
   position: absolute;
   inset: 0;
-  padding: calc(var(--u) * 2.5);
+  padding: calc(var(--free-y) + var(--u) * 2.5) calc(var(--free-x) + var(--u) * 2.5);
   background: #000;
   color: var(--pale);
   /* Bright enough to read across a room, too dim to light it up. */
@@ -859,6 +864,13 @@
 .scene__card .card__cast [data-marked] {
   background: color-mix(in srgb, currentColor 30%, #000);
   box-shadow: 0 0 0 calc(var(--thin) * 2) currentColor;
+}
+@media (orientation: landscape) {
+  .screen__stage[data-cast] .card--guess {
+    --columns: var(--flat);
+    --tile-w: calc(var(--w) * 93 / var(--flat));
+    --tile-h: calc(var(--h) * 60 / var(--flat-rows));
+  }
 }
 @media (orientation: portrait) {
   .scene__card .card--guess {

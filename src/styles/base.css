@@ -112,6 +112,8 @@
   /* Drawn on top of a team color. */
   --on-team: #000;
   --veil: rgb(0 0 0 / 0.42);
+  /* How much of the lava lamp there is to be seen. Just enough to notice it, and not enough to look at it instead of the words. */
+  --lava: 0.07;
 }
 
 /* Daylight: ink on paper. */
@@ -133,6 +135,7 @@
   --demon: #72081a;
   --on-team: #fff;
   --veil: rgb(233 233 228 / 0.62);
+  --lava: 0.04;
 }
 
 /* Anything that belongs to a character says which team, and picks up the color from here. */

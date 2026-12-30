@@ -41,7 +41,7 @@ function Stage(props: { title: string; line: { text: string; team: Team | undefi
   const { title, line, sky, lava, children } = props;
   return (
     <section className="lesson" data-theme={sky === 'day' ? 'day' : 'night'}>
-      {lava && <Lava className="lesson__lava" />}
+      {lava && <Lava />}
       <div className="lesson__stage">
         {sky && (
           <span className="lesson__sky" data-day={sky === 'day' ? '' : undefined} aria-hidden="true">

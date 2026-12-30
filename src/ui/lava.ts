@@ -71,6 +71,13 @@ const warmth = ({ x, y, r }: Blob, px: number, py: number): number => {
   return near > 0 ? near * near * near : 0;
 };
 
+/** Where the line crosses the grid. `way` is one long, and points along the line. */
+interface Crossing {
+  x: number;
+  y: number;
+  way: [number, number] | null;
+}
+
 /** The line around everything liquid, as the path of an SVG. `step` is how closely it is looked at. */
 export function lavaPath(blobs: readonly Blob[], width: number, height: number, step = 2.5): string {
   // One more step on every side, where nothing is liquid, so that every line closes outside of the picture.
@@ -115,30 +122,54 @@ export function lavaPath(blobs: readonly Blob[], width: number, height: number, 
       else link(bottom, left);
     }
 
-  const sum = (x: number, y: number): number => blobs.reduce((all, blob) => all + warmth(blob, x, y), 0);
   const inside = (i: number, j: number): boolean => i > 0 && j > 0 && i < cols - 1 && j < rows - 1;
-  /** The exact place of a crossing. A straight line between two points of the grid would only be nearly right, and the outline would tremble. */
-  const place = (edge: number): [number, number] => {
+  /**
+   * The exact place of a crossing, and which way the line goes there, as far as that is known. A straight line between two points
+   * of the grid would only be nearly right, and the outline would tremble.
+   */
+  const place = (edge: number): Crossing => {
     const across = edge < down;
     const p = across ? edge : edge - down;
     const [i, j] = [p % cols, Math.floor(p / cols)];
     const [x, y] = [at(i), at(j)];
     const [from, to] = [field[p]!, field[across ? p + 1 : p + cols]!];
     let t = (LIQUID - from) / (to - from);
+    let way: Crossing['way'] = null;
     if (inside(i, j) && inside(across ? i + 1 : i, across ? j : j + 1)) {
-      const here = sum(x + (across ? t * step : 0), y + (across ? 0 : t * step));
+      const [px, py] = [x + (across ? t * step : 0), y + (across ? 0 : t * step)];
+      let [here, warmerX, warmerY] = [0, 0, 0];
+      for (const blob of blobs) {
+        const near = 1 - ((px - blob.x) ** 2 + (py - blob.y) ** 2) / (4 * blob.r * blob.r);
+        if (near <= 0) continue;
+        here += near * near * near;
+        const steep = (near * near) / (blob.r * blob.r);
+        warmerX += steep * (blob.x - px);
+        warmerY += steep * (blob.y - py);
+      }
       const [f, g] = here > LIQUID === from > LIQUID ? [t, 1] : [0, t];
       const [low, high] = f === t ? [here, to] : [from, here];
       if (high !== low) t = f + ((LIQUID - low) / (high - low)) * (g - f);
+      // At a right angle to where it gets warmer, with the liquid on the right.
+      const long = Math.hypot(warmerX, warmerY);
+      if (long > 0) way = [warmerY / long, -warmerX / long];
     }
-    return [x + (across ? t * step : 0), y + (across ? 0 : t * step)];
+    return { x: x + (across ? t * step : 0), y: y + (across ? 0 : t * step), way };
+  };
+  const short = (n: number) => Math.round(n * 100) / 100;
+  /** Where the curve between two crossings bends near the first one: a third of the way along. It is asked for from both ends. */
+  const bend = (at: Crossing, to: Crossing, onward: 1 | -1): string => {
+    const [dx, dy] = [to.x - at.x, to.y - at.y];
+    const third = (Math.hypot(dx, dy) / 3) * onward;
+    // Where two lines are about to meet, nobody can tell which way it goes. Straight on, then.
+    const known = at.way && (at.way[0] * dx + at.way[1] * dy) * onward > 0;
+    const [x, y] = known ? [at.way![0] * third, at.way![1] * third] : [dx / 3, dy / 3];
+    return `${short(at.x + x)} ${short(at.y + y)}`;
   };
 
-  const short = (n: number) => Math.round(n * 100) / 100;
   let path = '';
   for (let start = 0; start < next.length; start++) {
     if (next[start]! < 0) continue;
-    const loop: Array<[number, number]> = [];
+    const loop: Crossing[] = [];
     for (let edge = start; next[edge]! >= 0; ) {
       loop.push(place(edge));
       const after = next[edge]!;
@@ -146,13 +177,11 @@ export function lavaPath(blobs: readonly Blob[], width: number, height: number, 
       edge = after;
     }
     if (loop.length < 3) continue;
-    // From the middle of one piece to the middle of the next, with a bend at the point between them.
-    const middle = (k: number): string => {
-      const [p, q] = [loop[k]!, loop[(k + 1) % loop.length]!];
-      return `${short((p[0] + q[0]) / 2)} ${short((p[1] + q[1]) / 2)}`;
-    };
-    path += `M${middle(loop.length - 1)}`;
-    loop.forEach(([x, y], k) => (path += `Q${short(x)} ${short(y)} ${middle(k)}`));
+    path += `M${short(loop[0]!.x)} ${short(loop[0]!.y)}`;
+    loop.forEach((from, k) => {
+      const to = loop[(k + 1) % loop.length]!;
+      path += `C${bend(from, to, 1)} ${bend(to, from, -1)} ${short(to.x)} ${short(to.y)}`;
+    });
     path += 'Z';
   }
   return path;

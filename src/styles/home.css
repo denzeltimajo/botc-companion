@@ -56,7 +56,6 @@
 }
 .home__lava {
   color: var(--pale);
-  opacity: 0.15;
 }
 .home__choices {
   padding: 0 var(--gutter);

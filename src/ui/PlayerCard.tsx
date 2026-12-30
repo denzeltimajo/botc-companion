@@ -324,10 +324,11 @@ function columnsFor(count: number, shape: number): number {
   return Array.from({ length: 14 }, (_, i) => i + 1).reduce((best, columns) => (letters(columns) > letters(best) ? columns : best));
 }
 
-/** For the characters on the public screen, lying down and standing up. */
+/** For the characters on the public screen: lying down, the same above a video, and standing up. */
 const castGrid = (count: number): CSSProperties => {
-  const [wide, tall] = [columnsFor(count, 2.7), columnsFor(count, 0.72)];
-  return { '--wide': wide, '--wide-rows': Math.ceil(count / wide), '--tall': tall, '--tall-rows': Math.ceil(count / tall) } as CSSProperties;
+  const [wide, flat, tall] = [columnsFor(count, 2.7), columnsFor(count, 3.6), columnsFor(count, 0.72)];
+  const rows = (columns: number) => Math.ceil(count / columns);
+  return { '--wide': wide, '--wide-rows': rows(wide), '--flat': flat, '--flat-rows': rows(flat), '--tall': tall, '--tall-rows': rows(tall) } as CSSProperties;
 };
 
 /** Smaller type for a long name, so that it can be read to its end: on the public screen, and on a phone, where seats are narrower. */

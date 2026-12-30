@@ -71,7 +71,6 @@
 }
 .guide__lava {
   color: var(--pale);
-  opacity: 0.13;
   /* The page goes on below, so there is no bottom for it to lie on. */
   mask-image: linear-gradient(#000 45%, transparent 96%);
 }

@@ -45,7 +45,6 @@
 }
 .join-page__lava {
   color: var(--pale);
-  opacity: 0.13;
 }
 .join-page__names {
   display: grid;

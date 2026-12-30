@@ -14,6 +14,7 @@ import { CornerContext } from '../../ui/SeatRing';
 import { Lava } from '../../ui/Lava';
 import { Marquee } from '../../ui/Type';
 import { Scene, hasStrip, isWords } from './Scene';
+import { useBeside } from './useBeside';
 import { useScreenSound } from './useScreenSound';
 import { useSuspense } from './useSuspense';
 
@@ -24,8 +25,8 @@ const isDaylight = (state: PublicState | null): boolean =>
   state !== null && ['wake', 'news', 'day', 'vote', 'execution', 'guide'].includes(state.scene) && !(state.scene === 'guide' && state.cycle === 0);
 
 /**
- * Whether large words leave room for a video. From their first moment to their last, even while the video is not there yet or
- * already gone, so that nothing moves while somebody is reading it.
+ * Whether large words have to stay clear of a video. From their first moment to their last, even while the video is not there
+ * yet or already gone, so that nothing moves while somebody is reading it.
  */
 function useAside(state: PublicState | null, visible: boolean): boolean {
   const kept = useRef({ scene: '', aside: false });
@@ -41,12 +42,16 @@ export function PublicScreen() {
   const [menu, setMenu] = useState(false);
   const [video, setVideo] = useState({ visible: false, waiting: false });
   const host = useRef<ScreenHost | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const room = useRef<HTMLDivElement>(null);
   const { status, code } = link;
   const state = useSuspense(link.state);
   const daylight = isDaylight(state);
   const enlarged = useEnlarged();
   const aside = useAside(state, video.visible);
+  // All characters at once fill the whole screen, so for them the style sheet sets a part of it aside.
+  const cast = aside && state?.card?.kind === 'guess';
+  useBeside(stage, room, aside && !cast, state);
   // Always the same size, so the more the picture is enlarged, the less of it is taken. That is why this is measured again.
   const inCorner = useMemo(() => (video.visible ? { element: room.current } : null), [video.visible, enlarged]);
 
@@ -110,13 +115,14 @@ export function PublicScreen() {
       data-theme={daylight ? 'day' : 'night'}
       data-scene={state?.scene ?? 'join'}
       data-video={video.visible ? '' : undefined}
-      data-aside={aside ? '' : undefined}
       data-practice={state?.practice ? '' : undefined}
       data-enlarged={enlarged > 1 ? '' : undefined}
       style={{ '--enlarged': enlarged } as CSSProperties}
     >
       <CornerContext.Provider value={inCorner}>
-        <div className="screen__stage">{state ? <Scene state={state} /> : <Join link={link} />}</div>
+        <div className="screen__stage" ref={stage} data-cast={cast ? '' : undefined}>
+          {state ? <Scene state={state} /> : <Join link={link} />}
+        </div>
       </CornerContext.Provider>
 
       {/* Always in the same place, because a player that is moved starts all over. */}
