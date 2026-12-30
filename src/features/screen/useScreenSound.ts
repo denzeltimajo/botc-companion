@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { jukebox, videos } from '../../audio';
+import { storytellerDied } from '../../game/day';
 import { scoreFor } from '../../game/music';
 import { counted, type PublicScene, type PublicState } from '../../game/publicState';
 import { videoOf } from '../../game/youtube';
@@ -11,16 +12,17 @@ const nameOf = (state: PublicState, id: string): string => {
 
 const listNames = (names: string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
-function announcement(state: PublicState): string | null {
+export function announcement(state: PublicState): string | null {
   const names = listNames(state.news.map((id) => nameOf(state, id)));
   switch (state.scene) {
     case 'night':
       return `Night ${state.cycle}. Everyone, close your eyes.${state.introductions ? ' You will be woken one at a time to see your character.' : ''}`;
     case 'join':
-      return 'Characters are ready. Scan the code and tap your name to see yours.';
+      return 'Characters are ready. Everyone, scan the code in the middle, and tap your name to see yours.';
     case 'wake':
       return 'Good morning. Wake up, everyone.';
     case 'news':
+      if (storytellerDied(state.cycle, state.news)) return 'The storyteller died in the night. Find the Demon who killed them.';
       return names ? `${names} died in the night.` : 'Nobody died in the night.';
     case 'execution':
       return names ? `${names} was executed.` : 'Nobody was executed today.';
@@ -91,7 +93,7 @@ export function useScreenSound(state: PublicState | null): void {
       if (state.scene === 'over' && !expected) return;
       if (state.scene === 'night' && last.scene !== 'card') jukebox.cue('nightfall');
       else if (state.scene === 'wake') jukebox.cue('wake');
-      else if (state.scene === 'news') jukebox.cue(state.news.length > 0 ? 'toll' : 'quiet');
+      else if (state.scene === 'news') jukebox.cue(state.news.length > 0 || storytellerDied(state.cycle, state.news) ? 'toll' : 'quiet');
       else if (state.scene === 'vote') jukebox.cue('nominate');
       else if (state.scene === 'execution') jukebox.cue(state.news.length > 0 ? 'toll' : 'quiet');
       else if (state.scene === 'question') jukebox.cue('suspense');

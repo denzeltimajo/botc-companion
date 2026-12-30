@@ -5,6 +5,12 @@ import { isDemon, isMinion, roleName, teamOf } from './roles';
 import { actingRole, aliveDemon, alivePlayers, can, clockwiseFrom, has, hasSpent, isAlive, isDupe, isGood, isImpaired, isThe, players, seatById, seatName, sideOf, survivors, weaknessOf, working } from './seating';
 import type { ActiveVote, CountWay, DayState, Execution, Game, Nomination, RoleId, Seat, Win } from './types';
 
+/**
+ * The Demon kills none of the players on the first night. So the story goes that they got the storyteller, and that gives the
+ * town somebody to look for. Unless a player has died after all.
+ */
+export const storytellerDied = (cycle: number, deaths: readonly string[]): boolean => cycle === 1 && deaths.length === 0;
+
 export const emptyDay = (): DayState => ({ morning: 'wake', nominations: [], vote: null, execution: null, goesOn: false });
 
 /** Every raised hand, and what the storyteller added. */

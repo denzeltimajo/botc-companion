@@ -100,10 +100,11 @@ Open the site on a TV, laptop or tablet, choose **This is the public screen**, a
 
 - Seating plan, turned to match the room: drag the screen to where it really stands.
 - One picture for every size: on a 4K screen, names and lines are as large as on a smaller television, only sharper.
-- The right code to scan: the players' guide while people arrive, and the one for their own character as soon as you let everyone look.
+- The right code to scan: the players' guide while people arrive, and the one for their own character as soon as you let everyone look. That one moves to the middle of the table, so that nobody takes it for the first one, and gets a frame with one piece for every player. The pieces of those who still have to scan it glow together with their names, and once everybody is ready the frame closes.
 - Who is dead, who still has a dead vote, who has nominated and who was nominated.
 - Who is about to die: with enough votes, a player's oval turns black and gets a skull. It stays that way until a tie saves them, somebody else gets more votes, or the day ends. Once they have been executed, they look like everybody else who is dead.
 - Nightfall, wake-up, deaths, every vote as it is counted, executions, the timer and messages.
+- A story for the first morning, when nobody is dead yet: the storyteller died in the night, and the town has to find the Demon who killed them. If a player has died after all, it is about that player.
 - Your phone may sleep, and you may switch to another app: the picture simply stays. If you are gone for longer, a small note says so at the lower edge of the screen, where it covers nobody's name.
 - After every execution the screen says who has won, or that the game goes on. If you like, it asks “Is it over?” first and lets three heartbeats pass. The question is the same whatever the answer, so it gives nothing away.
 - Cards for woken players at night, so that you do not have to carry the phone around. Only the list of characters for the Gambler and the Courtier stays on the phone, unless you move that, too. When a player has to choose, they point, you tap those seats in the grimoire, and the screen marks them at once. The player can check that you got it right before you show the result.

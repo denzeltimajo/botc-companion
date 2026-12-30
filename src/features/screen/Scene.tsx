@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { counted, type PublicSeat, type PublicState } from '../../game/publicState';
+import { storytellerDied } from '../../game/day';
 import { screenFraction } from '../../game/ring';
 import { Icon, type IconName } from '../../ui/Icon';
 import { GrimoireSpot, PlayerCard, fitName, fitWhole, linesUnder, type CardSeat } from '../../ui/PlayerCard';
@@ -9,6 +10,7 @@ import { Lava } from '../../ui/Lava';
 import { Cut, Marquee } from '../../ui/Type';
 import { formatTime } from '../../game/time';
 import { LessonShow } from '../lesson/LessonShow';
+import { Glide, RollCall } from './RollCall';
 
 const nameOf = (state: PublicState, id: string | null): string => {
   const index = state.seats.findIndex((s) => s.id === id);
@@ -156,7 +158,7 @@ function Town({ state }: { state: PublicState }) {
           squareness={2.7}
           clearCentre={scene === 'lobby' || scene === 'join' || scene === 'over' ? 'measured' : true}
           {...(reveal.size > 0 ? { labels: roomFor(19, linesUnder(shown)) } : {})}
-          ray={(seat) => (seat.empty ? null : scene === 'vote' && voted.has(seat.id) ? 'lit' : '')}
+          {...(scene === 'join' ? {} : { ray: (seat: PublicSeat) => (seat.empty ? null : scene === 'vote' && voted.has(seat.id) ? 'lit' : '') })}
           hand={sweeping ? (vote.order[vote.cursor] ?? null) : null}
           handMs={Math.min(500, (vote?.stepMs ?? 1500) * 0.45)}
           render={(seat, i) => {
@@ -169,6 +171,7 @@ function Town({ state }: { state: PublicState }) {
                 name={nameOf(state, seat.id)}
                 voted={scene === 'vote' && voted.has(seat.id)}
                 ready={ready.has(seat.id)}
+                called={scene === 'join' && !ready.has(seat.id) ? place(state)(i, state.seats.length) : null}
                 current={sweeping && vote.order[vote.cursor] === seat.id}
                 target={(scene === 'vote' && vote?.target === seat.id) || (state.news.includes(seat.id) && !fell(seat.id))}
                 doomed={(scene === 'day' || scene === 'vote') && state.block.seat === seat.id}
@@ -215,13 +218,15 @@ interface TownTokenProps {
   name: string;
   voted: boolean;
   ready: boolean;
+  /** Still has to scan the code for their own character. How far around the table they sit, because they are asked in turn. */
+  called: number | null;
   current: boolean;
   target: boolean;
   /** Enough votes, and nobody has more. */
   doomed: boolean;
 }
 
-function TownToken({ seat, name, voted, ready, current, target, doomed }: TownTokenProps) {
+function TownToken({ seat, name, voted, ready, called, current, target, doomed }: TownTokenProps) {
   const flag = (on: boolean) => (on ? '' : undefined);
   // Voters turn black. Whoever is black already needs another sign, and they often vote, to save themselves.
   const raised = voted && doomed;
@@ -231,9 +236,11 @@ function TownToken({ seat, name, voted, ready, current, target, doomed }: TownTo
       data-dead={flag(seat.dead)}
       data-voted={flag(voted)}
       data-ready={flag(ready)}
+      data-called={flag(called !== null)}
       data-current={flag(current)}
       data-target={flag(target)}
       data-doomed={flag(doomed)}
+      style={called === null ? undefined : ({ '--at': called } as CSSProperties)}
     >
       {doomed && <Doom />}
       <span style={fitWhole(name)}>{name}</span>
@@ -305,7 +312,7 @@ function Centre({ state }: { state: PublicState }): ReactNode {
       const count = state.seats.filter((s) => !s.empty).length;
       const done = state.join!.ready.length >= count;
       return (
-        <div className="hub hub--lobby hub--join">
+        <div className="hub hub--join">
           <p className="display">
             {done ? (
               <>
@@ -319,10 +326,23 @@ function Centre({ state }: { state: PublicState }): ReactNode {
               </>
             )}
           </p>
-          <div className="hub__qr">
+          <Glide at="middle" className="hub__qr">
+            <RollCall seats={state.seats} ready={state.join!.ready} done={done} place={place(state)} />
             <QrCode value={state.join!.url} label="QR code for joining this table" />
-            <p className="micro">{done ? 'Keep it to yourself' : 'Scan, then tap your name'}</p>
-          </div>
+          </Glide>
+          <p className="display">
+            {done ? (
+              <>
+                Keep it <br />
+                to yourself
+              </>
+            ) : (
+              <>
+                Everyone, <br />
+                scan this
+              </>
+            )}
+          </p>
         </div>
       );
     }
@@ -333,10 +353,10 @@ function Centre({ state }: { state: PublicState }): ReactNode {
             Take <br />
             your seats
           </p>
-          <div className="hub__qr">
+          <Glide at="side" className="hub__qr">
             <QrCode value={state.guide} label="QR code for the character guide" />
             <p className="micro">Scan for the characters</p>
-          </div>
+          </Glide>
         </div>
       );
     case 'night':
@@ -363,14 +383,21 @@ function Centre({ state }: { state: PublicState }): ReactNode {
     case 'news': {
       const names = (ids: readonly string[]) => ids.map((id) => nameOf(state, id)).join(', ');
       const back = state.back ?? [];
+      const story = storytellerDied(state.cycle, state.news);
+      const who = story ? 'The storyteller' : state.news.length > 0 ? names(state.news) : 'Nobody';
       return (
         <div className="hub">
-          <p className="display hub__name" data-many={state.news.length > 2 ? '' : undefined} style={fitName(names(state.news))}>
-            {state.news.length > 0 ? names(state.news) : 'Nobody'}
+          <p className="display hub__name" data-many={state.news.length > 2 ? '' : undefined} style={fitName(who)}>
+            {who}
           </p>
           <p className="caps">
             died <em>in the night</em>
           </p>
+          {story && (
+            <p className="caps hub__back">
+              Find the Demon <em>who killed them</em>
+            </p>
+          )}
           {back.length > 0 && (
             <p className="caps hub__back">
               <em>{names(back)}</em> {back.length === 1 ? 'is' : 'are'} alive again

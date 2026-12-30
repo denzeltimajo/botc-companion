@@ -201,6 +201,7 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
           {props.links && <Links links={props.links} order={order} layout={layout} aspect={aspect} size={room} />}
           <div
             className="ring__centre"
+            data-wide={centre!.width > centre!.height * 1.6 ? '' : undefined}
             style={
               {
                 '--cw': `${centre!.width}px`,

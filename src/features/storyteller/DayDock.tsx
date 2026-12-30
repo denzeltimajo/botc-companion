@@ -26,6 +26,7 @@ import {
   setNominee,
   slayerShot,
   startCount,
+  storytellerDied,
   stumble,
   stumbleNote,
   tallyOf,
@@ -117,7 +118,11 @@ export function DayDock() {
         <p className="dim">Ask everyone to open their eyes.{game.cycle === 1 && ' From now on, characters only show while you hold the eye in the corner.'}</p>
         <Whisper idle="Hold to see who died">
           {[
-            game.night.deaths.length === 0 ? 'Nobody died in the night.' : `Died in the night: ${list(game, game.night.deaths)}.`,
+            storytellerDied(game.cycle, game.night.deaths)
+              ? 'No player died, so the town will hear that the storyteller did.'
+              : game.night.deaths.length === 0
+                ? 'Nobody died in the night.'
+                : `Died in the night: ${list(game, game.night.deaths)}.`,
             game.night.revived?.length ? `Alive again: ${list(game, game.night.revived)}.` : null,
             ...game.night.deaths.map((id) => lastWords(game, id)),
           ]
@@ -326,9 +331,15 @@ const list = (game: Game, ids: string[]) => ids.map((id) => seatName(game, id)).
 
 const DeathNews = ({ game }: { game: Game }) => {
   const { deaths, revived = [] } = game.night;
+  const story = storytellerDied(game.cycle, deaths);
   return (
     <>
-      {deaths.length === 0 ? 'Nobody' : list(game, deaths)} <em>died in the night</em>
+      {story ? 'The storyteller' : deaths.length === 0 ? 'Nobody' : list(game, deaths)} <em>died in the night</em>
+      {story && (
+        <>
+          . Find the Demon <em>who killed them</em>
+        </>
+      )}
       {revived.length > 0 && (
         <>
           , and {list(game, revived)} <em>{revived.length === 1 ? 'is' : 'are'} alive again</em>

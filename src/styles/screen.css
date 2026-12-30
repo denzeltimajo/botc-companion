@@ -588,6 +588,7 @@
 }
 .hub .hub__back {
   margin-top: 0.25em;
+  text-wrap: balance;
 }
 .hub .caps {
   font-size: min(calc(var(--u) * 3.4), calc(var(--cw) * 0.075), calc(var(--ch) * 0.1));
@@ -601,7 +602,7 @@
 .hub--lobby {
   grid-auto-flow: column;
   align-items: center;
-  gap: calc(var(--u) * 4);
+  gap: min(calc(var(--u) * 4), calc(var(--cw) * 0.08));
 }
 .hub--lobby .display {
   text-align: left;
@@ -610,14 +611,143 @@
 .hub__qr {
   display: grid;
   gap: 8px;
-  width: min(calc(var(--u) * 22), calc(var(--ch) * 0.66));
+  width: min(calc(var(--u) * 22), calc(var(--ch) * 0.66), calc(var(--cw) * 0.4));
 }
-/* The whole table scans this one from their seats. */
+/*
+ * The code for their own character. The whole table has to scan this one, so it stands in the middle of them all, and the words
+ * are above and below it. The guide's code, which is there before, stands on the right.
+ */
+.hub--join {
+  --code: min(calc(var(--cw) * 0.89), calc(var(--ch) * 0.56));
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: calc(var(--code) * 0.14);
+  /* A little more room than others get, the same on every side. */
+  height: calc(var(--ch) * 1.08);
+  margin-block: calc(var(--ch) * -0.04);
+}
 .hub--join .hub__qr {
-  width: min(calc(var(--u) * 32), calc(var(--ch) * 0.78), calc(var(--cw) * 0.39));
+  position: relative;
+  width: var(--code);
 }
 .hub--join .display {
-  font-size: min(calc(var(--u) * 7), calc(var(--cw) * 0.105), calc(var(--ch) * 0.2));
+  align-self: start;
+  font-size: min(calc(var(--cw) * 0.088), calc(var(--ch) * 0.11));
+  white-space: nowrap;
+}
+.hub--join .display:first-child {
+  align-self: end;
+}
+.hub--join br {
+  display: none;
+}
+/* On a television there is more room next to it. */
+.ring__centre[data-wide] .hub--join {
+  --code: min(calc(var(--cw) * 0.4), calc(var(--ch) * 0.84));
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: calc(var(--code) * 0.09 + var(--cw) * 0.028);
+  width: calc(var(--cw) * 1.2);
+  max-width: none;
+  margin-inline: calc(var(--cw) * -0.1);
+}
+.ring__centre[data-wide] .hub--join .display {
+  align-self: center;
+  justify-self: start;
+  font-size: min(calc(var(--cw) * 0.069), calc(var(--ch) * 0.2));
+  text-align: left;
+}
+.ring__centre[data-wide] .hub--join .display:first-child {
+  justify-self: end;
+  text-align: right;
+}
+.ring__centre[data-wide] .hub--join br {
+  display: initial;
+}
+/* The words come once the code has arrived, and then its frame, piece by piece. */
+.hub--join .display {
+  animation: fade 0.7s 0.35s both;
+}
+/* With a size of its own, because Safari does not stretch a drawing between two edges. */
+.roll {
+  position: absolute;
+  top: calc(var(--code) * -0.09);
+  left: calc(var(--code) * -0.09);
+  width: calc(var(--code) * 1.18);
+  height: calc(var(--code) * 1.18);
+  overflow: visible;
+}
+.roll path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.2;
+}
+.roll--call {
+  --low: 0.24;
+  opacity: var(--low);
+  animation: call 5s 2.4s steps(6) infinite;
+}
+.roll--call[data-done] {
+  animation: none;
+}
+.roll--call path {
+  animation: put-in 0.5s calc(0.6s + var(--at) * 0.9s) backwards;
+}
+.roll--lit {
+  animation: put-in 0.6s 1.3s backwards;
+}
+.roll--lit path {
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.roll--lit path[data-lit] {
+  opacity: 1;
+}
+.roll--lit .roll__whole {
+  transition: opacity 0.9s 0.5s;
+}
+@keyframes put-in {
+  from {
+    opacity: 0;
+  }
+}
+/*
+ * A slow breath and a pause. It rises and falls as evenly as a wave, in steps that are too small to be seen: drawing it anew for
+ * every single picture would be too much for some televisions.
+ */
+@keyframes call {
+  0%,
+  64%,
+  100% {
+    opacity: var(--low);
+  }
+  8%,
+  56% {
+    opacity: calc(var(--low) * 0.854 + 0.85 * 0.146);
+  }
+  16%,
+  48% {
+    opacity: calc(var(--low) * 0.5 + 0.85 * 0.5);
+  }
+  24%,
+  40% {
+    opacity: calc(var(--low) * 0.146 + 0.85 * 0.854);
+  }
+  32% {
+    opacity: 0.85;
+  }
+}
+/* Whoever still has to scan it lights up when their piece is put in, and from then on glows together with it. */
+.spot--town[data-called]::after {
+  --low: 0;
+  content: '';
+  position: absolute;
+  inset: calc(var(--u) * -0.6);
+  border: calc(var(--u) * 0.24) solid var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+  animation:
+    call 1.4s calc(0.6s + var(--at) * 0.9s) steps(4),
+    call 5s 2.4s steps(6) infinite;
 }
 @media (orientation: portrait) {
   .hub--lobby {
@@ -626,8 +756,14 @@
   .hub--lobby .display {
     text-align: center;
   }
-  .hub--join .hub__qr {
-    width: min(calc(var(--u) * 40), calc(var(--ch) * 0.62), calc(var(--cw) * 0.7));
+  .hub__qr {
+    width: min(calc(var(--u) * 22), calc(var(--ch) * 0.66));
+  }
+  .hub--join .display {
+    font-size: min(calc(var(--cw) * 0.15), calc(var(--ch) * 0.085));
+  }
+  .hub--join br {
+    display: initial;
   }
 }
 .hub__clock {
