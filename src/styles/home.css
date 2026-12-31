@@ -49,11 +49,15 @@
 }
 /* As large as it can be with the name of the game on one line of an upright screen, and all of it on one line of a wide one. */
 .home__hero p {
-  margin-top: 0.5em;
+  margin-top: 0.85em;
   font-size: 0.39em;
   line-height: 1;
   letter-spacing: -0.012em;
   animation: slip 0.9s 0.14s var(--ease) both;
+}
+/* The lines through the name end before they reach the words below it. */
+.home__hero .cut__line {
+  bottom: -0.22em;
 }
 .home__lava {
   color: var(--pale);
