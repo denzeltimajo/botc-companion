@@ -1,10 +1,13 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useSize, useSizeOf } from '../app/hooks';
 import { nearestFraction, wrap, type RingPoint } from '../game/ring';
-import { fitClear, type RingLayout, type Size } from './fitRing';
+import { fitClear, type FitOptions, type RingLayout, type Size } from './fitRing';
 
 /** Below this size a second line under each token costs more than it gives. */
 const ROOMY = 54;
+
+/** Names inside the ovals need no room below them. */
+const NO_LABEL: Size = { width: 0, height: 0 };
 
 /** Width of a token divided by its height. Upright ovals on a phone, wide ones where names must be read from afar. */
 const UPRIGHT = 0.78;
@@ -36,10 +39,12 @@ interface Props<T extends { id: string }> {
   place: (index: number, count: number) => number;
   render: (seat: T, index: number, layout: RingLayout) => ReactNode;
   children?: ReactNode;
-  /** Fixed, or depending on the space available. */
-  labels?: Size | ((width: number, height: number) => Size);
+  /** Fixed, or depending on the space available and on what there is to say at a seat. */
+  labels?: Size | ((width: number, height: number, seat: T) => Size);
   /** Smaller labels to fall back to when the full ones would squeeze the tokens. */
   tightLabels?: Size;
+  /** For labels with text that gets smaller along with the tokens, down to this size of a token. */
+  textUntil?: number;
   /** The largest token, fixed or depending on the space available. */
   max?: number | ((width: number, height: number) => number);
   min?: number;
@@ -68,7 +73,7 @@ interface Props<T extends { id: string }> {
 
 export function SeatRing<T extends { id: string }>(props: Props<T>) {
   const { seats, place, render, children, ray, hand, onMove, className } = props;
-  const { min = 30, share = 1, squareness = 2.3, gap = 4 } = props;
+  const { min = 30, share = 1, squareness = 2.3, gap = 4, textUntil } = props;
   const [ref, size] = useSize<HTMLDivElement>();
   const max = typeof props.max === 'function' ? props.max(size.width, size.height) : (props.max ?? 96);
   const [middle, content] = useSizeOf<HTMLDivElement>();
@@ -79,11 +84,11 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
   const aspect = props.aspect?.(size.width, size.height) ?? UPRIGHT;
 
   const order = drag ? drag.order : seats.map((s) => s.id);
-  const labels = typeof props.labels === 'function' ? props.labels(size.width, size.height) : props.labels;
-  const labelHeight = labels?.height ?? 0;
-  const labelWidth = labels?.width ?? 0;
-  const tightHeight = props.tightLabels?.height ?? labelHeight;
-  const tightWidth = props.tightLabels?.width ?? labelWidth;
+  const labels = seats.map((seat) => (typeof props.labels === 'function' ? props.labels(size.width, size.height, seat) : (props.labels ?? NO_LABEL)));
+  const labelWidth = Math.max(0, ...labels.map((label) => label.width));
+  // In one string, like the places, because a new list would have everything measured again.
+  const labelHeights = labels.map((label) => label.height).join();
+  const { height: tightHeight = Infinity, width: tightWidth = 0 } = props.tightLabels ?? {};
   const count = seats.length;
   const placement = Array.from({ length: count }, (_, i) => place(i, count).toFixed(5)).join();
 
@@ -103,20 +108,21 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
     () => {
       if (size.width <= 0 || size.height <= 0) return null;
       const at = placement.split(',').map(Number);
-      const fit = (height: number, width: number) =>
+      const fit = (height: FitOptions['labelHeight'], width: number) =>
         fitClear(size, corner, count, (i) => at[i]!, {
           labelHeight: height,
           labelWidth: width,
+          textUntil,
           max: Math.min(max, Math.min(size.width, size.height) * share),
           min,
           squareness,
           gap,
           aspect,
         });
-      const full = fit(labelHeight, labelWidth);
-      return full.layout.token < ROOMY && tightHeight < labelHeight ? fit(tightHeight, tightWidth) : full;
+      const full = fit(labelHeights.split(',').map(Number), labelWidth);
+      return full.layout.token < ROOMY && tightHeight < full.layout.labelHeight ? fit(tightHeight, tightWidth) : full;
     },
-    [size.width, size.height, corner?.width, corner?.height, count, placement, labelHeight, labelWidth, tightHeight, tightWidth, max, min, share, squareness, gap, aspect],
+    [size.width, size.height, corner?.width, corner?.height, count, placement, labelHeights, labelWidth, tightHeight, tightWidth, textUntil, max, min, share, squareness, gap, aspect],
   );
 
   const layout = fitted?.layout ?? null;
@@ -225,7 +231,7 @@ export function SeatRing<T extends { id: string }>(props: Props<T>) {
                       transform: `translate(-50%, -50%) translate(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px)`,
                       '--t': `${layout.token}px`,
                       '--aspect': aspect,
-                      '--label': `${layout.labelHeight === labelHeight ? labelWidth : tightWidth}px`,
+                      '--label': `${layout.labelWidth}px`,
                       '--label-height': `${layout.labelHeight}px`,
                     } as CSSProperties
                   }

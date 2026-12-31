@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { execute } from '../../src/game/day';
-import { TOKEN_LABEL, killSeat, strike } from '../../src/game/effects';
+import { killSeat, strike } from '../../src/game/effects';
 import { createGame, dealBag, newSeat, startNight } from '../../src/game/game';
 import { slidesOf, wakesUp, type Chair, type Play, type Slide, type WakeScene } from '../../src/game/lessons';
 import { blankAnswer, cardsFor, commitStep, nightSteps } from '../../src/game/night';
@@ -16,7 +16,7 @@ import { ALL } from './helpers';
 const start: Play = { picks: [], seed: 1, actor: null, round: 0, yes: null, number: null, guess: null, pass: false };
 const PEOPLE = ['Vera', 'Wim', 'Xena', 'Yara', 'Zoe', 'Otto', 'Paul', 'Rosa', 'Sam', 'Tess', 'Uma', 'Nils', 'Mia', 'Leo', 'Kim'];
 const chairs = (count: number): Chair[] => PEOPLE.slice(0, count).map((name, i) => ({ id: `p${i}`, name, empty: false }));
-const extras = { guide: 'https://example.org/', tips: true, tracks: null, now: 0, tokenLabel: (k: string) => TOKEN_LABEL[k as 'poisoned'] };
+const extras = { guide: 'https://example.org/', tips: true, tracks: null, now: 0 };
 
 const night = (role: RoleId, play: Partial<Play> = {}, table: Chair[] = chairs(8)): Array<Slide & { scene: WakeScene }> =>
   slidesOf(role, { ...start, ...play }, table).filter((s): s is Slide & { scene: WakeScene } => s.scene.kind === 'wake');

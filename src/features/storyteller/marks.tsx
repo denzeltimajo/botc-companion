@@ -25,7 +25,7 @@ export function MarkIcon({ token }: { token: Pick<Token, 'kind' | 'source'> }) {
 }
 
 export const markTitle = (token: Token): string => {
-  const source = token.source && ['wrong', 'townsfolk', 'outsider', 'minion', 'spent', 'drunk', 'safe', 'pardoned'].includes(token.kind) ? ` (${roleName(token.source)})` : '';
+  const source = token.source && ['spent', 'drunk', 'safe', 'pardoned'].includes(token.kind) ? ` (${roleName(token.source)})` : '';
   return `${tokenLabel(token)}${source}${token.void ? ', no effect' : ''}`;
 };
 

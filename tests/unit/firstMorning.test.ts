@@ -15,7 +15,7 @@ function morning(cycle: number, dead: string[]) {
   game.night.deaths = ids;
   startDay(game);
   announceDeaths(game);
-  return { game, state: toPublicState(game, defaultControls(), { card: null, guide: '', tips: false, joinUrl: null, lesson: null, tracks: null, now: 0, tokenLabel: String }) };
+  return { game, state: toPublicState(game, defaultControls(), { card: null, guide: '', tips: false, joinUrl: null, lesson: null, tracks: null, now: 0 }) };
 }
 
 describe('the first morning', () => {

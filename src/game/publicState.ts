@@ -1,6 +1,7 @@
 import type { ShowCard } from './cards';
 import { mayLook } from './claims';
 import { hasNominated, onTheBlock, tallyOf, votesNeeded, wasNominated } from './day';
+import { tokenLabels } from './effects';
 import type { Lesson } from './lessons';
 import { defaultMusic, defaultVolumes, halfOf, trackFor, type Moment, type MusicChoices, type Volumes } from './music';
 import { nightSteps } from './night';
@@ -173,7 +174,7 @@ function followGame(game: Game, card: ShowCard | null, joining: boolean): Moment
   return 'day';
 }
 
-const revealSeats = (game: Game, withTokens: (kind: string) => string): RevealSeat[] =>
+const revealSeats = (game: Game): RevealSeat[] =>
   game.seats.flatMap((s) =>
     s.kind === 'player' && s.role
       ? [
@@ -181,7 +182,7 @@ const revealSeats = (game: Game, withTokens: (kind: string) => string): RevealSe
             id: s.id,
             role: s.role,
             believes: s.believes,
-            tokens: s.tokens.map((t) => t.label || withTokens(t.kind)),
+            tokens: tokenLabels(s.tokens),
             ...(s.turned && s.turned !== alignmentOf(s.role) ? { turned: s.turned } : {}),
           },
         ]
@@ -197,7 +198,6 @@ interface Extras {
   /** Music the screen can play, or null while that is not known. */
   tracks: readonly string[] | null;
   now: number;
-  tokenLabel: (kind: string) => string;
 }
 
 /** Which slide it is, and nothing else that the phone may know about it. */
@@ -270,8 +270,8 @@ export function toPublicState(game: Game, controls: ScreenControls, extras: Extr
     executionDied: scene === 'execution' && (game.day.execution?.died ?? false),
     executionSurvived: scene === 'execution' && (game.day.execution?.survived ?? false),
     card,
-    grimoire: card?.kind === 'grimoire' ? revealSeats(game, extras.tokenLabel) : null,
-    reveal: game.stage === 'over' && controls.reveal ? revealSeats(game, extras.tokenLabel).map((s) => ({ ...s, tokens: [] })) : null,
+    grimoire: card?.kind === 'grimoire' ? revealSeats(game) : null,
+    reveal: game.stage === 'over' && controls.reveal ? revealSeats(game).map((s) => ({ ...s, tokens: [] })) : null,
     win: game.stage === 'over' ? game.win : null,
     suspense: controls.suspense,
     guide: extras.guide,

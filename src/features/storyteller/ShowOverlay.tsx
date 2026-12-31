@@ -10,7 +10,7 @@ import { HoldButton, SlideButton } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { PlayerCard, type CardSeat } from '../../ui/PlayerCard';
 import type { Game, RoleId } from '../../game/types';
-import { tokenLabel } from '../../game/effects';
+import { tokenLabels } from '../../game/effects';
 import { closeCard, editAnswer, isQuestion, stopShowing } from './session';
 
 /** Seats as a card may show them. Characters are only included for the Spy's look at the Grimoire. */
@@ -21,7 +21,7 @@ export const cardSeats = (game: Game, withRoles: boolean): CardSeat[] =>
     empty: s.kind === 'empty',
     // Only the Grimoire says who has died tonight. Nobody else may find out before the morning.
     dead: withRoles ? !isAlive(s) : s.shownDead,
-    ...(withRoles ? { role: s.role, believes: s.believes, tokens: s.tokens.map(tokenLabel), turned: s.role && sideOf(s) !== alignmentOf(s.role) ? sideOf(s) : undefined } : {}),
+    ...(withRoles ? { role: s.role, believes: s.believes, tokens: tokenLabels(s.tokens), turned: s.role && sideOf(s) !== alignmentOf(s.role) ? sideOf(s) : undefined } : {}),
   }));
 
 /** The dark screen a woken player looks at, on the storyteller's own phone. */

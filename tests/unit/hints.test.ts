@@ -285,7 +285,7 @@ describe('What the Washerwoman, the Librarian and the Investigator are going to 
 
   it('never reaches the public screen before it is shown', () => {
     const game = dealt(TABLE);
-    const extras = { card: null, guide: '', tips: true, joinUrl: 'x', lesson: null, now: 0, tracks: [], tokenLabel: (kind: string) => kind };
+    const extras = { card: null, guide: '', tips: true, joinUrl: 'x', lesson: null, now: 0, tracks: [] };
     expect(JSON.stringify(toPublicState(game, defaultControls(), extras))).not.toMatch(/hint|truthful|monk|chef/i);
     expect(seatById(game, 's0')!.role).toBe('washerwoman');
   });

@@ -6,8 +6,9 @@ export interface RingLayout {
   rx: number;
   ry: number;
   points: RingPoint[];
-  /** Height of the label under each token. Shorter when the ring is tight. */
+  /** Size of the labels under the tokens, the tallest of them. Smaller when the ring is tight. */
   labelHeight: number;
+  labelWidth: number;
 }
 
 export interface Size {
@@ -16,9 +17,14 @@ export interface Size {
 }
 
 export interface FitOptions {
-  /** Room for a name under each token. Zero when names are written inside the ovals. */
-  labelHeight: number;
+  /** Room for a name under each token, for all alike or one by one. Zero when names are written inside the ovals. */
+  labelHeight: number | readonly number[];
   labelWidth: number;
+  /**
+   * For text that gets smaller along with the tokens: the token below which it no longer does, because nobody could read it. The
+   * room is what the largest token needs then, and smaller ones take less of it.
+   */
+  textUntil?: number | undefined;
   max: number;
   min: number;
   squareness: number;
@@ -26,27 +32,31 @@ export interface FitOptions {
   aspect: number;
 }
 
-/** Whether two of them are on top of each other. */
-function crowded(points: readonly RingPoint[], across: number, down: number): boolean {
+/** Whether two of them are on top of each other. All are equally wide, and each is centered on its point. */
+function crowded(points: readonly RingPoint[], width: number, heights: readonly number[], gap: number): boolean {
   for (let i = 0; i < points.length; i++)
-    for (let j = i + 1; j < points.length; j++) if (Math.abs(points[i]!.x - points[j]!.x) < across && Math.abs(points[i]!.y - points[j]!.y) < down) return true;
+    for (let j = i + 1; j < points.length; j++)
+      if (Math.abs(points[i]!.x - points[j]!.x) < width + gap && Math.abs(points[i]!.y - points[j]!.y) < (heights[i]! + heights[j]!) / 2 + gap) return true;
   return false;
 }
 
 /** The largest tokens that fit around the ring without touching each other. */
 export function fitRing(width: number, height: number, count: number, place: (index: number) => number, options: FitOptions): RingLayout {
-  const { labelHeight, labelWidth, max, min, squareness, gap, aspect } = options;
-  const attempt = (token: number): RingLayout & { blockWidth: number; blockHeight: number } => {
+  const { max, min, squareness, gap, aspect, textUntil } = options;
+  const labels = typeof options.labelHeight === 'number' ? Array.from({ length: count }, () => options.labelHeight as number) : options.labelHeight;
+  const attempt = (token: number): RingLayout & { blockWidth: number; heights: number[] } => {
+    const text = textUntil === undefined ? 1 : Math.max(token, textUntil) / max;
+    const labelHeight = Math.max(0, ...labels) * text;
+    const labelWidth = options.labelWidth * text;
     const blockWidth = Math.max(token * aspect, labelWidth);
-    const blockHeight = token + labelHeight;
     const rx = Math.max(10, (width - blockWidth) / 2 - 2);
-    const ry = Math.max(10, (height - blockHeight) / 2 - 2);
+    const ry = Math.max(10, (height - token - labelHeight) / 2 - 2);
     const points = Array.from({ length: count }, (_, i) => ringPoint(place(i), rx, ry, squareness));
-    return { token, rx, ry, points, labelHeight, blockWidth, blockHeight };
+    return { token, rx, ry, points, labelHeight, labelWidth, blockWidth, heights: labels.map((label) => token + label * text) };
   };
   for (let token = max; token > min; token -= 2) {
     const layout = attempt(token);
-    if (!crowded(layout.points, layout.blockWidth + gap, layout.blockHeight + gap)) return layout;
+    if (!crowded(layout.points, layout.blockWidth, layout.heights, gap)) return layout;
   }
   return attempt(min);
 }
@@ -59,8 +69,8 @@ export interface ClearRing {
 }
 
 /** Whether somebody sits under what stands in the corner. An oval may come closer than the box around it. */
-function reaches(corner: Size, size: Size, { layout, right, bottom }: ClearRing, { labelWidth, aspect }: FitOptions): boolean {
-  const across = Math.max(layout.token * aspect, labelWidth) / 2;
+function reaches(corner: Size, size: Size, { layout, right, bottom }: ClearRing, { aspect }: FitOptions): boolean {
+  const across = Math.max(layout.token * aspect, layout.labelWidth) / 2;
   const down = (layout.token + layout.labelHeight) / 2;
   return layout.points.some((point) => {
     // From the middle of the token to the nearest spot that is taken.

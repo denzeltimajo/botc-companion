@@ -17,7 +17,7 @@ function counting(...roles: RoleId[]): Game {
   return game;
 }
 const vote = (game: Game, ...ids: string[]) => ids.forEach((id) => toggleVote(game, id));
-const extras = { card: null, guide: '', tips: true, joinUrl: null, lesson: null, now: 0, tracks: [], tokenLabel: (kind: string) => kind };
+const extras = { card: null, guide: '', tips: true, joinUrl: null, lesson: null, now: 0, tracks: [] };
 
 describe('A Butler who keeps their hand down although their master votes', () => {
   it('is mentioned to the storyteller, together with a way to count them', () => {

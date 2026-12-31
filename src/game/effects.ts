@@ -1,3 +1,4 @@
+import { and } from './acts/act';
 import { uid } from './random';
 import { isDemon, isMinion, roleName } from './roles';
 import {
@@ -24,10 +25,10 @@ export const TOKEN_LABEL: Record<TokenKind, string> = {
   protected: 'Protected',
   herring: 'Red herring',
   master: 'Master',
-  townsfolk: 'Townsfolk',
-  outsider: 'Outsider',
-  minion: 'Minion',
-  wrong: 'Wrong',
+  townsfolk: 'Clue',
+  outsider: 'Clue',
+  minion: 'Clue',
+  wrong: 'False clue',
   executed: 'Executed',
   spent: 'No ability',
   newdemon: 'New Demon',
@@ -44,7 +45,22 @@ export const TOKEN_LABEL: Record<TokenKind, string> = {
   gift: 'From the Boffin',
 };
 
-export const tokenLabel = (token: Token): string => token.label?.trim() || TOKEN_LABEL[token.kind];
+/** The two players somebody was shown on the first night. Next to a name, that only makes sense with whose clue it is. */
+const CLUES: readonly TokenKind[] = ['townsfolk', 'outsider', 'minion', 'wrong'];
+
+/** What the signs at one seat say. Whatever is the same for several of them is said once. */
+export function tokenLabels(tokens: readonly Token[]): string[] {
+  const said = new Map<string, Set<RoleId>>();
+  for (const { kind, source, label } of tokens) {
+    const text = label?.trim() || TOKEN_LABEL[kind];
+    const whose = said.get(text) ?? new Set();
+    if (source && CLUES.includes(kind)) whose.add(source);
+    said.set(text, whose);
+  }
+  return [...said].map(([text, whose]) => (whose.size > 0 ? `${text} for ${and([...whose].map((role) => `the ${roleName(role)}`))}` : text));
+}
+
+export const tokenLabel = (token: Token): string => tokenLabels([token])[0]!;
 
 export function placeToken(
   game: Game,

@@ -157,7 +157,7 @@ function Town({ state }: { state: PublicState }) {
           {...(reveal.size > 0 ? {} : { aspect: (w: number, h: number) => (w > h * 1.2 ? 1.36 : 0.96) })}
           squareness={2.7}
           clearCentre={scene === 'lobby' || scene === 'join' || scene === 'over' ? 'measured' : true}
-          {...(reveal.size > 0 ? { labels: roomFor(19, linesUnder(shown)) } : {})}
+          {...(reveal.size > 0 ? { labels: roomFor(19, Math.max(...shown.map(linesUnder))) } : {})}
           {...(scene === 'join' ? {} : { ray: (seat: PublicSeat) => (seat.empty ? null : scene === 'vote' && voted.has(seat.id) ? 'lit' : '') })}
           hand={sweeping ? (vote.order[vote.cursor] ?? null) : null}
           handMs={Math.min(500, (vote?.stepMs ?? 1500) * 0.45)}

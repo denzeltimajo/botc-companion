@@ -15,7 +15,7 @@ const sound = (game: Game, music: MusicChoices, more: More = {}) =>
   toPublicState(
     game,
     { ...defaultControls(), ...more.controls, scene: more.scene ?? 'auto', music },
-    { card: more.card ?? null, guide: '', tips: true, joinUrl: null, lesson: more.lesson ?? null, tracks: more.tracks === undefined ? OWN : more.tracks, now: 0, tokenLabel: (k) => k },
+    { card: more.card ?? null, guide: '', tips: true, joinUrl: null, lesson: more.lesson ?? null, tracks: more.tracks === undefined ? OWN : more.tracks, now: 0 },
   ).music;
 const playing = (game: Game, music: MusicChoices, more: More = {}) => sound(game, music, more).track;
 

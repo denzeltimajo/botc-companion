@@ -4,7 +4,7 @@ import type { ShowCard } from '../game/cards';
 import { TEAMS, TEAM_LABEL, isEvilTeam, roleOf, teamOf } from '../game/roles';
 import type { Alignment, RoleId } from '../game/types';
 import { Icon, RoleIcon } from './Icon';
-import { SeatRing, roomFor } from './SeatRing';
+import { SeatRing } from './SeatRing';
 
 /** What a card needs to know about the table. Works from the phone's game or the public screen's picture. */
 export interface CardSeat {
@@ -240,16 +240,22 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], onGuess, g
         </div>
       );
     }
-    case 'grimoire':
+    case 'grimoire': {
+      const largest = (width: number, height: number) => (large ? Math.min(168, Math.min(width, height) * 0.168) : 70);
       return (
         <div className="card card--map card--grimoire">
           <div className="card__map">
             <SeatRing
               seats={seats}
               place={place}
-              labels={large ? roomFor(21, linesUnder(seats)) : { height: 36, width: 68 }}
-              max={large ? 168 : 70}
-              share={large ? 0.168 : 1}
+              labels={(width, height, seat) => {
+                const lines = linesUnder(seat);
+                const oval = largest(width, height);
+                // On a phone the letters are always about as small as they can be. On the public screen they go by the ovals.
+                return large ? { height: oval * (0.29 + 0.171 * lines), width: oval * 1.3 } : { height: 15 + 10 * lines, width: 68 };
+              }}
+              {...(large ? { textUntil: 65, gap: 10 } : {})}
+              max={largest}
               min={26}
               squareness={2.6}
               render={(seat) => <GrimoireSpot seat={seat} name={nameOf(seats, seat.id)} />}
@@ -257,6 +263,7 @@ export function PlayerCard({ card, seats, place, onPick, picked = [], onGuess, g
           </div>
         </div>
       );
+    }
   }
 }
 
@@ -350,30 +357,40 @@ export function Side({ role }: { role: RoleId }) {
   );
 }
 
-/** What is written below a name in the Grimoire: the character, who the Drunk thinks they are, and any reminders. */
-const underName = ({ role, believes, tokens, turned }: CardSeat): [string, string] => [
-  `${role ? roleOf(role).name : ''}${believes ? ` (${roleOf(believes).name})` : ''}${turned ? `, ${turned}` : ''}`,
-  tokens?.length ? ` · ${tokens.join(', ')}` : '',
-];
+/** What is written below a name in the Grimoire: the character, and who the Drunk thinks they are. */
+const characterOf = ({ role, believes, turned }: CardSeat): string =>
+  `${role ? roleOf(role).name : ''}${believes ? ` (${roleOf(believes).name})` : ''}${turned ? `, ${turned}` : ''}`;
 
-/** How many lines the longest of them takes on the public screen, where about 17 letters fit next to each other. */
-export const linesUnder = (seats: readonly CardSeat[]): number => Math.max(1, ...seats.map((seat) => Math.ceil(underName(seat).join('').length / 17)));
+/** How many lines this takes below a name in the Grimoire, where about 17 letters fit next to each other. */
+function linesOf(text: string): number {
+  let [lines, used] = [1, 0];
+  for (const { length } of text.split(' ')) {
+    if (used > 0 && used + 1 + length > 17) [lines, used] = [lines + 1, 0];
+    used += used > 0 ? length + 1 : length;
+  }
+  return lines;
+}
+
+/** The same for everything below it, with the space above each sign. */
+export const linesUnder = (seat: CardSeat): number => (seat.tokens ?? []).reduce((lines, sign) => lines + 0.3 + linesOf(sign), linesOf(characterOf(seat)));
 
 /** A seat with its character showing. In team colors only at the end of the game, when everybody may know. */
 export function GrimoireSpot({ seat, name, colored }: { seat: CardSeat; name: string; colored?: boolean }) {
   if (seat.empty) return null;
   const role = seat.role ? roleOf(seat.role) : null;
-  const [character, reminders] = underName(seat);
   return (
     <span className="reveal" data-dead={seat.dead ? '' : undefined} data-team={colored ? role?.team : undefined}>
       <span className="reveal__oval">{role && <RoleIcon role={role.id} line={4} />}</span>
       <span className="reveal__name" style={{ '--n': name.length } as CSSProperties}>
         {name}
       </span>
-      <small>
-        {character}
-        {reminders && <b>{reminders}</b>}
-      </small>
+      <small>{characterOf(seat)}</small>
+      {/* Not in one line with the character, or it would seem to be about that. */}
+      {seat.tokens?.map((sign) => (
+        <small key={sign} className="reveal__sign">
+          {sign}
+        </small>
+      ))}
     </span>
   );
 }

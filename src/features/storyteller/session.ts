@@ -1,6 +1,5 @@
 import { act, asideStore, createStore, enabledRoles, gameStore, guideConfig, realGame, setSettings, settingsStore, showingStore, useSettings, type MusicLink, type Settings, type Showing } from '../../app/store';
 import type { ShowCard } from '../../game/cards';
-import { TOKEN_LABEL } from '../../game/effects';
 import { guideUrl } from '../../game/guideLink';
 import { currentStep, finishStep } from '../../game/game';
 import { blankAnswer, cardsFor, fillAnswer, isNaming, namesCharacter, nightSteps, type Step } from '../../game/night';
@@ -8,7 +7,7 @@ import { toPracticeState, toPublicState } from '../../game/publicState';
 import { secureRng } from '../../game/random';
 import { seatName } from '../../game/seating';
 import { roleName } from '../../game/roles';
-import type { Answer, Game, RoleId, TokenKind } from '../../game/types';
+import type { Answer, Game, RoleId } from '../../game/types';
 import { tidyTitle } from '../../game/youtube';
 import type { ScreenInfo } from '../../net/protocol';
 import { ScreenLink, type LinkSnapshot } from '../../net/screenLink';
@@ -86,7 +85,6 @@ export function startBroadcast(): () => void {
       tips,
       tracks: playableOn(linkStore.get().info),
       now: Date.now(),
-      tokenLabel: (kind: string) => TOKEN_LABEL[kind as TokenKind],
     };
     // Nothing is ever put in front of a card for a player who has really been woken.
     screenLink().push(

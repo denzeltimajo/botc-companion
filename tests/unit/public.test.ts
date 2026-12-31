@@ -32,7 +32,7 @@ import { ALL, LISTS, seat, table } from './helpers';
 
 const guide = 'https://example.github.io/botc-companion/#/guide/1abc';
 const snapshot = (game: Game, card: Parameters<typeof toPublicState>[2]['card'] = null) =>
-  toPublicState(game, defaultControls(), { card, guide, tips: true, joinUrl: null, lesson: null, tracks: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
+  toPublicState(game, defaultControls(), { card, guide, tips: true, joinUrl: null, lesson: null, tracks: null, now: 0 });
 
 /** Words that would give a character or a private marker away. */
 const SECRETS = [
@@ -130,7 +130,7 @@ describe('public screen privacy', () => {
 describe('players joining', () => {
   const url = 'https://example.github.io/botc-companion/#/join/CDFGHJKLMN';
   const picture = (game: Game, joinUrl: string | null = url) =>
-    toPublicState(game, defaultControls(), { card: null, guide, tips: true, joinUrl, lesson: null, tracks: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
+    toPublicState(game, defaultControls(), { card: null, guide, tips: true, joinUrl, lesson: null, tracks: null, now: 0 });
 
   it('puts the code up once players may look, and only before the first night', () => {
     const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');
@@ -167,7 +167,7 @@ describe('a vote on the public screen', () => {
     return game;
   };
   const picture = (game: Game) =>
-    toPublicState(game, defaultControls(), { card: null, guide, tips: true, joinUrl: null, lesson: null, tracks: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
+    toPublicState(game, defaultControls(), { card: null, guide, tips: true, joinUrl: null, lesson: null, tracks: null, now: 0 });
 
   it('has a number and no names while hands are only counted, and a last vote is gone as soon as somebody says so', () => {
     const game = voting();
@@ -195,7 +195,7 @@ describe('a vote on the public screen', () => {
 describe('tutorials on the public screen', () => {
   const lesson: Lesson = { deck: 'slayer', at: 2, picks: ['s2'] };
   const picture = (game: Game, patch: Partial<ScreenControls> = {}, card: ShowCard | null = null, shown: Lesson | null = lesson) =>
-    toPublicState(game, { ...defaultControls(), ...patch }, { card, guide, tips: true, joinUrl: null, lesson: shown, tracks: null, now: 0, tokenLabel: (k) => TOKEN_LABEL[k as 'poisoned'] });
+    toPublicState(game, { ...defaultControls(), ...patch }, { card, guide, tips: true, joinUrl: null, lesson: shown, tracks: null, now: 0 });
 
   it('come before anything else on the screen, and leave it as it was', () => {
     const game = table('chef', 'empath', 'monk', 'saint', 'spy', 'imp');

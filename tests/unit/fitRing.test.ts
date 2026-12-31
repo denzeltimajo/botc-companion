@@ -78,3 +78,39 @@ describe('A ring of names with a video in the corner', () => {
       expect(fitClear(size, nothing, 9, (i) => i / 9, options)).toEqual({ layout: fitRing(size.width, size.height, 9, (i) => i / 9, options), right: 0, bottom: 0 });
   });
 });
+
+describe('A ring with more to say about some than about others', () => {
+  /** What the Spy sees on phones, tablets and upright screens. */
+  const AREAS: Size[] = [{ width: 320, height: 480 }, { width: 374, height: 640 }, { width: 780, height: 1000 }];
+  const options = { labelWidth: 68, max: 70, min: 26, squareness: 2.6, gap: 4, aspect: 0.78 };
+  const heights = (count: number) => Array.from({ length: count }, (_, i) => [25, 25, 48, 25, 71][(i * 3 + count) % 5]!);
+
+  it('gives everybody the room for their own text, and not for the longest', () => {
+    let larger = 0;
+    for (const { width, height } of AREAS)
+      for (let count = 5; count <= 15; count++) {
+        const own = heights(count);
+        const place = (i: number) => i / count;
+        const ring = fitRing(width, height, count, place, { ...options, labelHeight: own });
+        const alike = fitRing(width, height, count, place, { ...options, labelHeight: Math.max(...own) });
+        expect(ring.token).toBeGreaterThanOrEqual(alike.token);
+        if (ring.token > alike.token) larger++;
+        const boxes = ring.points.map(({ x, y }, i) => ({ x, y, half: (ring.token + own[i]!) / 2 }));
+        for (const box of boxes) expect(Math.abs(box.y) + box.half).toBeLessThanOrEqual(height / 2);
+        if (ring.token > options.min)
+          boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect(Math.abs(a.x - b.x) >= options.labelWidth || Math.abs(a.y - b.y) >= a.half + b.half).toBe(true)));
+      }
+    expect(larger).toBeGreaterThan(5);
+  });
+
+  it('makes the text smaller along with the ovals for as long as somebody can read it', () => {
+    const large = { ...options, max: 168, labelHeight: 120, labelWidth: 218, textUntil: 65, gap: 10 };
+    const sizes = [1, 0.6, 0.4, 0.25].map((scale) => fitRing(1900 * scale, 1000 * scale, 15, (i) => i / 15, large));
+    for (const { token, labelHeight, labelWidth } of sizes) {
+      const letters = Math.max(token, large.textUntil) / large.max;
+      expect([labelHeight, labelWidth]).toEqual([large.labelHeight * letters, large.labelWidth * letters]);
+    }
+    expect(sizes[0]!.token).toBeGreaterThan(large.textUntil);
+    expect(sizes[3]!.token).toBeLessThan(large.textUntil);
+  });
+});
