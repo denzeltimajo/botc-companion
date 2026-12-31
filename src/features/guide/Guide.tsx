@@ -237,8 +237,8 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
         </p>
       </footer>
       {notes && (
-        <button ref={button} type="button" className="guide__notes" aria-expanded={noting} onClick={toggleNotes}>
-          <Icon name="notepad" line={6} /> Notepad
+        <button ref={button} type="button" className="guide__notes" aria-label="Notepad" title="Notepad" aria-expanded={noting} onClick={toggleNotes}>
+          <Icon name="notepad" line={6} />
         </button>
       )}
       {below && (

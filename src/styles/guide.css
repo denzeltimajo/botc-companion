@@ -29,8 +29,7 @@
 .guide[data-size='xl'] {
   --p: max(2.2px, 100 * var(--vw) / 1280);
   --h: var(--p);
-  /* On a phone, the two buttons still have to fit next to each other. */
-  --b: min(var(--p), 100 * var(--vw) / 215);
+  --b: var(--p);
   --gutter: calc(16 * var(--p));
 }
 .guide {
@@ -528,11 +527,11 @@
   line-height: 1.45;
 }
 
-/* Follows along once the top is out of sight. */
+/* The notepad is always within reach, and the way back up follows along once the top is out of sight. */
+.guide__notes,
 .guide__back {
   position: fixed;
   z-index: 5;
-  right: calc(12 * var(--b) + var(--beside) + env(safe-area-inset-right, 0px));
   bottom: calc(14 * var(--b) + var(--safe-bottom));
   display: grid;
   place-items: center;
@@ -543,31 +542,13 @@
   background: #000;
   color: var(--pale);
   font-size: calc(24 * var(--b));
+}
+.guide__back {
+  right: calc(12 * var(--b) + var(--beside) + env(safe-area-inset-right, 0px));
   animation: enter-up 0.35s var(--ease);
 }
-
-/* Always within reach, on the other side. */
-.guide > .guide__notes {
-  position: fixed;
-  z-index: 5;
+.guide__notes {
   left: calc(12 * var(--b) + env(safe-area-inset-left, 0px));
-  bottom: calc(14 * var(--b) + var(--safe-bottom));
-  display: flex;
-  align-items: center;
-  gap: calc(9 * var(--b));
-  height: calc(50 * var(--b));
-  margin: 0;
-  padding: 0 calc(22 * var(--b)) 0 calc(19 * var(--b));
-  border: max(1px, var(--b)) solid var(--pale);
-  border-radius: 50%;
-  background: #000;
-  color: var(--pale);
-  font-size: calc(13 * var(--b));
-  font-weight: 500;
-  text-transform: uppercase;
-}
-.guide__notes .icon {
-  font-size: calc(23 * var(--b));
 }
 .guide__notes:active,
 .guide__notes[aria-expanded='true'] {
