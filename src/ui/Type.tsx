@@ -15,9 +15,6 @@ export interface CutSpec {
 const CLEAN: Record<string, number[]> = {
   Sentry: [26.5, 62],
   Bell: [50.5],
-  Brewing: [54],
-  'Bad Moon': [23, 70],
-  Rising: [60.5],
   'your seats': [63.5],
   screen: [52.5],
   guide: [64],

@@ -10,14 +10,6 @@ import { Icon, RoleIcon } from '../../ui/Icon';
 import { Lava } from '../../ui/Lava';
 import { Cut, Marquee } from '../../ui/Type';
 
-/** A name on two lines, cut where the longer one is shortest. */
-function halves(name: string): [string, string] {
-  const words = name.split(' ');
-  const cut = (n: number): [string, string] => [words.slice(0, n).join(' '), words.slice(n).join(' ')];
-  const longest = (n: number) => Math.max(...cut(n).map((line) => line.length));
-  return cut(words.reduce((best, _, i) => (i > 0 && longest(i) < longest(best) ? i : best), 1));
-}
-
 export function Home() {
   const stage = useGame((g) => g.stage);
   const cycle = useGame((g) => g.cycle);
@@ -27,9 +19,6 @@ export function Home() {
   const preset = usePreset();
   const tips = useSettings((s) => s.tips);
   const notes = useSettings((s) => s.notes);
-  const { name, roles } = preset;
-  const [first, second] = halves(name);
-  const fit = { '--fit': Math.min(1, 7.5 / Math.max(first.length, second.length)), '--fit-wide': Math.min(1, 15.5 / name.length) } as CSSProperties;
   const enlarged = useEnlarged();
 
   return (
@@ -44,33 +33,24 @@ export function Home() {
             Storyteller’s companion
           </span>
         </div>
-        <a className="micro link" href={`#/guide/${encodeGuide({ roles, tips, notes, ...guideName(preset) })}`}>
+        <a className="micro link" href={`#/guide/${encodeGuide({ roles: preset.roles, tips, notes, ...guideName(preset) })}`}>
           Characters
         </a>
       </header>
 
       <div className="home__hero">
-        <h1 className="display">
-          {/* Four lines on an upright screen, two on a wide one. */}
-          <span className="home__name">
+        <hgroup className="display">
+          {/* Two lines each on an upright screen, one each on a wide one. */}
+          <h1>
             <span>
               <Cut text="Sentry" cuts={[{ at: 31, lean: 2.4, slip: 0.06 }, { at: 66, lean: -1.6, slip: 0.02 }]} />
             </span>{' '}
             <span>
               <Cut text="Bell" cuts={[{ at: 52, lean: -2, slip: -0.05 }]} />
             </span>
-          </span>{' '}
-          <span className="home__script" style={fit}>
-            <span>
-              <Cut text={first} cuts={[{ at: 24, lean: 1.5, slip: 0.05, line: false }, { at: 70, lean: 2.2, slip: -0.02 }]} />
-            </span>{' '}
-            {second && (
-              <span>
-                <Cut text={second} cuts={[{ at: 58, lean: -2.4, slip: 0.055 }]} />
-              </span>
-            )}
-          </span>
-        </h1>
+          </h1>
+          <p>A Blood on the Clocktower companion app</p>
+        </hgroup>
       </div>
 
       <nav className="home__choices" aria-label="Choose what this device is">

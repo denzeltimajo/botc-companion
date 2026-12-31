@@ -33,26 +33,27 @@
   padding: 26px var(--gutter) 30px;
   font-size: clamp(66px, 21.5vw, 190px);
 }
-.home__hero h1 {
+.home__hero hgroup {
   position: relative;
   line-height: 0.9;
   color: #dcdcd8;
 }
-.home__hero h1 > span,
-.home__hero h1 > span > span {
+.home__hero h1 > span {
   display: block;
 }
-.home__name > span:first-child,
-.home__script > span:first-child {
+.home__hero h1 > span:first-child {
   text-align: right;
 }
-.home__name > span:last-child {
+.home__hero h1 > span:last-child {
   padding-left: 0.62em;
 }
-/* The preset in use. Names can be long, so their letters get smaller to fit: two lines on an upright screen, one on a wide one. */
-.home__script {
-  font-size: calc(1em * var(--fit, 1));
+/* As large as it can be with the name of the game on one line of an upright screen, and all of it on one line of a wide one. */
+.home__hero p {
+  margin-top: 0.5em;
+  font-size: 0.39em;
+  line-height: 1;
   letter-spacing: -0.012em;
+  animation: slip 0.9s 0.14s var(--ease) both;
 }
 .home__lava {
   color: var(--pale);
@@ -113,7 +114,7 @@
   .home__hero {
     font-size: clamp(110px, min(calc(21vw / var(--enlarged, 1)), calc(19vh / var(--enlarged, 1))), 230px);
   }
-  .home__hero h1 {
+  .home__hero hgroup {
     width: min(100%, 6.4em);
     margin-inline: auto;
   }
@@ -134,19 +135,18 @@
   .home__hero {
     font-size: clamp(64px, min(calc(12.8vw / var(--enlarged, 1)), calc(29vh / var(--enlarged, 1))), 250px);
   }
-  .home__hero h1 {
+  .home__hero hgroup {
     width: min(100%, 7.4em);
   }
-  .home__hero h1 > span {
+  .home__hero h1 {
     display: flex;
     gap: 0.25em;
   }
-  .home__hero h1 > .home__script {
-    justify-content: flex-end;
-    font-size: calc(1em * var(--fit-wide, 1));
-  }
-  .home__name > span:last-child {
+  .home__hero h1 > span:last-child {
     padding: 0;
+  }
+  .home__hero p {
+    text-align: right;
   }
 }
 /* A television, read from the sofa. */
