@@ -4,7 +4,7 @@ An unofficial companion for running Blood on the Clocktower in person: **Trouble
 
 **Open it: <https://denzeltimajo.github.io/botc-companion/>**
 
-One phone or tablet runs the game. A spare screen shows the town. Players scan a QR code to look up characters. Everything runs in the browser: no accounts, no server to host, and it works offline after the first visit.
+One phone or tablet runs the game. A spare screen shows the town. Players scan a QR code to look up characters and take notes. Everything runs in the browser: no accounts, no server to host, and it works offline after the first visit.
 
 ![Storyteller screens: your choices before anyone looks, the grimoire at night, a card for a woken player, and the vote by day](docs/storyteller.jpg)
 
@@ -85,6 +85,7 @@ Open **Tutorials** on the page with the players, or next to their QR code. For t
 - **Small, and without colors.** The character is written small and thin on a black screen, with its description in the size S of the guide. That is easy to read in your own hand, and a neighbor who happens to look over cannot make it out. It is plain white for everyone: icon, name, type, side and text. No team color for a neighbor to spot. The button that closes it waits a second the first time, so nobody taps it away unread.
 - **More with a tap.** Tapping the description brings up the rest of what the guide says to somebody with that character: when they wake, how it works, and how to play it if you have tips on. No other character is named there, because nobody has seen the guide yet.
 - **Looking again** from the guide is up to you. The switch takes effect on every phone at once.
+- **Everybody's name for the notepad.** A phone that has joined knows who sits at the table, so its [notepad](#the-notepad) can finish the names of players as well.
 - **Live list.** You see who has looked, and so does the public screen. If someone took the wrong name, free it.
 - **New characters, same phones.** Hand out again or play another game, and every phone gets its new character without scanning again. Until you let everyone look, it says that the character is on its way.
 
@@ -138,6 +139,19 @@ Players can pin the characters and statuses they want to keep track of. Pins sta
 
 Switch characters off or tips on, and the code changes to match. The settings live inside the link. Pins stay on the player's own phone for the evening, and the size for good.
 
+#### The notepad
+
+![A player's notepad: typing with names to finish, a drawing of the table with marks on it, and the storyteller's switch on the Guide page](docs/notepad.jpg)
+
+Players can take notes during the game. The button **Notepad** is always at the bottom left of the guide. On a phone the notepad fills the screen, and on a computer it opens next to the guide.
+
+- **Type.** It is one long page in a monospace font, like the notepad on any computer.
+- **Names to tap.** A row above the keyboard finishes what players type: everybody at the table and every character in the guide, as in "fo" for the Fortune Teller. Any word of a name will do, and so will initials. On a computer, the Tab key takes the first one. The names of players come from your phone, so it is the phones that have [joined](#players-join-with-their-own-phone) that know them. In a guide that was only scanned, a name is offered once it has been typed the first time.
+- **Draw.** One finger, a stylus or the mouse draws anywhere on the same page, in white, blue or red, and two fingers scroll. There is an eraser, and undo. A circle around a word stays around it, also when the phone is turned or something is added above, and a picture below the text makes way when the text gets there.
+- **Theirs alone.** Notes stay on the player's own device and are never sent to anybody. They are saved with every letter and are still there in the next game. Clearing the page takes a hold, and one tap brings everything back.
+
+The notepad is on until you switch it off on the **Guide** page. Phones that have joined follow at once, all others when they scan the code again.
+
 ## Running it locally
 
 ```bash
@@ -169,7 +183,7 @@ Pushing to `main` tests, builds and publishes the site with GitHub Pages (`.gith
 | `src/audio` | The synthesizer, the music, the sound cues, and the player for links to YouTube. |
 | `src/icons` | One SVG per character and per interface icon, all drawn for this project. |
 | `src/fonts` | Merriweather in a narrow cut, made by `scripts/fonts.py`, and its license. |
-| `src/features` | The home page, storyteller, public screen, guide and tutorial slides. |
+| `src/features` | The home page, storyteller, public screen, guide, notepad and tutorial slides. |
 
 The devices find each other through the free [PeerJS](https://peerjs.com) introduction server. To use your own, set `VITE_PEER_HOST`, `VITE_PEER_PORT`, `VITE_PEER_PATH` and `VITE_PEER_SECURE` when building.
 

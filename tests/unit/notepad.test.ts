@@ -117,6 +117,26 @@ const line = (...points: number[]): Stroke => ({ pen: 'white', points });
 const circle = (x: number, y: number, r: number): Stroke =>
   line(...Array.from({ length: 25 }, (_, i) => [x + r * Math.cos((i / 12) * Math.PI), y + r * Math.sin((i / 12) * Math.PI)]).flat().map((n) => Math.round(n * 10) / 10));
 
+const pairs = (points: readonly number[]) => Array.from({ length: points.length / 2 }, (_, i) => [points[2 * i]!, points[2 * i + 1]!] as const);
+/** As a finger goes that is in no hurry. */
+const everyPixel = (points: readonly number[]) =>
+  pairs(points).flatMap(([x, y], i, all) => {
+    const [ax, ay] = all[i - 1] ?? [x, y];
+    const steps = Math.max(1, Math.ceil(Math.hypot(x - ax, y - ay)));
+    return Array.from({ length: steps }, (_, k) => [ax + ((x - ax) * (k + 1)) / steps, ay + ((y - ay) * (k + 1)) / steps]).flat();
+  });
+/** Points all along a path. */
+const along = (path: string): number[] => {
+  let [x, y] = [0, 0];
+  return [...path.matchAll(/([MLQ])([^MLQ]+)/g)].flatMap(([, command, rest]) => {
+    const [a = 0, b = 0, c = a, d = b] = rest!.split(' ').map(Number);
+    const [fromX, fromY] = [x, y];
+    [x, y] = [c, d];
+    if (command !== 'Q') return [x, y];
+    return Array.from({ length: 8 }, (_, k) => (k + 1) / 8).flatMap((t) => [(1 - t) ** 2 * fromX + 2 * t * (1 - t) * a + t * t * c, (1 - t) ** 2 * fromY + 2 * t * (1 - t) * b + t * t * d]);
+  });
+};
+
 describe('a drawing', () => {
   it('keeps the shape of a line with far fewer points', () => {
     const wave = Array.from({ length: 300 }, (_, i) => [i, 100 + 40 * Math.sin(i / 25)]).flat();
@@ -130,8 +150,31 @@ describe('a drawing', () => {
   });
 
   it('goes from the first point to the last, and a tap is a dot', () => {
-    expect(pathOf([0, 0, 10, 10, 20, 0])).toBe('M0 0Q10 10 15 5L20 0');
+    // Straight on, then round a corner of 90 degrees.
+    expect(pathOf([0, 0, 10, 0, 20, 0])).toBe('M0 0L5 0Q10 0 15 0L20 0');
+    expect(pathOf([0, 0, 20, 0, 20, 20])).toBe('M0 0L17.7 0Q20 0 20 2.3L20 20');
     expect(pathOf([5, 5, 5.1, 5])).toBe('M5 5L5.1 5');
+  });
+
+  it('still looks like what was written once most of its points are gone', () => {
+    const letters = { Z: [0, 0, 20, 0, 0, 28, 20, 28], A: [0, 28, 10, 0, 20, 28], M: [0, 28, 2, 0, 10, 20, 18, 0, 20, 28], E: [18, 0, 0, 1, 0, 28, 19, 27] };
+    for (const [letter, corners] of Object.entries({ ...letters, O: circle(40, 40, 12).points, table: circle(150, 150, 120).points })) {
+      const finger = everyPixel(corners);
+      const line = everyPixel(along(pathOf(thin(finger))));
+      const missed = pairs(finger).map(([x, y]) => Math.min(...pairs(line).map(([a, b]) => Math.hypot(a - x, b - y))));
+      expect(Math.max(...missed), letter).toBeLessThan(1.5);
+    }
+  });
+
+  it('is round where the finger went round', () => {
+    const line = pairs(along(pathOf(thin(everyPixel(Array.from({ length: 721 }, (_, i) => [150 + 120 * Math.cos((i / 360) * Math.PI), 150 + 120 * Math.sin((i / 360) * Math.PI)]).flat())))));
+    const turns = line.slice(2).map(([x, y], i) => {
+      const [[ax, ay], [bx, by]] = [line[i]!, line[i + 1]!];
+      const turn = Math.atan2(y - by, x - bx) - Math.atan2(by - ay, bx - ax);
+      return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+    });
+    // No corner of more than two degrees anywhere.
+    expect(Math.max(...turns)).toBeLessThan((2 / 180) * Math.PI);
   });
 
   it('is rubbed out where the eraser comes across a line, however fast it goes', () => {

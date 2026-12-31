@@ -38,15 +38,31 @@ export function asDrawing(value: unknown): Drawing | null {
 
 const round = (value: number) => Math.round(value * 10) / 10;
 
-/** A soft line through the points: from the middle of one gap to the middle of the next, each point only pulling it over. */
+/** How far a line may cut a corner. */
+const CORNER = 0.8;
+
+/**
+ * A soft line through the points. It turns at each of them as gently as there is room for, but never misses one by more than a
+ * hair. So a circle is round, although only some of its points are left, and the corners of a Z stay where they were drawn.
+ */
 export function pathOf(points: readonly number[]): string {
-  const [x = 0, y = 0] = points;
-  let path = `M${round(x)} ${round(y)}`;
-  for (let i = 2; i + 3 < points.length; i += 2) {
-    const [ax, ay, bx, by] = points.slice(i, i + 4) as [number, number, number, number];
-    path += `Q${round(ax)} ${round(ay)} ${round((ax + bx) / 2)} ${round((ay + by) / 2)}`;
+  const spot = (x: number, y: number) => `${round(x)} ${round(y)}`;
+  let end = spot(points[0] ?? 0, points[1] ?? 0);
+  let path = `M${end}`;
+  for (let i = 0; i + 5 < points.length; i += 2) {
+    const [ax, ay, x, y, bx, by] = points.slice(i, i + 6) as [number, number, number, number, number, number];
+    const [before, after] = [Math.hypot(x - ax, y - ay) || 1, Math.hypot(bx - x, by - y) || 1];
+    const [dx, dy, ex, ey] = [(x - ax) / before, (y - ay) / before, (bx - x) / after, (by - y) / after];
+    // The curve begins this far before the point and ends as far behind it. In between, it misses the point by a quarter of that
+    // on a full turn to the side, and by nothing if it goes straight on.
+    const reach = (4 * CORNER) / Math.hypot(ex - dx, ey - dy);
+    const [back, on] = [Math.min(before / 2, reach), Math.min(after / 2, reach)];
+    const begin = spot(x - back * dx, y - back * dy);
+    if (begin !== end) path += `L${begin}`;
+    end = spot(x + on * ex, y + on * ey);
+    path += `Q${spot(x, y)} ${end}`;
   }
-  return `${path}L${round(points.at(-2) ?? x)} ${round(points.at(-1) ?? y)}`;
+  return `${path}L${spot(points.at(-2) ?? 0, points.at(-1) ?? 0)}`;
 }
 
 /** How far a point is from the line between two others. */
