@@ -255,19 +255,32 @@ describe('guide link', () => {
       const rng = seededRng(seed);
       const roles = (seed % 2 ? ROLE_IDS : TB_IDS).filter(() => rng() < 0.6) as RoleId[];
       const tips = rng() < 0.5;
+      const notes = rng() < 0.5;
       const name = ['', 'Friday night', 'Ça & l’été 50% / .', 'x'.repeat(80)][seed % 4]!;
-      const read = decodeGuide(encodeGuide({ roles, tips, ...(name ? { name } : {}) }));
-      expect(read).toEqual({ roles, tips, ...(name ? { name: name.slice(0, GUIDE_NAME).trim() } : {}) });
+      const read = decodeGuide(encodeGuide({ roles, tips, notes, ...(name ? { name } : {}) }));
+      expect(read).toEqual({ roles, tips, notes, ...(name ? { name: name.slice(0, GUIDE_NAME).trim() } : {}) });
     }
-    expect(decodeGuide(encodeGuide({ roles: [...ROLE_IDS], tips: true }))!.roles).toHaveLength(ROLE_IDS.length);
+    expect(decodeGuide(encodeGuide({ roles: [...ROLE_IDS], tips: true, notes: true }))!.roles).toHaveLength(ROLE_IDS.length);
   });
 
   it('still reads the codes of older versions, and writes them for Trouble Brewing', () => {
     // Taken from the app before there was anything but Trouble Brewing.
     expect(decodeGuide('14zsow')).toBeNull();
-    expect(decodeGuide('14zsov')).toEqual({ roles: [...TB_IDS], tips: true });
-    expect(encodeGuide({ roles: [...TB_IDS], tips: true })).toBe('14zsov');
-    expect(encodeGuide({ roles: [...BMR_IDS], tips: true })).toMatch(/^2[0-9a-z]{1,12}$/);
+    expect(decodeGuide('14zsov')).toEqual({ roles: [...TB_IDS], tips: true, notes: true });
+    expect(encodeGuide({ roles: [...TB_IDS], tips: true, notes: true })).toBe('14zsov');
+    expect(encodeGuide({ roles: [...BMR_IDS], tips: true, notes: true })).toMatch(/^2[0-9a-z]{1,12}$/);
+  });
+
+  it('says that there is no notepad with a zero in front, which older versions read as nothing at all', () => {
+    // How the app read a code before there was a notepad.
+    const before = (code: string) => [...code.match(/^([12])([0-9a-z]{1,60})(?:\.(.*))?$/)![2]!].reduce((sum, digit) => sum * 36n + BigInt(Number.parseInt(digit, 36)), 0n);
+    for (const roles of [[...TB_IDS], [...BMR_IDS], [...ROLE_IDS], [ROLE_IDS[0]]])
+      for (const tips of [true, false]) {
+        const [on, off] = [true, false].map((notes) => encodeGuide({ roles, tips, notes, name: 'Friday' })) as [string, string];
+        expect(off).toBe(`${on[0]}0${on.slice(1)}`);
+        expect(before(off)).toBe(before(on));
+        expect([on, off].map((code) => decodeGuide(code)!.notes)).toEqual([true, false]);
+      }
   });
 
   it('says what the characters are called', () => {
@@ -279,14 +292,15 @@ describe('guide link', () => {
     for (const bad of ['', '1', '2', '3abc', 'hello world', '1zzzzzzzzz', '1zzzzzz', '1-5', '14zsov.name', '2-5']) expect(decodeGuide(bad)).toBeNull();
   });
 
-  it('changes when a role or the tips switch changes', () => {
-    const base = encodeGuide({ roles: [...ROLE_IDS], tips: true });
-    expect(encodeGuide({ roles: [...ROLE_IDS], tips: false })).not.toBe(base);
-    expect(encodeGuide({ roles: ROLE_IDS.slice(1), tips: true })).not.toBe(base);
+  it('changes when a role or one of the switches changes', () => {
+    const base = encodeGuide({ roles: [...ROLE_IDS], tips: true, notes: true });
+    expect(encodeGuide({ roles: [...ROLE_IDS], tips: false, notes: true })).not.toBe(base);
+    expect(encodeGuide({ roles: [...ROLE_IDS], tips: true, notes: false })).not.toBe(base);
+    expect(encodeGuide({ roles: ROLE_IDS.slice(1), tips: true, notes: true })).not.toBe(base);
   });
 
   it('produces a QR code that a real reader decodes', () => {
-    const url = guideUrl({ roles: [...TB_IDS], tips: true }, { origin: 'https://someone.github.io', pathname: '/botc-companion/index.html' });
+    const url = guideUrl({ roles: [...TB_IDS], tips: true, notes: true }, { origin: 'https://someone.github.io', pathname: '/botc-companion/index.html' });
     expect(url).toMatch(/^https:\/\/someone\.github\.io\/botc-companion\/#\/guide\/1/);
     const { data, size } = encode(url, { ecc: 'M', border: 4 });
     const scale = 6;

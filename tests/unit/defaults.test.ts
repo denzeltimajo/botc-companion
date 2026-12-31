@@ -20,6 +20,16 @@ describe('what the app begins with', () => {
     expect(decodeGuide(encodeGuide(app.guideConfig()))!.tips).toBe(false);
   });
 
+  it('has a notepad in the guide, also on phones from before there was one, until the storyteller switches it off', async () => {
+    const app = await open({ 'belfry.settings': JSON.stringify({ tips: true, asked: true }) });
+    expect(settings(app).notes).toBe(true);
+    expect(decodeGuide(encodeGuide(app.guideConfig()))!.notes).toBe(true);
+    app.setSettings({ notes: false });
+    const later = await again(app);
+    expect(settings(later).notes).toBe(false);
+    expect(decodeGuide(encodeGuide(later.guideConfig()))!.notes).toBe(false);
+  });
+
   it('remembers what the storyteller changes', async () => {
     const app = await open();
     app.setSettings({ tips: true });

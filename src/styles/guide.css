@@ -1,12 +1,19 @@
 /*
  * Five sizes, for players who want more on their screen, or less. Everything is measured in --p, which is one pixel at M. The top
  * of the page has a measure of its own (--h), so that the switch stays under the finger of somebody who tries them one by one,
- * and so does the round button back to the top (--b), which has to stay easy to hit.
+ * and so do the two buttons at the bottom of the screen (--b), which have to stay easy to hit.
  */
 .guide {
   --p: 1px;
   --h: 1px;
   --b: 1px;
+  /* What the notepad takes of the window when it is open next to the guide, and a hundredth of what is left. */
+  --beside: 0px;
+  --vw: calc((100vw - var(--beside)) / 100);
+}
+.guide[data-beside] {
+  --beside: 480px;
+  margin-right: var(--beside);
 }
 .guide[data-size='xs'] {
   --p: 0.74px;
@@ -20,9 +27,10 @@
 }
 /* For a wall. It grows with the screen: three times as large as M in 4K, and six times in 8K. */
 .guide[data-size='xl'] {
-  --p: max(2.2px, 100vw / 1280);
+  --p: max(2.2px, 100 * var(--vw) / 1280);
   --h: var(--p);
-  --b: var(--p);
+  /* On a phone, the two buttons still have to fit next to each other. */
+  --b: min(var(--p), 100 * var(--vw) / 215);
   --gutter: calc(16 * var(--p));
 }
 .guide {
@@ -56,12 +64,12 @@
   position: relative;
   margin-top: calc(14 * var(--h));
   /* One line on every phone. */
-  font-size: clamp(34px, 11.6vw, 92 * var(--h));
+  font-size: clamp(34px, 11.6 * var(--vw), 92 * var(--h));
   white-space: nowrap;
   color: #dcdcd8;
 }
 .guide[data-size='xl'] h1 {
-  font-size: clamp(34px, (100vw - 2 * var(--gutter)) / 7.8, 92 * var(--h));
+  font-size: clamp(34px, (100 * var(--vw) - 2 * var(--gutter)) / 7.8, 92 * var(--h));
 }
 /* From one edge of the window to the other, while the words stay in the column. */
 .guide > .guide__top {
@@ -524,7 +532,7 @@
 .guide__back {
   position: fixed;
   z-index: 5;
-  right: calc(12 * var(--b) + env(safe-area-inset-right, 0px));
+  right: calc(12 * var(--b) + var(--beside) + env(safe-area-inset-right, 0px));
   bottom: calc(14 * var(--b) + var(--safe-bottom));
   display: grid;
   place-items: center;
@@ -536,6 +544,35 @@
   color: var(--pale);
   font-size: calc(24 * var(--b));
   animation: enter-up 0.35s var(--ease);
+}
+
+/* Always within reach, on the other side. */
+.guide > .guide__notes {
+  position: fixed;
+  z-index: 5;
+  left: calc(12 * var(--b) + env(safe-area-inset-left, 0px));
+  bottom: calc(14 * var(--b) + var(--safe-bottom));
+  display: flex;
+  align-items: center;
+  gap: calc(9 * var(--b));
+  height: calc(50 * var(--b));
+  margin: 0;
+  padding: 0 calc(22 * var(--b)) 0 calc(19 * var(--b));
+  border: max(1px, var(--b)) solid var(--pale);
+  border-radius: 50%;
+  background: #000;
+  color: var(--pale);
+  font-size: calc(13 * var(--b));
+  font-weight: 500;
+  text-transform: uppercase;
+}
+.guide__notes .icon {
+  font-size: calc(23 * var(--b));
+}
+.guide__notes:active,
+.guide__notes[aria-expanded='true'] {
+  background: var(--pale);
+  color: #000;
 }
 
 /* The rest of what players may want to look up. */
@@ -637,6 +674,10 @@
   font-size: calc(12 * var(--p));
   line-height: 1.4;
   color: var(--dim);
+}
+/* Clear of the button for the notepad as well, which is always there. */
+.guide[data-notes] .guide__foot {
+  padding-bottom: calc(28 * var(--p) + 64 * var(--b) + var(--safe-bottom));
 }
 .guide__foot .icon {
   font-size: calc(40 * var(--p));
@@ -816,6 +857,7 @@
 @media print {
   .guide__lava,
   .guide__back,
+  .guide__notes,
   .role__pin,
   .role__more .link {
     display: none;

@@ -451,7 +451,7 @@ describe('No Greater Joy', () => {
   });
 
   it('is what the players’ guide is called, whichever of its characters are hidden', () => {
-    const config = decodeGuide(encodeGuide({ roles: NGJ.roles, tips: true, ...guideName(NGJ) }))!;
+    const config = decodeGuide(encodeGuide({ roles: NGJ.roles, tips: true, notes: true, ...guideName(NGJ) }))!;
     expect([guideTitle(config), config.roles]).toEqual(['No Greater Joy', NGJ.roles]);
     // Published sets have no need for it, so their codes stay as short as they were.
     expect(OFFICIAL.map((p) => guideName(p).name)).toEqual([undefined, undefined, 'No Greater Joy']);

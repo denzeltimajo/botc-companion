@@ -12,7 +12,7 @@ import { Guide } from '../guide/Guide';
 import { CharacterScreen } from './CharacterScreen';
 
 /** A character comes with a guide. Without one, there is nothing to say about anybody else, and no advice. */
-const NO_GUIDE: GuideConfig = { roles: [], tips: false };
+const NO_GUIDE: GuideConfig = { roles: [], tips: false, notes: false };
 
 /** What a player sees after scanning the storyteller's code: their name, then their character, then the guide. */
 export function Join({ code }: { code: string }) {
@@ -87,6 +87,7 @@ function Page({ snapshot, link }: { snapshot: JoinSnapshot; link: PlayerLink | n
           asking,
           problem: problem === 'unreachable' ? 'The storyteller’s phone is not answering.' : null,
           onLook: () => link?.look(),
+          players: view.players,
         }}
       />
     );

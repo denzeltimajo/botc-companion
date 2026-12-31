@@ -8,7 +8,7 @@ import { generateBag } from '../../src/game/setup';
 import type { Game } from '../../src/game/types';
 import { ALL, LISTS, seat, table } from './helpers';
 
-const guide = { roles: ROLES.map((r) => r.id), tips: true };
+const guide = { roles: ROLES.map((r) => r.id), tips: true, notes: true };
 const view = (game: Game, claims: Claims, device: string, again = true) => viewFor(game, claims, device, { again, guide });
 const freeNames = (game: Game, claims: Claims, device: string) => view(game, claims, device).names.filter((n) => n.free).map((n) => n.id);
 
@@ -209,6 +209,25 @@ describe('seeing a character', () => {
     assignRole(game, 's0', 'monk', ALL, seededRng(1));
     commitTold(game, 's0', role);
     expect(view(game, claims, 'a').you?.waiting).toBe(true);
+  });
+});
+
+describe('names for the notepad', () => {
+  const told = (game: Game, claims: Claims, device: string, notes = true) => viewFor(game, claims, device, { again: true, guide: { ...guide, notes } }).players;
+
+  it('are those of everybody at the table, in seat order, for a phone that belongs to one of them', () => {
+    const game = setup();
+    const claims = pickName(game, {}, 'a', 's3')!;
+    expect(told(game, claims, 'a')).toEqual(['P0', 'P1', 'P3', 'P4', 'P5']);
+    expect(told(game, claims, 'stranger')).toEqual([]);
+    game.seats[0]!.name = 'Ana';
+    game.seats[1]!.name = ' ';
+    expect(told(game, claims, 'a')).toEqual(['Ana', 'Seat 2', 'P3', 'P4', 'P5']);
+  });
+
+  it('are nobody’s business without one', () => {
+    const game = setup();
+    expect(told(game, pickName(game, {}, 'a', 's3')!, 'a', false)).toEqual([]);
   });
 });
 

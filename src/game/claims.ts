@@ -34,6 +34,11 @@ export interface PlayerView {
   again: boolean;
   /** The players' guide, as in its link. */
   guide: string;
+  /**
+   * What everybody at the table is called, in seat order, so that the notepad can finish their names. The whole town knows that
+   * much. Missing from a phone that has not been updated.
+   */
+  players?: string[];
 }
 
 export const seatOf = (claims: Claims, device: string): string | null => Object.keys(claims).find((id) => claims[id]!.device === device) ?? null;
@@ -105,5 +110,6 @@ export function viewFor(game: Game, claims: Claims, device: string, settings: { 
     dealt,
     again: settings.again && seat != null && seat.told !== null,
     guide: encodeGuide(settings.guide),
+    players: seat && settings.guide.notes ? everyone.map((s) => seatName(game, s.id)) : [],
   };
 }

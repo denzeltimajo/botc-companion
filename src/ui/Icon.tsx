@@ -35,9 +35,9 @@ function Drawing({ id, className, line, label, team }: Props & { id: string; tea
 
 export type IconName =
   | 'arrow' | 'arrow-corner' | 'arrow-down' | 'arrow-left' | 'arrow-up' | 'bell' | 'blade' | 'bow' | 'check'
-  | 'chevron' | 'close' | 'copy' | 'dawn' | 'dead' | 'dice' | 'dizzy' | 'door' | 'drop' | 'expand' | 'eye'
+  | 'chevron' | 'close' | 'copy' | 'dawn' | 'dead' | 'dice' | 'dizzy' | 'door' | 'drop' | 'eraser' | 'expand' | 'eye'
   | 'eye-closed' | 'fish' | 'flip' | 'gap' | 'ghost' | 'grip' | 'hand' | 'helmet' | 'help' | 'home' | 'hood'
-  | 'import' | 'list' | 'lock' | 'mafia' | 'minus' | 'moon' | 'music' | 'mute' | 'note' | 'numbers' | 'pause' | 'pencil'
+  | 'import' | 'keyboard' | 'list' | 'lock' | 'mafia' | 'minus' | 'moon' | 'music' | 'mute' | 'note' | 'notepad' | 'numbers' | 'pause' | 'pencil'
   | 'person' | 'phone' | 'pilgrim' | 'pin' | 'play' | 'players' | 'plus' | 'point' | 'qr' | 'reveal' | 'ring'
   | 'screen' | 'search' | 'share' | 'shield' | 'skull' | 'slides' | 'speech' | 'spent' | 'stop' | 'sun' | 'sword' | 'timer'
   | 'token' | 'tower' | 'trash' | 'turn' | 'undo' | 'voice' | 'volume' | 'wolf';

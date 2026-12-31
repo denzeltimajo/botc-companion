@@ -224,6 +224,8 @@ export interface Settings {
   leftOut: RoleId[];
   /** Tips and tricks in the players' guide, for storytellers who want them there. */
   tips: boolean;
+  /** A notepad in the players' guide. */
+  notes: boolean;
   /** Players who joined by scanning may look at their character again from the guide. */
   lookAgain: boolean;
   /** Where cards for woken players appear once there is a public screen. Without one, there is only the phone. */
@@ -261,6 +263,7 @@ const defaultSettings = (): Settings => ({
   enabled: [...DEFAULT_PRESET.roles],
   leftOut: [],
   tips: false,
+  notes: true,
   lookAgain: true,
   showOn: 'screen',
   pickOn: 'phone',
@@ -351,8 +354,8 @@ export function enabledRoles(): ReadonlySet<RoleId> {
 
 /** What the players' guide is about, for its link. */
 export function guideConfig(): GuideConfig {
-  const { enabled, tips } = settingsStore.get();
-  return { roles: enabled, tips, ...guideName(currentPreset()) };
+  const { enabled, tips, notes } = settingsStore.get();
+  return { roles: enabled, tips, notes, ...guideName(currentPreset()) };
 }
 
 /** Whether taking these away would leave no Demon among the others. */

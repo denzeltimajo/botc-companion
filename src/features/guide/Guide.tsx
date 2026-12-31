@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useThemeColor } from '../../app/hooks';
-import { decodeGuide, guideTitle } from '../../game/guideLink';
+import { flushSync } from 'react-dom';
+import { useMedia, useThemeColor } from '../../app/hooks';
+import { decodeGuide, guideTitle, type GuideConfig } from '../../game/guideLink';
 import { FIRST_NIGHT_ORDER, OTHER_NIGHT_ORDER, type Slot } from '../../game/order';
 import { EDITIONS, ROLES, TEAMS, actsAt, isRole, roleName, roleOf, teamOf, teamTitle } from '../../game/roles';
 import { TABLE_SIZES, baseCounts } from '../../game/setup';
@@ -9,8 +10,10 @@ import { TB_IDS, type RoleId } from '../../game/types';
 import { Pill, Segments } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { Lava } from '../../ui/Lava';
+import { Notepad } from '../notepad/Notepad';
+import { useNames } from '../notepad/useNames';
 import { Pins } from './Pins';
-import { Row } from './Row';
+import { Row, inTeams } from './Row';
 import { SIZES, useGuideSize } from './useGuideSize';
 import { usePins, type EntryId } from './usePins';
 
@@ -35,12 +38,14 @@ export interface GuideReader {
   asking: boolean;
   problem: string | null;
   onLook: () => void;
+  /** What everybody at the table is called. Not every storyteller's phone says so. */
+  players?: readonly string[] | undefined;
 }
 
 /** The page behind the QR code. What it lists, and whether it gives advice, comes entirely from the link. */
 export function Guide({ code, you }: { code: string; you?: GuideReader }) {
-  const config = useMemo(() => decodeGuide(code) ?? { roles: [...TB_IDS], tips: false }, [code]);
-  const { roles: listed, tips } = config;
+  const config = useMemo((): GuideConfig => decodeGuide(code) ?? { roles: [...TB_IDS], tips: false, notes: true }, [code]);
+  const { roles: listed, tips, notes } = config;
   const title = guideTitle(config);
   const roles = ROLES.filter((r) => listed.includes(r.id));
   // Everything that was published together, so there is nothing to count.
@@ -51,6 +56,9 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
   const [size, setSize] = useGuideSize();
   const top = useRef<HTMLElement>(null);
   const [below, setBelow] = useState(false);
+  const { noting, beside, button, toggle: toggleNotes, close: closeNotes } = useNotepad(notes);
+  const names = useNames(you?.players);
+  const inOrder = useMemo(() => inTeams(listed), [listed]);
   useThemeColor(you ? null : '#000000');
 
   useEffect(() => {
@@ -92,8 +100,8 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
     (listed.includes('baron') || listed.includes('godfather')) && outsiders > 0 && outsiders < 4 && `But there are never more Outsiders than the ${['', 'one', 'two', 'three'][outsiders]} on this list.`,
   ].filter((text): text is string => text !== false);
 
-  return (
-    <main className="guide grain" data-size={size}>
+  const page = (
+    <main className="guide grain" data-size={size} data-notes={notes ? '' : undefined} data-beside={noting && beside ? '' : undefined} inert={noting && !beside}>
       <Pins ids={pins.filter(inGuide)} listed={listed} onUnpin={togglePin} onClear={clear} onShow={show} />
 
       <header className="guide__top" ref={top}>
@@ -228,6 +236,11 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
           words, so check the <a href="https://wiki.bloodontheclocktower.com/">official wiki</a> for exact rulings.
         </p>
       </footer>
+      {notes && (
+        <button ref={button} type="button" className="guide__notes" aria-expanded={noting} onClick={toggleNotes}>
+          <Icon name="notepad" line={6} /> Notepad
+        </button>
+      )}
       {below && (
         <button type="button" className="guide__back" aria-label="Back to the top" onClick={() => scrollTo({ top: 0, behavior: calm() })}>
           <Icon name="arrow-up" line={6} />
@@ -235,6 +248,67 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
       )}
     </main>
   );
+  return (
+    <>
+      {page}
+      {noting && <Notepad players={names} roles={inOrder} beside={beside} onClose={closeNotes} />}
+    </>
+  );
+}
+
+/** On a computer there is room for the guide and the notepad side by side. */
+const ROOM_FOR_TWO = '(min-width: 1000px) and (pointer: fine)';
+const inHistory = () => (history.state as { notes?: boolean } | null)?.notes === true;
+
+/** Whether the notepad is open. On a phone it covers the guide, so the phone's own back button has to close it, too. */
+function useNotepad(allowed: boolean) {
+  // Phones close pages that nobody has looked at for a while, and load them again. The notepad is still open then.
+  const [open, setOpen] = useState(inHistory);
+  const beside = useMedia(ROOM_FOR_TWO);
+  const button = useRef<HTMLButtonElement>(null);
+  const noting = open && allowed;
+
+  // The storyteller has switched it off. If it comes back, it does not do so on top of what somebody is reading.
+  useEffect(() => {
+    if (!allowed) setOpen(false);
+  }, [allowed]);
+
+  useEffect(() => {
+    if (!noting || beside) return;
+    if (!inHistory()) history.pushState({ notes: true }, '');
+    const { scrollY: before } = window;
+    const back = () => {
+      if (!inHistory()) setOpen(false);
+    };
+    addEventListener('popstate', back);
+    return () => {
+      removeEventListener('popstate', back);
+      if (inHistory()) history.back();
+      // An iPhone moves the page behind the notepad to make room for its keyboard.
+      scrollTo(0, before);
+    };
+  }, [noting, beside]);
+
+  const change = (next: boolean) => {
+    if (!beside) return flushSync(() => setOpen(next));
+    // The guide gets narrower, or wider again. What is at the top of the screen stays there.
+    const line = document.querySelector('.pins')?.getBoundingClientRect().bottom ?? 0;
+    const rows = scrollY > 0 ? [...document.querySelectorAll('.guide__index .role, .guide__fold')] : [];
+    const row = rows.find((element) => element.getBoundingClientRect().bottom > line);
+    const before = row?.getBoundingClientRect().top ?? 0;
+    flushSync(() => setOpen(next));
+    if (row) scrollBy(0, row.getBoundingClientRect().top - before);
+  };
+  return {
+    noting,
+    beside,
+    button,
+    toggle: () => change(!open),
+    close: () => {
+      change(false);
+      button.current?.focus({ preventScroll: true });
+    },
+  };
 }
 
 const Fold = ({ title, children }: { title: string; children: ReactNode }) => (

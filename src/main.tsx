@@ -7,6 +7,7 @@ import './styles/home.css';
 import './styles/storyteller.css';
 import './styles/screen.css';
 import './styles/guide.css';
+import './styles/notepad.css';
 import './styles/lesson.css';
 import './styles/join.css';
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 
 /** Keeps the display awake while `active`. The browser drops the lock when the page is hidden, so ask again on return. */
 export function useWakeLock(active: boolean): void {
@@ -221,6 +221,19 @@ export function useBackInPlace(): void {
       removeEventListener('focusout', settle);
     };
   }, []);
+}
+
+/** Whether something is true of this device or this window, such as `(pointer: fine)`, also after it has changed. */
+export function useMedia(query: string): boolean {
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const media = matchMedia(query);
+      media.addEventListener('change', listener);
+      return () => media.removeEventListener('change', listener);
+    },
+    [query],
+  );
+  return useSyncExternalStore(subscribe, () => matchMedia(query).matches);
 }
 
 /** Colours the phone's status bar to match the page. */

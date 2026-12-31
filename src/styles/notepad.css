@@ -1,0 +1,266 @@
+/*
+ * A page to write and draw on, on top of the guide or next to it. The text is as wide as a number of letters and every line is
+ * 24 pixels high, so that a drawing stays with the words it belongs to. page.ts has the same numbers.
+ */
+.notepad {
+  --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', 'Roboto Mono', 'DejaVu Sans Mono', monospace;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  container: notepad / size;
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-top) env(safe-area-inset-right, 0px) var(--safe-bottom) env(safe-area-inset-left, 0px);
+  background: #000;
+  color: var(--fg);
+  animation: fade 0.2s;
+}
+/* What the keyboard leaves of the screen. */
+.notepad[data-keyboard] {
+  top: var(--seen-top);
+  bottom: auto;
+  height: var(--seen);
+  padding-bottom: 0;
+}
+/* On a computer, next to the guide. guide.css leaves it as much room. */
+.notepad[data-beside] {
+  left: auto;
+  width: 480px;
+  border-left: 1px solid var(--hair);
+}
+.notepad__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px 6px 12px;
+  border-bottom: 1px solid var(--hair);
+  touch-action: none;
+}
+.notepad__bar h2 {
+  display: none;
+  margin-right: 12px;
+  font-size: 24px;
+}
+@media (min-width: 480px) {
+  .notepad__bar h2 {
+    display: block;
+  }
+}
+.notepad__bar > div {
+  width: 178px;
+  margin-right: auto;
+}
+.notepad__bar .segments .icon {
+  font-size: 17px;
+  --line: 6;
+}
+.notepad__bar :is(.hold, .pill) {
+  min-height: 44px;
+  padding: 8px 10px;
+}
+.notepad__bar .pill {
+  padding-inline: 14px;
+}
+.notepad__notice {
+  flex: none;
+  padding: 7px 16px 8px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--blood);
+}
+
+.notepad__sheet {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  container: notepad-sheet / size;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.notepad__page {
+  position: relative;
+  display: grid;
+  width: calc((var(--columns) + 0.8) * 1ch + 32px);
+  /* Always a little more than there is room for, or an iPhone would scroll the guide behind it instead. */
+  min-height: max(100cqh + 1px, var(--depth) + 8px + 60cqh);
+  margin-inline: auto;
+  padding-top: 8px;
+  font: 400 16px/24px var(--mono);
+  /* One line, again and again. Safari blurs a pattern that is as long as the page. */
+  background: linear-gradient(transparent 23px, rgb(255 255 255 / 0.1) 0) 0 0 / 100% 24px content-box;
+}
+/* Drawn on when there was more room. */
+.notepad__page[data-small] {
+  transform: scale(var(--scale));
+  transform-origin: 0 0;
+}
+.notepad__ruler {
+  position: absolute;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.notepad__text {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 16px 40cqh;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: 0;
+  tab-size: 4;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  resize: none;
+  overflow: hidden;
+}
+.notepad__copy {
+  visibility: hidden;
+  pointer-events: none;
+}
+textarea.notepad__text {
+  caret-color: var(--pale);
+}
+textarea.notepad__text:focus-visible {
+  outline: none;
+}
+textarea.notepad__text::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+.notepad__ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.notepad__ink[data-tool] {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+.notepad__ink * {
+  pointer-events: none;
+}
+.notepad [data-pen='white'] {
+  --pen: #fff;
+}
+.notepad [data-pen='blue'] {
+  --pen: var(--townsfolk);
+}
+.notepad [data-pen='red'] {
+  --pen: #ff6257;
+}
+.notepad__line {
+  fill: none;
+  stroke: var(--pen);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.notepad__rubber {
+  fill: rgb(255 255 255 / 0.14);
+  stroke: var(--fg);
+  stroke-width: 1;
+}
+.notepad__rubber:not([cx]) {
+  display: none;
+}
+.notepad__hint {
+  position: sticky;
+  bottom: 14px;
+  height: 0;
+  text-align: center;
+  color: var(--dim);
+  pointer-events: none;
+}
+
+/* A phone on its side with its keyboard open. What little is left is for the text. */
+@container notepad (max-height: 230px) {
+  .notepad__bar {
+    display: none;
+  }
+}
+
+/* Right above the keyboard, or at the bottom of the screen. Its height never changes, so nothing moves while somebody types. */
+.notepad__strip {
+  flex: none;
+  display: flex;
+  height: 52px;
+  border-top: 1px solid var(--hair);
+}
+.notepad__ideas {
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+.notepad__ideas::-webkit-scrollbar {
+  display: none;
+}
+.notepad__ideas li {
+  flex: none;
+}
+.notepad__ideas button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 13px;
+  border: 1px solid var(--hair);
+  font: 400 15px/1 var(--mono);
+  white-space: nowrap;
+  touch-action: pan-x;
+}
+.notepad__ideas button > span {
+  overflow: hidden;
+  max-width: 220px;
+  text-overflow: ellipsis;
+}
+.notepad__ideas button:active {
+  background: var(--key);
+  color: var(--key-ink);
+}
+.notepad__ideas .icon {
+  font-size: 21px;
+}
+.notepad__ideas kbd {
+  padding: 3px 5px;
+  border: 1px solid var(--hair);
+  font-family: var(--sans);
+  font-size: 10px;
+  color: var(--dim);
+}
+.notepad__tools {
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  touch-action: none;
+}
+.notepad__tools .icon-button {
+  width: 52px;
+}
+/* An outline, because on a filled button nobody could tell the white pen from the others. */
+.notepad__tools .icon-button[aria-pressed='true'] {
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--pale);
+  color: var(--pale);
+}
+.notepad__tools i {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--pen);
+}

@@ -18,6 +18,7 @@ import { openTutorials } from './Tutorials';
 export function GuidePage() {
   const enabled = useSettings((s) => s.enabled);
   const tips = useSettings((s) => s.tips);
+  const notes = useSettings((s) => s.notes);
   const lookAgain = useSettings((s) => s.lookAgain);
   const scene = useSettings((s) => s.controls.scene);
   const linked = linkStore.use((l) => l.status === 'linked');
@@ -84,6 +85,9 @@ export function GuidePage() {
       <div className="rule">
         <Switch checked={tips} onChange={(on) => setSettings({ tips: on })} note="Advice for playing, claiming and facing each character, with an example.">
           Tips and tricks
+        </Switch>
+        <Switch checked={notes} onChange={(on) => setSettings({ notes: on })} note="Players can type and draw notes during the game. It suggests the names of characters and players.">
+          Notepad
         </Switch>
       </div>
       <Switch checked={lookAgain} onChange={(on) => setSettings({ lookAgain: on })} note="For players who joined with their own phone. Adds a button to their guide.">

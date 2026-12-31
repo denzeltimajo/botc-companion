@@ -5,6 +5,8 @@ import { ROLE_IDS, TB_IDS, type RoleId } from './types';
 export interface GuideConfig {
   roles: RoleId[];
   tips: boolean;
+  /** Players can take notes in it. */
+  notes: boolean;
   /** What the storyteller calls this set of characters, if it is one of their own. */
   name?: string;
 }
@@ -18,11 +20,12 @@ export const guideTitle = ({ roles, name }: Pick<GuideConfig, 'roles' | 'name'>)
 
 /**
  * Packs the switches into a few characters, which keeps the QR code coarse and easy to scan. The first version only knows the
- * characters of Trouble Brewing. It is still used for them, so older copies of the app understand it, too.
+ * characters of Trouble Brewing. It is still used for them, so older copies of the app understand it, too. A zero in front stands
+ * for a guide without a notepad. That makes no difference to a number, so older copies, which have no notepad, never notice.
  */
-export function encodeGuide({ roles, tips, name }: GuideConfig): string {
+export function encodeGuide({ roles, tips, notes, name }: GuideConfig): string {
   const mask = ROLE_IDS.reduce((sum, id, i) => (roles.includes(id) ? sum + (1n << BigInt(i)) : sum), 0n);
-  const packed = (mask * 2n + (tips ? 1n : 0n)).toString(36);
+  const packed = `${notes ? '' : '0'}${(mask * 2n + (tips ? 1n : 0n)).toString(36)}`;
   const label = name?.trim().slice(0, GUIDE_NAME).trim();
   if (!label && mask < 1n << BigInt(TB_IDS.length)) return `1${packed}`;
   return `2${packed}${label ? `.${encodeURIComponent(label).replace(/%20/g, '+')}` : ''}`;
@@ -44,7 +47,7 @@ export function decodeGuide(code: string): GuideConfig | null {
   } catch {
     // Somebody has changed the link by hand.
   }
-  return { roles, tips: (value & 1n) === 1n, ...(name ? { name } : {}) };
+  return { roles, tips: (value & 1n) === 1n, notes: !/^0./.test(packed), ...(name ? { name } : {}) };
 }
 
 interface Page {
