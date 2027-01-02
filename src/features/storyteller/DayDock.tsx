@@ -490,8 +490,9 @@ function VotePanel({ game }: { game: Game }) {
       </button>
     </div>
   );
+  // Quiet, because by day the black button is the one pressed without looking. This one ends the count, so it must not be hit by habit.
   const record = (
-    <Cta icon="check" onClick={() => act('Record the vote', (g) => void closeVote(g))}>
+    <Cta quiet className="cta--record" icon="check" onClick={() => act('Record the vote', (g) => void closeVote(g))}>
       Record <em>the vote</em>
     </Cta>
   );

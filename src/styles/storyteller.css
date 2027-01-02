@@ -1912,7 +1912,7 @@ button.corner--tr {
   background: var(--key);
   color: var(--key-ink);
 }
-/* For a thumb whose owner is looking somewhere else. */
+/* For a thumb whose owner is looking somewhere else. It is the black button here, and the one that ends the count is not. */
 .counter {
   display: grid;
   place-content: center;
@@ -1920,7 +1920,9 @@ button.corner--tr {
   gap: clamp(5px, 1dvh, 10px);
   width: 100%;
   min-height: clamp(76px, 15.4dvh, 168px);
-  border: 1px solid var(--fg);
+  border: 1px solid var(--key);
+  background: var(--key);
+  color: var(--key-ink);
   text-align: center;
   touch-action: none;
 }
@@ -1935,13 +1937,16 @@ button.corner--tr {
   text-transform: none;
 }
 .counter:active {
-  background: var(--key);
-  color: var(--key-ink);
+  background: none;
+  color: var(--fg);
 }
 .counter:disabled {
   background: none;
   border-color: var(--hair);
   color: var(--faint);
+}
+.cta--record {
+  box-shadow: inset 0 0 0 1px var(--fg);
 }
 .count-line {
   overflow: hidden;
