@@ -967,6 +967,10 @@
 .screen .reveal__oval {
   border-width: var(--thin);
 }
+/* On another side than their character, with the same border as in the grimoire. Bolder, to be seen from a chair. */
+.screen .reveal[data-turned='evil'] .reveal__oval {
+  border: calc(var(--thin) * 2.4) dashed var(--blood);
+}
 .screen .reveal__name {
   /* A long name gets smaller letters rather than losing some. */
   font-size: min(clamp(12px, calc(var(--t) * 0.2), 34px), calc(var(--label) * 1.62 / var(--n)));

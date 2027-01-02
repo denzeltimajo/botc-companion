@@ -374,12 +374,15 @@ function linesOf(text: string): number {
 /** The same for everything below it, with the space above each sign. */
 export const linesUnder = (seat: CardSeat): number => (seat.tokens ?? []).reduce((lines, sign) => lines + 0.3 + linesOf(sign), linesOf(characterOf(seat)));
 
-/** A seat with its character showing. In team colors only at the end of the game, when everybody may know. */
+/**
+ * A seat with its character showing. In colors only at the end of the game, when everybody may know: that of the character's
+ * team, and a red border for whoever has become evil, because an Ogre may find out only now.
+ */
 export function GrimoireSpot({ seat, name, colored }: { seat: CardSeat; name: string; colored?: boolean }) {
   if (seat.empty) return null;
   const role = seat.role ? roleOf(seat.role) : null;
   return (
-    <span className="reveal" data-dead={seat.dead ? '' : undefined} data-team={colored ? role?.team : undefined}>
+    <span className="reveal" data-dead={seat.dead ? '' : undefined} data-team={colored ? role?.team : undefined} data-turned={colored ? seat.turned : undefined}>
       <span className="reveal__oval">{role && <RoleIcon role={role.id} line={4} />}</span>
       <span className="reveal__name" style={{ '--n': name.length } as CSSProperties}>
         {name}

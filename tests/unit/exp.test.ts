@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ShowCard } from '../../src/game/cards';
 import { cueFor, explain, meaningOf, recap, signsAt, signsOn, skipNote, tonight } from '../../src/game/coach';
@@ -9,6 +11,7 @@ import {
   createGame,
   currentStep,
   dealBag,
+  endGame,
   fillBag,
   finishStep,
   markTold,
@@ -25,11 +28,13 @@ import {
 import { blankAnswer, cardsFor, choiceOf, fillAnswer, isWaiting, nightSteps, outcomeOf, relevantRegisters, type Step } from '../../src/game/night';
 import { giftOptions, rollGift } from '../../src/game/plans';
 import { readScript } from '../../src/game/presets';
+import { defaultControls, toPublicState, type RevealSeat } from '../../src/game/publicState';
 import { chance, pick, sample, seededRng } from '../../src/game/random';
 import { ROLES, alignmentOf, isDemon, teamOf } from '../../src/game/roles';
 import { alivePlayers, giftOf, holds, isImpaired, players, seatById, sideOf } from '../../src/game/seating';
 import { beliefPool } from '../../src/game/setup';
 import type { Answer, Game, RoleId } from '../../src/game/types';
+import { GrimoireSpot } from '../../src/ui/PlayerCard';
 import { seat, table } from './helpers';
 
 /** The Ogre, the Boffin and the Marionette, as in “good time a brewin” by Chris Grace: https://www.botcscripts.com/script/7355/1.0.0 */
@@ -170,6 +175,24 @@ describe('the Ogre', () => {
     begin(game);
     playTo(game, 'dawn', { 'sailor:s6': { targets: ['s3'], pick: 's3' }, 'monk:s3': { targets: ['s5'] }, 'po:s2': { targets: ['s1'] } });
     expect([sideOf(seat(game, 0)), sideOf(seat(game, 1))]).toEqual(['good', 'evil']);
+  });
+
+  it('finds out at the end: the public screen gives an evil Ogre a red border, and the Spy’s look at the Grimoire stays without any color', () => {
+    for (const [friend, evil] of [['s2', true], ['s1', false]] as const) {
+      const game = made(['ogre', 'chef', 'imp', 'monk', 'spy']);
+      begin(game);
+      playTo(game, 'dawn', { 'ogre:s0': { targets: [friend] } });
+      const picture = (card: ShowCard | null = null) =>
+        toPublicState(game, defaultControls(), { card, guide: '', tips: true, joinUrl: null, lesson: null, tracks: null, now: 0 });
+      const spot = (colored: boolean, secrets: RevealSeat[] | null) => {
+        const { role, believes, turned } = secrets!.find(({ id }) => id === 's0')!;
+        return renderToStaticMarkup(createElement(GrimoireSpot, { seat: { id: 's0', name: 'P0', empty: false, dead: false, role, believes, turned }, name: 'P0', colored }));
+      };
+      expect(picture().reveal).toBeNull();
+      expect(spot(false, picture({ kind: 'grimoire' }).grimoire)).not.toMatch(/data-t(urned|eam)/);
+      endGame(game, { team: 'evil', reason: 'Only two players are alive.' });
+      expect(spot(true, picture().reveal).includes('data-turned="evil"')).toBe(evil);
+    }
   });
 
   it('counts as evil for everybody else from then on', () => {
