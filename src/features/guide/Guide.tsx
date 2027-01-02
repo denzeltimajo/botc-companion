@@ -251,7 +251,7 @@ export function Guide({ code, you }: { code: string; you?: GuideReader }) {
   return (
     <>
       {page}
-      {noting && <Notepad players={names} roles={inOrder} beside={beside} onClose={closeNotes} />}
+      {noting && <Notepad players={names} roles={inOrder} beside={beside} size={size} onClose={closeNotes} />}
     </>
   );
 }

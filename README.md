@@ -143,7 +143,7 @@ Switch characters off or tips on, and the code changes to match. The settings li
 
 ![A player's notepad: typing with names to finish, a drawing of the table with marks on it, and the storyteller's switch on the Guide page](docs/notepad.jpg)
 
-Players can take notes during the game. The round button for it is always at the bottom left of the guide, and has only an icon on it, because the guide has enough words already. On a phone the notepad fills the screen, and on a computer it opens next to the guide.
+Players can take notes during the game. The round button for it is always at the bottom left of the guide, and has only an icon on it, because the guide has enough words already. The same button closes the notepad again. On a computer the notepad opens next to the guide. On a phone it fills the screen, but the button stays where it is, and moves up with the keyboard while somebody types. There is no cross at the top to close it: some phones put one of their own there after scanning the code, and that one closes the whole guide.
 
 - **Type.** It is one long page in a monospace font, like the notepad on any computer.
 - **Names to tap.** A row above the keyboard finishes what players type: everybody at the table and every character in the guide, as in "fo" for the Fortune Teller. Any word of a name will do, and so will initials. On a computer, the Tab key takes the first one. The names of players come from your phone, so it is the phones that have [joined](#players-join-with-their-own-phone) that know them. In a guide that was only scanned, a name is offered once it has been typed the first time.

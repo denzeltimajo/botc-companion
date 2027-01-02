@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { flushSync } from 'react-dom';
 import { useMedia, useSizeOf } from '../../app/hooks';
 import type { RoleId } from '../../game/types';
+import type { GuideSize } from '../guide/useGuideSize';
 import { HoldButton, IconButton, Pill, Segments } from '../../ui/Controls';
 import { Icon, RoleIcon } from '../../ui/Icon';
 import { PENS, bottomOf, boxOf, makeWay, touches, type Drawing, type Layout } from './drawing';
@@ -26,11 +27,13 @@ interface Props {
   roles: readonly RoleId[];
   /** Next to the guide instead of on top of it. */
   beside: boolean;
+  /** How large everything in the guide is, for the one button that both of them have. */
+  size: GuideSize;
   onClose: () => void;
 }
 
 /** One long page to write and draw on. */
-export function Notepad({ players, roles, beside, onClose }: Props) {
+export function Notepad({ players, roles, beside, size, onClose }: Props) {
   const { text, drawing, unsaved } = notesStore.use((notes) => notes);
   const [mode, setMode] = useState<Mode>('type');
   const [tool, setTool] = useState<Tool>('white');
@@ -221,6 +224,7 @@ export function Notepad({ players, roles, beside, onClose }: Props) {
       aria-modal={!beside}
       aria-label="Notepad"
       data-theme="night"
+      data-size={size}
       data-beside={beside ? '' : undefined}
       data-mode={mode}
       onKeyDown={(e) => {
@@ -239,7 +243,7 @@ export function Notepad({ players, roles, beside, onClose }: Props) {
             Bring it back
           </Pill>
         )}
-        <IconButton icon="close" label="Close the notepad" onClick={onClose} />
+        {beside && <IconButton icon="close" label="Close the notepad" onClick={onClose} />}
       </header>
       {unsaved && (
         <p className="notepad__notice" role="status">
@@ -304,29 +308,40 @@ export function Notepad({ players, roles, beside, onClose }: Props) {
         {mode === 'draw' && !mouse && strokes.length === 0 && <p className="notepad__hint micro">One finger draws, two fingers scroll</p>}
       </div>
 
-      {mode === 'type' ? (
-        <Ideas ideas={ideas} tab={typed && mouse} onPick={accept} />
-      ) : (
-        <div className="notepad__strip notepad__tools" role="group" aria-label="Draw with">
-          {PENS.map((pen) => (
-            <button key={pen} type="button" className="icon-button icon-button--named" data-pen={pen} aria-pressed={tool === pen} onClick={() => setTool(pen)}>
-              <i />
-              <span>{pen}</span>
-            </button>
-          ))}
-          <IconButton icon="eraser" label="Eraser" caption="Eraser" active={tool === 'eraser'} onClick={() => setTool('eraser')} />
-          <IconButton
-            icon="undo"
-            label="Take back the last line"
-            caption="Undo"
-            disabled={past.length === 0}
-            onClick={() => {
-              draw(past.at(-1)!, false);
-              setPast(past.slice(0, -1));
-            }}
-          />
-        </div>
-      )}
+      <div className="notepad__strip">
+        {/* The button that opened it is still in the same place, and closes it again. There is none at the top of the screen, because
+            an iPhone that has scanned a code puts one of its own there, and that one closes the whole guide. */}
+        {!beside && (
+          <button type="button" className="notepad__hide" aria-label="Close the notepad" title="Close the notepad" onClick={onClose}>
+            <i>
+              <Icon name="notepad" line={6} />
+            </i>
+          </button>
+        )}
+        {mode === 'type' ? (
+          <Ideas ideas={ideas} tab={typed && mouse} onPick={accept} />
+        ) : (
+          <div className="notepad__tools" role="group" aria-label="Draw with">
+            {PENS.map((pen) => (
+              <button key={pen} type="button" className="icon-button icon-button--named" data-pen={pen} aria-pressed={tool === pen} onClick={() => setTool(pen)}>
+                <i />
+                <span>{pen}</span>
+              </button>
+            ))}
+            <IconButton icon="eraser" label="Eraser" caption="Eraser" active={tool === 'eraser'} onClick={() => setTool('eraser')} />
+            <IconButton
+              icon="undo"
+              label="Take back the last line"
+              caption="Undo"
+              disabled={past.length === 0}
+              onClick={() => {
+                draw(past.at(-1)!, false);
+                setPast(past.slice(0, -1));
+              }}
+            />
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -370,7 +385,7 @@ function Ideas({ ideas, tab, onPick }: { ideas: readonly Suggestion[]; tab: bool
   return (
     <ul
       ref={row}
-      className="notepad__strip notepad__ideas"
+      className="notepad__ideas"
       aria-label="Names to put in"
       // Most mice only have a wheel that goes up and down.
       onWheel={(e) => {
@@ -425,16 +440,23 @@ function useAboveKeyboard(box: RefObject<HTMLElement | null>, field: RefObject<H
       element.style.setProperty('--seen', `${view.height}px`);
       changed.current();
     };
+    // A tap on a button takes the keyboard away before it counts as a tap. Until then, the button has to stay under the finger.
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    const fitSoon = () => {
+      clearTimeout(soon);
+      soon = setTimeout(fit);
+    };
     fit();
     view.addEventListener('resize', fit);
     view.addEventListener('scroll', fit);
-    element.addEventListener('focusin', fit);
-    element.addEventListener('focusout', fit);
+    element.addEventListener('focusin', fitSoon);
+    element.addEventListener('focusout', fitSoon);
     return () => {
+      clearTimeout(soon);
       view.removeEventListener('resize', fit);
       view.removeEventListener('scroll', fit);
-      element.removeEventListener('focusin', fit);
-      element.removeEventListener('focusout', fit);
+      element.removeEventListener('focusin', fitSoon);
+      element.removeEventListener('focusout', fitSoon);
     };
   }, []);
 }

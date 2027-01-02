@@ -3,6 +3,7 @@
  * 24 pixels high, so that a drawing stays with the words it belongs to. page.ts has the same numbers.
  */
 .notepad {
+  --b: 1px;
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', 'Roboto Mono', 'DejaVu Sans Mono', monospace;
   position: fixed;
   inset: 0;
@@ -15,8 +16,13 @@
   color: var(--fg);
   animation: fade 0.2s;
 }
+/* As in guide.css, so that the button for the notepad is the same in both. At XL there would be no room for it. */
+.notepad:is([data-size='l'], [data-size='xl']) {
+  --b: 1.15px;
+}
 /* What the keyboard leaves of the screen. */
 .notepad[data-keyboard] {
+  --b: 0.84px;
   top: var(--seen-top);
   bottom: auto;
   height: var(--seen);
@@ -36,6 +42,9 @@
   padding: 6px 4px 6px 12px;
   border-bottom: 1px solid var(--hair);
   touch-action: none;
+}
+.notepad:not([data-beside]) .notepad__bar {
+  padding-right: 12px;
 }
 .notepad__bar h2 {
   display: none;
@@ -190,14 +199,42 @@ textarea.notepad__text::placeholder {
   }
 }
 
-/* Right above the keyboard, or at the bottom of the screen. Its height never changes, so nothing moves while somebody types. */
+/* Right above the keyboard, or at the bottom of the screen. Its height stays the same while somebody types, so nothing moves. */
 .notepad__strip {
   flex: none;
   display: flex;
   height: 52px;
   border-top: 1px solid var(--hair);
 }
+/* Exactly around the button, which is where it is in the guide. */
+.notepad:not([data-beside], [data-keyboard]) .notepad__strip {
+  height: calc(78 * var(--b) + 1px);
+}
+.notepad__hide {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(74 * var(--b));
+  border-right: 1px solid var(--hair);
+  touch-action: manipulation;
+}
+.notepad__hide i {
+  display: grid;
+  place-items: center;
+  width: calc(50 * var(--b));
+  height: calc(50 * var(--b));
+  border-radius: 50%;
+  background: var(--pale);
+  color: #000;
+  font-size: calc(24 * var(--b));
+}
+.notepad__hide:active i {
+  background: var(--fg);
+}
 .notepad__ideas {
+  flex: 1;
+  display: flex;
+  min-width: 0;
   align-items: center;
   gap: 6px;
   padding: 0 10px;
@@ -243,13 +280,19 @@ textarea.notepad__text::placeholder {
   color: var(--dim);
 }
 .notepad__tools {
+  flex: 0 1 330px;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
+  justify-content: space-evenly;
+  gap: 2px;
+  min-width: 0;
+  margin-inline: auto;
+  padding-inline: 2px;
   touch-action: none;
 }
 .notepad__tools .icon-button {
-  width: 52px;
+  flex: 0 1 52px;
+  min-width: 0;
 }
 /* An outline, because on a filled button nobody could tell the white pen from the others. */
 .notepad__tools .icon-button[aria-pressed='true'] {
