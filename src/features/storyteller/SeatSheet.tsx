@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { act, enabledRoles, listRole, useGame, usePreset } from '../../app/store';
 import { meaningOf } from '../../game/coach';
-import { TOKEN_LABEL, feign, killSeat, placeToken, reviveSeat } from '../../game/effects';
-import { assignRole, dieByHand, markTold, setHerring } from '../../game/game';
+import { TOKEN_LABEL, feign, killSeat, loseGain, placeToken, reviveSeat } from '../../game/effects';
+import { assignRole, chooseAbility, dieByHand, markTold, setHerring } from '../../game/game';
 import { secureRng } from '../../game/random';
 import { isDemon, roleName } from '../../game/roles';
-import { actingRole, holds, isAlive, isMistaken, players, seatById, seatName, sideOf } from '../../game/seating';
+import { actingRole, gainOf, holds, isAlive, isMistaken, players, seatById, seatName, sideOf } from '../../game/seating';
 import type { RoleId, TokenKind } from '../../game/types';
 import { HoldButton, IconButton, Pill, Segments, Sheet, Switch } from '../../ui/Controls';
 import { Icon } from '../../ui/Icon';
 import { AboutSheet, topicOf } from './About';
 import { RolePicker } from './RolePicker';
-import { BeliefPicker, GiftPicker } from './pickers';
+import { AbilityPicker, BeliefPicker, GiftPicker } from './pickers';
 import { MarkIcon, RoleChip, markTitle } from './marks';
 import { showCards } from './session';
 
@@ -31,6 +31,7 @@ const ADDABLE: Array<{ kind: TokenKind; source: RoleId; nights?: number }> = [
   { kind: 'drunk', source: 'courtier', nights: 3 },
   { kind: 'drunk', source: 'goon', nights: 1 },
   { kind: 'drunk', source: 'minstrel', nights: 2 },
+  { kind: 'drunk', source: 'philosopher' },
   { kind: 'safe', source: 'innkeeper' },
   { kind: 'exorcised', source: 'exorcist', nights: 1 },
   { kind: 'pardoned', source: 'devilsadvocate', nights: 1 },
@@ -48,7 +49,7 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
   const game = useGame((g) => g);
   const seat = seatById(game, id);
   const [unlocked, setUnlocked] = useState(false);
-  const [picking, setPicking] = useState<'role' | 'belief' | 'gift' | null>(null);
+  const [picking, setPicking] = useState<'role' | 'belief' | 'gift' | 'ability' | null>(null);
   const [about, setAbout] = useState(false);
   const [note, setNote] = useState('');
   const { roles: list } = usePreset();
@@ -78,6 +79,21 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
     );
   if (picking === 'belief') return <BeliefPicker id={id} onClose={() => setPicking(null)} />;
   if (picking === 'gift') return <GiftPicker onClose={() => setPicking(null)} />;
+  if (picking === 'ability')
+    return (
+      <AbilityPicker
+        title={`${name} has the ability of the…`}
+        value={gainOf(seat)?.source ?? null}
+        onClose={() => setPicking(null)}
+        onPick={(role) => {
+          act('Change the chosen ability', (g) => chooseAbility(g, id, role, secureRng));
+          setPicking(null);
+        }}
+      />
+    );
+
+  // These two can change sides, and so can a Philosopher who has chosen one of them.
+  const turning = (['goon', 'ogre'] as const).find((role) => seat.role === role || (seat.role === 'philosopher' && gainOf(seat)?.source === role));
 
   // By day, what the town has been told. An unannounced death must not show here either.
   const alive = open ? isAlive(seat) : !seat.shownDead;
@@ -152,6 +168,13 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
             </div>
           )}
 
+          {started && actingRole(seat) === 'philosopher' && (
+            <div className="line">
+              <span className="micro dim">Has the ability of</span>
+              <RoleChip role={gainOf(seat)?.source ?? null} onClick={() => setPicking('ability')} />
+            </div>
+          )}
+
           {isDemon(seat.role) && game.gift && players(game).some((s) => s.role === 'boffin' && s.alive) && (
             <div className="line">
               <span className="micro dim">From the Boffin</span>
@@ -159,7 +182,7 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
             </div>
           )}
 
-          {(seat.role === 'goon' || seat.role === 'ogre') && (
+          {turning && (
             <Switch
               checked={sideOf(seat) === 'evil'}
               onChange={(on) =>
@@ -169,7 +192,7 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
                   else delete turned.turned;
                 })
               }
-              note={`Whose side they are on now. The app changes it when ${seat.role === 'goon' ? 'somebody chooses them' : 'they choose somebody'}.`}
+              note={`Whose side they are on now. The app changes it when ${turning === 'goon' ? 'somebody chooses them' : 'they choose somebody'}.`}
             >
               On the evil side
             </Switch>
@@ -193,6 +216,8 @@ export function SeatSheet({ id, revealed, theme, onClose }: { id: string; reveal
                     onClick={() =>
                       act('Remove reminder', (g) => {
                         const target = seatById(g, id)!;
+                        // Whoever is drunk because of it is sober again.
+                        if (token.kind === 'gained') return loseGain(g, target);
                         target.tokens = target.tokens.filter((t) => t.id !== token.id);
                       })
                     }

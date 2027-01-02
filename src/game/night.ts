@@ -1,4 +1,4 @@
-import { actOf, goonAmong, isGiven, namesOf, trial, turnOf, type Choice, type Decision, type Outcome, type Step, type Turn } from './acts';
+import { actOf, flawIn, goonAmong, isGiven, namesOf, trial, turnOf, type Choice, type Decision, type Outcome, type Step, type Turn } from './acts';
 import { awake } from './acts/bmr';
 import { blowsOf, pukkaStrikes, pukkaVictim } from './acts/demons';
 import type { ShowCard } from './cards';
@@ -9,8 +9,8 @@ import { plannedGrandchild } from './plans';
 import { pick, type Rng } from './random';
 import { PAIRS, rollRegisters, type PairTeam } from './readings';
 import { ROLES, isDemon, isMinion, isRole, roleName, roleOf } from './roles';
-import { actingRole, can, giftOf, hasSign, inSeatOrder, isAlive, isDupe, isImpaired, knowsCharacter, players, seatById, seatName, sideOf, weaknessOf } from './seating';
-import { evilLearns } from './setup';
+import { actingRole, can, choseTonight, chosenBy, disguiseOf, gainOf, giftOf, has, hasSign, inSeatOrder, isAlive, isDupe, isImpaired, knowsCharacter, players, seatById, seatName, sideOf } from './seating';
+import { canClaim, evilLearns } from './setup';
 import type { Answer, Game, RoleId, Seat } from './types';
 
 export { executedToday, type Choice, type Decision, type Outcome, type Step } from './acts';
@@ -67,9 +67,14 @@ export function nightSteps(game: Game): Step[] {
   };
   const isDue = (role: RoleId, seat: Seat): boolean => {
     const act = actOf(role);
-    // What the Demon has from the Boffin comes on top. If the Exorcist has found them, they do not wake up for that either.
-    const takes = plays(seat) === role || (giftOf(game, seat) === role && !isStopped(game, seat));
+    // What a Philosopher has chosen comes on top, and so does what the Demon has from the Boffin. If the Exorcist has found
+    // them, they do not wake up for that either.
+    const takes = plays(seat) === role || chosenBy(seat) === role || (has(game, seat, role) && !isStopped(game, seat));
     return act !== undefined && takes && (seat.alive || act.dead === true) && (act.due?.(game, seat) ?? true);
+  };
+  // Somebody who only learns something on the first night, and has this ability since tonight, learns it now.
+  const belated = (role: RoleId | null | undefined, seat: Seat): void => {
+    if (role && roleOf(role).wakes === 'first' && !OTHER_NIGHT_ORDER.includes(role) && (done.has(`${role}:${seat.id}`) || isDue(role, seat))) add(turn(role, seat));
   };
   const become = (seat: Seat): Step => plain(`become:${seat.id}`, 'become', [seat.id], seat.role);
 
@@ -128,12 +133,12 @@ export function nightSteps(game: Game): Step[] {
         if (demons.length > 0) add(plain(`report:${seat.id}`, 'report', demons, 'lunatic'));
       }
     }
-    // Back from the dead, somebody who only learns something on the first night learns it now.
+    if (slot === 'philosopher' && !first) for (const seat of everyone) if (choseTonight(game, seat)) belated(gainOf(seat)?.source, seat);
+    // Back from the dead.
     if (slot === 'professor')
       for (const id of game.night.revived ?? []) {
         const seat = seatById(game, id);
-        const role = seat && plays(seat);
-        if (seat && role && roleOf(role).wakes === 'first' && !OTHER_NIGHT_ORDER.includes(role) && (done.has(`${role}:${id}`) || isDue(role, seat))) add(turn(role, seat));
+        if (seat) belated(plays(seat), seat);
       }
   }
 
@@ -201,9 +206,8 @@ export function relevantRegisters(game: Game, step: Step, answer: Answer): Array
   const turn = turnOf(game, step, answer);
   if (!answer.truthful || step.type !== 'role' || !reading || !turn) return [];
   return players(game)
-    .filter((s): s is Seat & { role: 'recluse' | 'spy' } => (s.role === 'recluse' || s.role === 'spy') && !isImpaired(game, s))
-    .filter((s) => reading(turn, { ...answer.registers, [s.role]: !answer.registers[s.role] }) !== reading(turn, answer.registers))
-    .map((s) => s.role);
+    .flatMap((s) => disguiseOf(game, s) ?? [])
+    .filter((as) => reading(turn, { ...answer.registers, [as]: !answer.registers[as] }) !== reading(turn, answer.registers));
 }
 
 // Answers -----------------------------------------------------------------------------------------
@@ -224,7 +228,7 @@ export const blankAnswer = (): Answer => ({
 export function autoAnswer(game: Game, step: Step, enabled: ReadonlySet<RoleId>, rng: Rng): Answer {
   const answer = { ...blankAnswer(), truthful: !step.impaired, registers: rollRegisters(rng) };
   // What the storyteller has seen, and maybe changed, before the game began.
-  const planned = game.cycle === 1 && !step.seats.some((id) => isGiven(step, seatById(game, id)!));
+  const planned = game.cycle === 1 && step.seats.every((id) => actingRole(seatById(game, id)!) === step.role);
   const plan = !planned ? null : isPairRole(step.role) ? plannedAnswer(game, step.role, step.impaired) : step.role === 'grandmother' ? plannedGrandchild(game, step.impaired) : null;
   if (!plan) return fillAnswer(game, step, answer, enabled, rng);
   // The right player, but still a wrong character to go with them.
@@ -240,6 +244,9 @@ export function fillAnswer(game: Game, step: Step, answer: Answer, enabled: Read
 
 /** Somebody has to name a character in this turn. */
 export const namesCharacter = (step: Step): boolean => step.type === 'role' && actOf(step.role)?.tap !== undefined;
+
+/** Whether they can name this one. Some have to choose somebody good, and that cannot be a character nobody knows they have. */
+export const canName = ({ good }: Pick<Choice, 'good'>, role: RoleId): boolean => !good || (canClaim(role) && role !== 'philosopher');
 
 /** Whether that character is what they are asked for now. If it is about a player, they point at that player first, as everybody does. */
 export function isNaming(game: Game, step: Step): boolean {
@@ -312,14 +319,14 @@ export function cardsFor(game: Game, step: Step, answer: Answer | undefined, lis
       return [{ kind: 'role', lead: 'You are now the', role: self?.role ?? 'imp', own: true }, ...puppets(game, self), ...(gift ? [{ kind: 'role' as const, lead: 'You also have the ability of the', role: gift }] : [])];
     }
     case 'turned':
-      return self ? [{ kind: 'text', lead: `You are ${sideOf(self)} now`, note: `You win with the ${sideOf(self)} team. You are still the Goon.` }] : [];
+      return self ? [{ kind: 'text', lead: `You are ${sideOf(self)} now`, note: `You win with the ${sideOf(self)} team. You are still the ${roleName(self.role ?? 'goon')}.` }] : [];
     case 'role': {
       const act = actOf(step.role);
       const choice = choiceOf(game, step);
       const cards: ShowCard[] = [];
       const maybe = choice?.optional ? { optional: true as const } : {};
       if (choice && choice.count > 0) cards.push({ kind: 'choose', lead: choice.lead, count: choice.count, blocked: [...choice.blocked], ...maybe });
-      if (choice?.guess) cards.push({ kind: 'guess', lead: choice.guess, roles: ROLES.filter((r) => listed.has(r.id)).map((r) => r.id), ...maybe });
+      if (choice?.guess) cards.push({ kind: 'guess', lead: choice.guess, roles: ROLES.filter((r) => listed.has(r.id) && canName(choice, r.id)).map((r) => r.id), ...maybe });
       const turn = answer ? turnOf(game, step, answer) : null;
       return turn && act?.cards ? [...cards, ...act.cards(turn)] : cards;
     }
@@ -388,7 +395,7 @@ export function commitStep(game: Game, step: Step): void {
       if (self) self.told = self.role;
       return log(game, `${who} was told they are now the ${roleName(self?.role ?? 'imp')}.`);
     case 'turned':
-      return log(game, `${who}, the Goon, was told that they are ${self ? sideOf(self) : 'good'} now.`);
+      return log(game, `${who}, the ${roleName(self?.role ?? 'goon')}, was told that they are ${self ? sideOf(self) : 'good'} now.`);
     case 'stopped': {
       const lost = self?.role === 'pukka' ? pukkaVictim(game, self) : undefined;
       log(game, `${who}, ${roleName(step.role ?? 'imp')}, was stopped by the Exorcist.${lost ? ` The poison still reached ${seatName(game, lost.id)}.` : ''}`);
@@ -406,7 +413,7 @@ function commitTurn(turn: Turn, role: RoleId): void {
   const { game, step, self, who, answer } = turn;
   const act = actOf(role);
   const given = isGiven(step, self);
-  const weak = (given ? null : weaknessOf(game, self)) ?? (step.impaired ? 'drunk' : null);
+  const weak = flawIn(game, step);
   const goon = act?.choice && !act.quiet ? goonAmong(game, step.key, answer.targets) : -1;
   const before = [...game.night.deaths];
 
@@ -424,7 +431,7 @@ function meetGoon(game: Game, step: Step, chooser: Seat, id: string): void {
   const goon = seatById(game, id);
   if (!goon) return;
   // A Demon who has this from the Boffin stays evil.
-  const [before, side] = [sideOf(goon), goon.role === 'goon' ? sideOf(chooser) : sideOf(goon)];
+  const [before, side] = [sideOf(goon), isDemon(goon.role) ? sideOf(goon) : sideOf(chooser)];
   if (side !== before) {
     if (side === 'good') delete goon.turned;
     else goon.turned = side;
@@ -458,7 +465,7 @@ export function mayorWasAttacked(game: Game, step: Step, answer: Answer): { mayo
 /** The Mayor's death goes to somebody else after all, or back to the Mayor, when the Demon's turn is already over. */
 export function moveDeath(game: Game, step: Step, to: string): void {
   const answer = game.night.answers[step.key];
-  const mayor = answer?.targets.find((id) => seatById(game, id)?.role === 'mayor') ?? answer?.targets[0];
+  const mayor = answer?.targets.find((id) => has(game, seatById(game, id)!, 'mayor')) ?? answer?.targets[0];
   if (!answer || !mayor) return;
   const from = answer.bounce ?? mayor;
   if (from === to) return;

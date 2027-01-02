@@ -1527,6 +1527,10 @@ button.corner--tr {
   font-size: 10.5px;
   color: var(--blood);
 }
+.tag[data-fine] {
+  border-color: currentColor;
+  color: inherit;
+}
 .dock__body > .pill,
 .dock__body > .chip {
   justify-self: start;

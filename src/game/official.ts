@@ -6,8 +6,8 @@
 const OTHERS = {
   townsfolk:
     'Steward, Knight, Noble, Shugenja, Pixie, Bounty Hunter, High Priestess, Balloonist, General, Preacher, Village Idiot, Snake Charmer, ' +
-    'Mathematician, King, Dreamer, Cult Leader, Flowergirl, Town Crier, Oracle, Acrobat, Lycanthrope, Savant, Alsaahir, Engineer, Nightwatchman, Seamstress, ' +
-    'Philosopher, Huntsman, Fisherman, Princess, Juggler, Alchemist, Cannibal, Amnesiac, Farmer, Choirboy, Banshee, Magician, Poppy Grower, ' +
+    'Mathematician, King, Cult Leader, Flowergirl, Town Crier, Acrobat, Lycanthrope, Alsaahir, Engineer, Nightwatchman, Seamstress, ' +
+    'Huntsman, Fisherman, Princess, Juggler, Alchemist, Cannibal, Amnesiac, Farmer, Choirboy, Banshee, Magician, Poppy Grower, ' +
     'Atheist',
   outsider:
     'Hermit, Golem, Sweetheart, Plague Doctor, Barber, Hatter, Mutant, Politician, Zealot, Damsel, Snitch, Heretic, Puzzlemaster',

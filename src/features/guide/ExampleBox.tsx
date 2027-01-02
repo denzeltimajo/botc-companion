@@ -81,6 +81,14 @@ function Shown({ card }: { card: ShowCard }) {
           <b>{roleName(card.role)}</b>
         </>,
       );
+    case 'roles':
+      return line(
+        card.roles.map((id) => <RoleIcon key={id} role={id} line={3.6} />),
+        <>
+          {card.lead}
+          <em>{card.roles.map(roleName).join(', ')}</em>
+        </>,
+      );
     case 'number':
       return line(<span className="numeral">{card.n}</span>, card.note);
     case 'yesno':

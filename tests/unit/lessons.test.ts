@@ -151,7 +151,9 @@ describe('tutorials', () => {
     expect(second('recluse')).toEqual([['recluse', 'imp']]);
     expect(second('marionette')).toEqual([['marionette', 'empath']]);
     expect(second('boffin')).toEqual([['imp', 'empath']]);
-    for (const deck of DECKS) if (!['recluse', 'marionette', 'boffin'].includes(deck)) expect([deck, second(deck)]).toEqual([deck, []]);
+    expect(second('dreamer')).toEqual([['mayor', 'poisoner']]);
+    expect(second('philosopher')).toEqual([['philosopher', 'monk'], ['philosopher', 'monk']]);
+    for (const deck of DECKS) if (!['recluse', 'marionette', 'boffin', 'dreamer', 'philosopher'].includes(deck)) expect([deck, second(deck)]).toEqual([deck, []]);
   });
 
   it('never overload a slide with text', () => {
@@ -179,7 +181,7 @@ describe('tutorials', () => {
     const all = DECKS.map((deck) => pictureSlides(deck, []).map(({ title, line, scene }) => [title, line, scene.kind === 'picture' ? scene.picture : scene.kind]));
     const print = createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 8);
     // Different? Then raise SLIDES_VERSION, and write down both values here.
-    expect([SLIDES_VERSION, print]).toEqual([4, '766d7af3']);
+    expect([SLIDES_VERSION, print]).toEqual([5, '5223d02c']);
   });
 
   it('shrug off seats that make no sense, so that a phone with another version cannot break a screen', () => {

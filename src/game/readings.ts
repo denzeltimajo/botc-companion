@@ -1,18 +1,18 @@
 import { chance, pick, sample, type Rng } from './random';
 import { ROLES, isDemon, isEvilTeam, isMinion, teamOf } from './roles';
-import { isAlive, isEvil, isImpaired, livingNeighbors, players, seatById, stepsBetween } from './seating';
-import { rolesInPlay } from './setup';
+import { disguiseOf, isAlive, isEvil, livingNeighbors, players, seatById, stepsBetween } from './seating';
+import { canClaim, rolesInPlay } from './setup';
 import type { Game, PairRole, Registers, RoleId, Seat, Team } from './types';
 
 /** What the information characters learn, true or false. */
 
 export const rollRegisters = (rng: Rng): Registers => ({ recluse: chance(0.5, rng), spy: chance(0.5, rng) });
 
-/** The Recluse and the Spy only misregister while their own ability works. */
-export const mayMisregister = (game: Game, seat: Seat, role: 'recluse' | 'spy'): boolean => seat.role === role && !isImpaired(game, seat);
+/** The Recluse and the Spy only misregister while their own ability works. So does a Philosopher who has chosen the Recluse. */
+export const mayMisregister = (game: Game, seat: Seat, role: 'recluse' | 'spy'): boolean => disguiseOf(game, seat) === role;
 
 export function readsEvil(game: Game, seat: Seat, registers: Registers): boolean {
-  if (mayMisregister(game, seat, 'recluse')) return registers.recluse;
+  if (mayMisregister(game, seat, 'recluse')) return registers.recluse || isEvil(seat);
   if (mayMisregister(game, seat, 'spy')) return !registers.spy;
   return isEvil(seat);
 }
@@ -63,6 +63,40 @@ export function shownRole(
     return impostorRole(game, enabledIn(enabled, (t) => !isEvilTeam(t)).filter((id) => id !== 'drunk'), rng) ?? seat.role;
   return seat.role;
 }
+
+/** From the list, or from everybody if there is none like that on it. */
+const some = (enabled: ReadonlySet<RoleId>, test: (id: RoleId) => boolean): RoleId[] => {
+  const listed = ROLES.map((r) => r.id).filter(test);
+  const found = listed.filter((id) => enabled.has(id));
+  return found.length > 0 ? found : listed;
+};
+
+/**
+ * The good and the evil character a Dreamer is shown about somebody. One of the two is who they are, or neither if the ability
+ * does not work. What goes with it is meant to be believed: mostly an evil character that really is in the game, or for
+ * somebody evil a good one that nobody has, and that the Demon was told about.
+ */
+export function dreamOf(game: Game, target: string, registers: Registers, truthful: boolean, enabled: ReadonlySet<RoleId>, rng: Rng): [good: RoleId, evil: RoleId] | null {
+  const seat = seatById(game, target);
+  if (!seat?.role) return null;
+  const seen = truthful ? shownRole(game, target, registers, enabled, rng) : null;
+  const inPlay = new Set(rolesInPlay(game));
+  const likely = (options: RoleId[], wanted: (id: RoleId) => boolean): RoleId => {
+    const better = options.filter(wanted);
+    return pick(better.length > 0 && chance(0.75, rng) ? better : options, rng)!;
+  };
+  const isBad = (id: RoleId) => isEvilTeam(teamOf(id));
+  const good = some(enabled, (id) => canClaim(id) && id !== seat.role);
+  const free = good.filter((id) => !inPlay.has(id));
+  return [
+    seen && !isBad(seen) ? seen : likely(free.length > 0 ? free : good, (id) => game.bluffs.includes(id)),
+    seen && isBad(seen) ? seen : likely(some(enabled, (id) => isBad(id) && id !== seat.role), (id) => inPlay.has(id)),
+  ];
+}
+
+/** Everybody dead who is evil, for the Oracle. Who has died tonight is among them. */
+export const evilDead = (game: Game, registers: Registers): Seat[] => deadPlayers(game).filter((seat) => readsEvil(game, seat, registers));
+export const deadPlayers = (game: Game): Seat[] => players(game).filter((s) => !isAlive(s));
 
 export type PairTeam = 'townsfolk' | 'outsider' | 'minion';
 

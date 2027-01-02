@@ -19,7 +19,7 @@ export interface Status {
 /** Who can bring it about. Without any of these characters in the game, nobody can have it. */
 const CAUSES: Record<StatusId, readonly RoleId[]> = {
   'is-poisoned': ['poisoner', 'pukka'],
-  'is-drunk': ['drunk', 'sailor', 'innkeeper', 'courtier', 'minstrel', 'goon'],
+  'is-drunk': ['drunk', 'sailor', 'innkeeper', 'courtier', 'minstrel', 'goon', 'philosopher'],
 };
 
 const NAMES: Record<StatusId, { name: string; title: string }> = {
@@ -51,6 +51,7 @@ const LASTS: Partial<Record<RoleId, string>> = {
   courtier: 'From the Courtier, it lasts for three nights and three days. It is whoever has the character they chose.',
   minstrel: 'From the Minstrel, it lasts until the next evening. It is everybody else, after a Minion was executed.',
   goon: 'From the Goon, it lasts until the next evening. It is the first player who chose the Goon that night.',
+  philosopher: 'From the Philosopher, it lasts until the Philosopher dies, or is drunk or poisoned themselves. It is whoever has the character they chose.',
 };
 
 export function statusOf(id: StatusId, listed: readonly RoleId[] = TB_IDS): Status {

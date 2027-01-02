@@ -34,7 +34,7 @@ function Drawing({ id, className, line, label, team }: Props & { id: string; tea
 }
 
 export type IconName =
-  | 'arrow' | 'arrow-corner' | 'arrow-down' | 'arrow-left' | 'arrow-up' | 'bell' | 'blade' | 'bow' | 'check'
+  | 'arrow' | 'arrow-corner' | 'arrow-down' | 'arrow-left' | 'arrow-up' | 'bell' | 'blade' | 'bow' | 'bulb' | 'check'
   | 'chevron' | 'close' | 'copy' | 'dawn' | 'dead' | 'dice' | 'dizzy' | 'door' | 'drop' | 'eraser' | 'expand' | 'eye'
   | 'eye-closed' | 'fish' | 'flip' | 'gap' | 'ghost' | 'grip' | 'hand' | 'helmet' | 'help' | 'home' | 'hood'
   | 'import' | 'keyboard' | 'list' | 'lock' | 'mafia' | 'minus' | 'moon' | 'music' | 'mute' | 'note' | 'notepad' | 'numbers' | 'pause' | 'pencil'

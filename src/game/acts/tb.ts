@@ -1,7 +1,7 @@
 import { placeToken } from '../effects';
 import { PAIRS, chefCeiling, chefCount, chefPairs, demonAmong, empathCount, falseNumber, falsePair, falseRole, shownRole, truePair } from '../readings';
 import { isDemon, roleName, teamOf } from '../roles';
-import { inSeatOrder, isEvil, isImpaired, livingNeighbors, players, seatById, seatName } from '../seating';
+import { disguiseOf, inSeatOrder, isEvil, livingNeighbors, players, seatById, seatName } from '../seating';
 import type { Game, PairRole, RoleId, Seat } from '../types';
 import { and, namesOf, type Act, type Choice, type Reason, type Step, type Turn } from './act';
 import { attack } from './demons';
@@ -9,24 +9,26 @@ import { attack } from './demons';
 /** Trouble Brewing. */
 
 const point = (count: Choice['count'], lead: string) => (): Choice => ({ count, lead, blocked: [] });
-const pointAtOther = (lead: string) => (_: Game, step: Step): Choice => ({ count: 1, lead, blocked: [...step.seats] });
-const learnsNothing = (who: string): string => `${who} learns nothing tonight.`;
+export const pointAtOther = (lead: string) => (_: Game, step: Step): Choice => ({ count: 1, lead, blocked: [...step.seats] });
+export const learnsNothing = (who: string): string => `${who} learns nothing tonight.`;
 
 const held = (seat: Seat): string => (seat.role ? roleName(seat.role) : 'nobody yet');
 
 /** The Recluse or the Spy, if this answer is only right because of what they pass for. */
 export const passing = ({ game, answer }: Turn, seats: readonly Seat[]): string =>
   seats
-    .filter((s) => (s.role === 'recluse' || s.role === 'spy') && answer.registers[s.role])
-    .map((s) => ` ${seatName(game, s.id)} is the ${held(s)}, and passes for ${s.role === 'spy' ? 'good' : 'evil'} here.`)
+    .map((s) => ({ s, as: disguiseOf(game, s) }))
+    .filter(({ as }) => as && answer.registers[as])
+    .map(({ s, as }) => ` ${seatName(game, s.id)} is the ${held(s)}, and passes for ${as === 'spy' ? 'good' : 'evil'} here.`)
     .join('');
 
 /** Those whose switch would change this. */
 export function matters(turn: Turn, reading: NonNullable<Act['reading']>): Seat[] {
   const { registers } = turn.answer;
-  return players(turn.game)
-    .filter((s): s is Seat & { role: 'recluse' | 'spy' } => (s.role === 'recluse' || s.role === 'spy') && !isImpaired(turn.game, s))
-    .filter((s) => reading(turn, { ...registers, [s.role]: !registers[s.role] }) !== reading(turn, registers));
+  return players(turn.game).filter((s) => {
+    const as = disguiseOf(turn.game, s);
+    return as !== null && reading(turn, { ...registers, [as]: !registers[as] }) !== reading(turn, registers);
+  });
 }
 
 // Shown two players on the first night -------------------------------------------------------------
@@ -66,7 +68,7 @@ const pair = (role: PairRole): Act => ({
     if (!answer.role || shown.length < 2) return null;
     const real = shown.find((s) => s.role === answer.role);
     // Without this, a true reading that names a character nobody holds looks like a mistake.
-    const stand = answer.truthful ? shown.find((s) => s.role === (role === 'investigator' ? 'recluse' : 'spy') && !isImpaired(game, s)) : undefined;
+    const stand = answer.truthful ? shown.find((s) => disguiseOf(game, s) === (role === 'investigator' ? 'recluse' : 'spy')) : undefined;
     const match = real ?? stand;
     if (!match) return { right: false, text: `Really, ${and(shown.map(isWho))}.` };
     const other = shown.find((s) => s.id !== match.id)!;
@@ -85,15 +87,15 @@ const isShown = (verb: 'was' | 'is') => (turn: Turn): Reason | null => {
   if (!seat?.role || !answer.role) return null;
   const name = seatName(game, seat.id);
   if (answer.role === seat.role) return { right: true, text: `${name} ${verb} the ${held(seat)}.` };
-  const passes = answer.truthful && (seat.role === 'recluse' || seat.role === 'spy') && answer.registers[seat.role] && !isImpaired(game, seat);
-  return passes
+  const as = disguiseOf(game, seat);
+  return answer.truthful && as && answer.registers[as]
     ? { right: true, text: `${name} ${verb} the ${held(seat)}, and passes for the ${roleName(answer.role)} here.` }
     : { right: false, text: `Really, ${name} ${verb} the ${held(seat)}.` };
 };
 
 /** Whether the switch of a Recluse or a Spy has anything to do with who is shown. */
-const aboutThem: NonNullable<Act['reading']> = ({ game, answer }, registers) =>
-  answer.targets.map((id) => seatById(game, id)?.role).map((r) => (r === 'recluse' || r === 'spy' ? registers[r] : null)).join();
+export const aboutThem: NonNullable<Act['reading']> = ({ game, answer }, registers) =>
+  answer.targets.map((id) => seatById(game, id)).map((s) => (s ? disguiseOf(game, s) : null)).map((as) => as && registers[as]).join();
 
 const characterCard = (verb: 'was' | 'is'): NonNullable<Act['cards']> => ({ game, answer }) =>
   answer.role && answer.targets[0] ? [{ kind: 'role', lead: `${seatName(game, answer.targets[0])} ${verb} the`, role: answer.role }] : [];
@@ -179,14 +181,14 @@ export const TB_ACTS: Partial<Record<RoleId, Act>> = {
       const name = (seat: Seat) => seatName(game, seat.id);
       const demon = chosen.find((s) => isDemon(s.role));
       const herring = chosen.find((s) => s.tokens.some((t) => t.kind === 'herring'));
-      const recluse = chosen.find((s) => s.role === 'recluse');
+      const recluse = chosen.find((s) => disguiseOf(game, s) === 'recluse');
       const why = !yes
         ? 'Neither of them is the Demon.'
         : demon
           ? `${name(demon)} is the Demon.`
           : herring
             ? `${name(herring)} is the red herring, who always looks like the Demon to them.`
-            : `${recluse ? name(recluse) : 'One of them'} is the Recluse, and passes for the Demon here.`;
+            : `${recluse ? `${name(recluse)} is the ${held(recluse)}` : 'One of them is the Recluse'}, and passes for the Demon here.`;
       return answer.yes === yes ? { right: true, text: why } : { right: false, text: `The true answer is ${yes ? 'yes' : 'no'}. ${why}` };
     },
   },
@@ -253,7 +255,8 @@ export const TB_ACTS: Partial<Record<RoleId, Act>> = {
   butler: {
     choice: pointAtOther('Choose your master'),
     commit: ({ game, step, self, answer }, say) => {
-      for (const seat of game.seats) seat.tokens = seat.tokens.filter((t) => t.kind !== 'master');
+      // Not the master of somebody else: with a Philosopher there can be two Butlers.
+      for (const seat of game.seats) seat.tokens = seat.tokens.filter((t) => t.kind !== 'master' || (t.by !== undefined && t.by !== self.id));
       if (!answer.targets[0]) return;
       placeToken(game, answer.targets[0], 'master', 'butler', { void: step.impaired, by: self.id });
       say(`chose ${namesOf(game, answer.targets)} as master.`);

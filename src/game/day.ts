@@ -2,7 +2,8 @@ import { livedBecause, livesBecause } from './acts/demons';
 import { feign, killSeat, log, placeToken, shieldOf, strike, wouldFeign } from './effects';
 import { uid } from './random';
 import { isDemon, isMinion, roleName, teamOf } from './roles';
-import { actingRole, aliveDemon, alivePlayers, can, clockwiseFrom, has, hasSpent, isAlive, isDupe, isGood, isImpaired, isThe, players, seatById, seatName, sideOf, survivors, weaknessOf, working } from './seating';
+import type { Tale } from './savant';
+import { actingRole, aliveDemon, alivePlayers, can, chosenBy, clockwiseFrom, disguiseOf, flawOf, has, hasSpent, isAlive, isDupe, isGood, isImpaired, isThe, players, seatById, seatName, sideOf, survivors, working } from './seating';
 import type { ActiveVote, CountWay, DayState, Execution, Game, Nomination, RoleId, Seat, Win } from './types';
 
 /**
@@ -151,7 +152,7 @@ export function nominationVerdict(game: Game, by: string | null, target: string)
   if (has(game, nominee, 'virgin') && nominee.alive && !hasSpent(nominee, 'virgin')) {
     const spend = (g: Game) => placeToken(g, target, 'spent', 'virgin');
     const isVirgin = isThe(game, nominee, 'virgin');
-    if (!can(game, nominee, 'virgin')) return { note: `${isVirgin}, but ${weaknessOf(game, nominee)}, so nothing happens. The ability is used up. ${COUNT}`, act: spend };
+    if (!can(game, nominee, 'virgin')) return { note: `${isVirgin}, but ${flawOf(game, nominee, 'virgin')}, so nothing happens. The ability is used up. ${COUNT}`, act: spend };
     const executes = (id: string) => (g: Game) => {
       spend(g);
       virginExecution(g, id, target);
@@ -292,7 +293,11 @@ export function execute(game: Game, seatId: string | null, cause: Execution['cau
   placeToken(game, seat.id, 'executed', 'undertaker');
   if (wouldFeign(game, seat, 'execution')) return feign(game, seat.id);
   killSeat(game, seat.id);
-  if (saint) game.win = seat.role === 'saint' ? { team: 'evil', reason: 'The Saint was executed.' } : { team: 'good', reason: 'The Demon had the ability of the Saint, and was executed.' };
+  if (saint)
+    game.win = {
+      team: sideOf(seat) === 'good' ? 'evil' : 'good',
+      reason: seat.role === 'saint' ? 'The Saint was executed.' : `The ${isDemon(seat.role) ? 'Demon' : roleName(seat.role!)} had the ability of the Saint, and was executed.`,
+    };
   for (const minstrel of minstrels) {
     for (const other of players(game)) if (other.id !== minstrel.id) placeToken(game, other.id, 'drunk', 'minstrel', { by: minstrel.id, until: game.cycle + 2 });
     log(game, `${seatName(game, minstrel.id)}, the Minstrel, made everybody else drunk until tomorrow evening.`);
@@ -334,11 +339,12 @@ export function curseNote(game: Game, by: string, target: string): Said {
   const victim = seatById(game, target);
   const [name, chosen] = [seatName(game, by), seatName(game, target)];
   if (!seat || !has(game, seat, 'moonchild')) return { counts: false, note: `${name} is not the Moonchild. Nothing happens.` };
-  if (isAlive(seat)) return { counts: false, note: `${name} is the Moonchild, but alive. They only choose once they have died.` };
+  const who = isThe(game, seat, 'moonchild');
+  if (isAlive(seat)) return { counts: false, note: `${who}, but alive. They only choose once they have died.` };
   if (hasSpent(seat, 'moonchild')) return { counts: false, note: `${name} has already chosen somebody. Nothing happens.` };
   if (!victim || !isAlive(victim)) return { counts: false, note: `${chosen} is dead. Let them choose somebody who is alive.` };
-  if (!isGood(victim)) return { counts: true, note: `${name} is the Moonchild, but ${chosen} is evil. Nothing happens to them tonight. Do not say so.` };
-  return { counts: true, note: `${name} is the Moonchild, and ${chosen} is good. They die tonight, and the app will remind you.` };
+  if (!isGood(victim)) return { counts: true, note: `${who}, but ${chosen} is evil. Nothing happens to them tonight. Do not say so.` };
+  return { counts: true, note: `${who}, and ${chosen} is good. They die tonight, and the app will remind you.` };
 }
 
 export function curse(game: Game, by: string, target: string): void {
@@ -349,6 +355,9 @@ export function curse(game: Game, by: string, target: string): void {
   if (isGood(seatById(game, target)!)) placeToken(game, target, 'cursed', 'moonchild');
 }
 
+/** A Drunk who takes themselves for that character, or for a Philosopher who has chosen it. */
+const onlyThinks = (seat: Seat, role: RoleId): boolean => isDupe(seat) && (actingRole(seat) === role || chosenBy(seat) === role);
+
 /**
  * Any player may take the storyteller aside and say that they are the Artist. A Drunk who only thinks so gets an answer as well,
  * and must not find out that it is worth nothing.
@@ -356,12 +365,12 @@ export function curse(game: Game, by: string, target: string): void {
 export function questionNote(game: Game, by: string): Said {
   const seat = seatById(game, by);
   const name = seatName(game, by);
-  const thinks = seat !== undefined && isDupe(seat) && actingRole(seat) === 'artist';
+  const thinks = seat !== undefined && onlyThinks(seat, 'artist');
   if (!seat || !(has(game, seat, 'artist') || thinks)) return { counts: false, note: `${name} is not the Artist, so you do not have to answer. Talk to them for a moment all the same. Nobody else has to know.` };
   if (!isAlive(seat)) return { counts: false, note: `${name} is dead, and cannot ask any more. Tell them so.` };
   if (hasSpent(seat, 'artist')) return { counts: false, note: `${name} has already asked their question. Tell them so.` };
-  if (thinks) return { counts: true, note: `${name} is the ${roleName(seat.role!)}, and only thinks that they are the Artist. Your answer may be false. Do not let them notice.` };
-  if (!can(game, seat, 'artist')) return { counts: true, note: `${isThe(game, seat, 'artist')}, but ${weaknessOf(game, seat) ?? 'drunk'}. Your answer may be false. Do not let them notice.` };
+  if (thinks) return { counts: true, note: `${name} is the ${roleName(seat.role!)}, and only thinks that they ${actingRole(seat) === 'artist' ? 'are' : 'have the ability of'} the Artist. Your answer may be false. Do not let them notice.` };
+  if (!can(game, seat, 'artist')) return { counts: true, note: `${isThe(game, seat, 'artist')}, but ${flawOf(game, seat, 'artist') ?? 'drunk'}. Your answer may be false. Do not let them notice.` };
   return { counts: true, note: `${isThe(game, seat, 'artist')}. Answer truthfully, with yes or no. If you do not know, say so.` };
 }
 
@@ -374,6 +383,35 @@ export function answerQuestion(game: Game, by: string, reply: Reply): void {
   if (!counts) return log(game, `${name} asked a question as the Artist, but nothing comes of it.`);
   placeToken(game, by, 'spent', 'artist');
   log(game, `${name} asked a question as the Artist. Your answer was ${reply === 'unknown' ? 'that you do not know' : reply}.`);
+}
+
+export interface Visit extends Said {
+  /** One of the two things has to be true. If not, neither has to be. */
+  works: boolean;
+}
+
+/** Once a day, any player may also come as the Savant, and hear two things. What is true of the Artist is true here. */
+export function visitNote(game: Game, by: string): Visit {
+  const seat = seatById(game, by);
+  const name = seatName(game, by);
+  const not = (note: string): Visit => ({ counts: false, works: false, note });
+  const thinks = seat !== undefined && onlyThinks(seat, 'savant');
+  if (!seat || !(has(game, seat, 'savant') || thinks)) return not(`${name} is not the Savant, so you do not owe them anything. Talk to them for a moment all the same. Nobody else has to know.`);
+  if (!isAlive(seat)) return not(`${name} is dead, and does not learn anything any more. Tell them so.`);
+  if (game.day.visits?.includes(by)) return not(`${name} has already been told two things today. Tell them to come back tomorrow.`);
+  const both = 'Both things may be false. Do not let them notice.';
+  if (thinks) return { counts: true, works: false, note: `${name} is the ${roleName(seat.role!)}, and only thinks that they ${actingRole(seat) === 'savant' ? 'are' : 'have the ability of'} the Savant. ${both}` };
+  if (!can(game, seat, 'savant')) return { counts: true, works: false, note: `${isThe(game, seat, 'savant')}, but ${flawOf(game, seat, 'savant') ?? 'drunk'}. ${both}` };
+  return { counts: true, works: true, note: `${isThe(game, seat, 'savant')}. Tell them both things, but not which one is true.` };
+}
+
+/** What they have been told, if the storyteller has taken what the app came up with. */
+export function tellSavant(game: Game, by: string, tales: readonly Tale[]): void {
+  const { counts } = visitNote(game, by);
+  const name = seatName(game, by);
+  if (!counts) return log(game, `${name} came to you as the Savant, but nothing comes of it.`);
+  game.day.visits = [...(game.day.visits ?? []), by];
+  log(game, `${name}, as the Savant, was told two things${tales.length === 0 ? ' in your own words.' : `: ${tales.map((t) => `“${t.text}” (${t.right ? 'true' : 'false'})`).join(' ')}`}`);
 }
 
 export interface Stumble extends Said {
@@ -392,10 +430,10 @@ export function stumbleNote(game: Game, by: string, target: string): Stumble {
   if (isAlive(seat)) return nothing(`${who}, but alive. They only choose once they have died.`);
   if (hasSpent(seat, 'klutz')) return nothing(`${name} has already chosen somebody. Nothing happens.`);
   if (!chosen || !isAlive(chosen)) return nothing(`${other} is dead. Let them choose somebody who is alive.`);
-  if (!can(game, seat, 'klutz')) return nothing(`${who}, but ${weaknessOf(game, seat) ?? 'drunk'}. Nothing happens, whoever they choose.`, true);
+  if (!can(game, seat, 'klutz')) return nothing(`${who}, but ${flawOf(game, seat, 'klutz')}. Nothing happens, whoever they choose.`, true);
   const team = sideOf(seat);
-  const passes = !isImpaired(game, chosen) ? chosen.role : null;
-  if (passes === 'recluse') return nothing(`${who}, and ${other} is the Recluse, who is good but may pass for evil. You decide whether the ${team} team loses. The app suggests that nothing happens.`, true);
+  const passes = disguiseOf(game, chosen);
+  if (passes === 'recluse' && isGood(chosen)) return nothing(`${who}, and ${other} is the ${roleName(chosen.role!)}, who is good but may pass for evil. You decide whether the ${team} team loses. The app suggests that nothing happens.`, true);
   if (passes === 'spy') return { counts: true, loses: true, note: `${who}, and ${other} is the Spy, who is evil but may pass for good. You decide whether the ${team} team loses. The app suggests that they do.` };
   return isGood(chosen)
     ? nothing(`${who}, and ${other} is good. Nothing happens. Say so, and the game goes on.`, true)
@@ -408,7 +446,7 @@ export function stumble(game: Game, by: string, target: string, loses: boolean):
   const { counts } = stumbleNote(game, by, target);
   log(game, `${seatName(game, by)} chose ${seatName(game, target)} as the Klutz${loses ? ', and lost the game for their team' : counts ? '. Nothing happened' : ', but nothing comes of it'}.`);
   if (counts) placeToken(game, by, 'spent', 'klutz');
-  if (loses && seat) game.win = { team: sideOf(seat) === 'good' ? 'evil' : 'good', reason: `${seatName(game, by)}, the Klutz, chose ${seatName(game, target)}, who ${isGood(seatById(game, target)!) ? 'passes for' : 'is'} evil.` };
+  if (loses && seat) game.win = { team: sideOf(seat) === 'good' ? 'evil' : 'good', reason: `${seatName(game, by)}, ${seat.role === 'klutz' ? 'the Klutz' : 'with the ability of the Klutz'}, chose ${seatName(game, target)}, who ${isGood(seatById(game, target)!) ? 'passes for' : 'is'} evil.` };
 }
 
 /** Somebody who has just died and still has something to do. They have to speak up themselves, so this is only for the storyteller. */
@@ -435,11 +473,11 @@ export function slayerShot(game: Game, by: string, target: string): ShotResult {
   if (!shooter.alive) return { dies: false, optional: false, note: 'The Slayer is dead. Nothing happens.' };
   if (hasSpent(shooter, 'slayer'))
     return { dies: false, optional: false, note: 'The Slayer has already used their shot. Nothing happens.' };
-  if (!can(game, shooter, 'slayer')) return { dies: false, optional: false, note: `The Slayer is ${weaknessOf(game, shooter)}. The shot is used up and nothing happens.` };
+  if (!can(game, shooter, 'slayer')) return { dies: false, optional: false, note: `${shooter.role === 'slayer' ? 'The Slayer is' : `${isThe(game, shooter, 'slayer')}, but`} ${flawOf(game, shooter, 'slayer')}. The shot is used up and nothing happens.` };
   if (!victim.alive) return { dies: false, optional: false, note: `${name} is already dead. The shot is used up.` };
   if (isDemon(victim.role)) return { dies: true, optional: false, note: `${name} is the Demon and dies.` };
-  if (victim.role === 'recluse' && !isImpaired(game, victim))
-    return { dies: true, optional: true, note: `${name} is the Recluse and may register as the Demon. You decide whether they die.` };
+  if (disguiseOf(game, victim) === 'recluse')
+    return { dies: true, optional: true, note: `${name} is the ${roleName(victim.role!)} and may register as the Demon. You decide whether they die.` };
   return { dies: false, optional: false, note: `${name} is not the Demon. Nothing happens.` };
 }
 
@@ -452,7 +490,10 @@ export function resolveShot(game: Game, by: string, target: string, dies: boolea
   if (dies && victim) wouldFeign(game, victim, 'ability') ? feign(game, target) : killSeat(game, target);
 }
 
-const butlerAndMaster = (game: Game): [Seat?, Seat?] => [working(game, 'butler')[0], players(game).find((s) => s.tokens.some((t) => t.kind === 'master' && !t.void))];
+function butlerAndMaster(game: Game): [Seat?, Seat?] {
+  const butler = working(game, 'butler')[0];
+  return [butler, players(game).find((s) => s.tokens.some((t) => t.kind === 'master' && !t.void && (t.by === undefined || t.by === butler?.id)))];
+}
 
 /** The same for a storyteller who only counts hands. The app cannot say what went wrong then, but it can say whom to look at. */
 export function butlerRule(game: Game): string | null {

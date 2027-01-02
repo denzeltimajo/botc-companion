@@ -499,6 +499,8 @@
 }
 .example__sign {
   display: grid;
+  grid-auto-flow: column;
+  gap: calc(8 * var(--p));
   min-width: calc(40 * var(--p));
   justify-items: center;
 }

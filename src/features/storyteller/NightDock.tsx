@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { act, createStore, enabledRoles, showingStore, useGame } from '../../app/store';
-import { actOf, isGiven, namesOf, type Act, type Outcome } from '../../game/acts';
+import { actOf, flawIn, isGiven, namesOf, type Act, type Outcome } from '../../game/acts';
 import { pukkaOutcome } from '../../game/acts/demons';
 import type { ShowCard } from '../../game/cards';
 import { choosesFirst, cueFor, effectOf, explain, recap, skipNote, wasSkipped, type Phase } from '../../game/coach';
 import { currentStep, finishStep, goToStep, overdueStep, previousStep, skipCharacters, skipStep, startDay, unskipStep, upcomingStep } from '../../game/game';
-import { actingRole, aliveDemon, isDupe, isMistaken, players, seatById, seatName, weaknessOf } from '../../game/seating';
+import { actingRole, aliveDemon, chosenBy, disguiseOf, isDupe, isMistaken, isThe, players, seatById, seatName, weaknessOf } from '../../game/seating';
 import {
   attackOf,
+  canName,
   cardsFor,
   choiceOf,
   commitStep,
@@ -30,7 +31,7 @@ import {
 import { pickBluffs, evilLearns, EVIL_INFO_FROM } from '../../game/setup';
 import { secureRng } from '../../game/random';
 import { rollRegisters } from '../../game/readings';
-import { roleName, teamOf } from '../../game/roles';
+import { alignmentOf, roleName, teamOf } from '../../game/roles';
 import type { Answer, Game } from '../../game/types';
 import { Cta, IconButton, Pill, Segments, Sheet, Switch } from '../../ui/Controls';
 import { Icon, RoleIcon, type IconName } from '../../ui/Icon';
@@ -308,11 +309,11 @@ function StepHeading({ game, step, onAsk }: { game: Game; step: Step; onAsk: (to
 
   const character = step.type === 'character' && seat ? actingRole(seat) : null;
   const role = step.type === 'minions' ? null : step.type === 'character' ? character : step.type === 'demon' ? (seat?.role ?? 'imp') : step.role;
-  // The Demon's turn as somebody else, which works however drunk or poisoned they are.
+  // Their turn as somebody else: a Demon with a Boffin, or a Philosopher.
   const given = seat !== undefined && isGiven(step, seat);
-  const weak = seat && step.type === 'role' ? ((given ? null : weaknessOf(game, seat)) ?? (step.impaired ? 'drunk' : null)) : null;
+  const weak = step.type === 'role' ? flawIn(game, step) : null;
   const dupe = seat?.role && (isDupe(seat) || (seat.role === 'lunatic' && step.type === 'character')) ? roleName(seat.role) : null;
-  const state = dupe ?? (weak === 'drunk' ? 'Drunk' : weak === 'poisoned' ? 'Poisoned' : given && seat.role ? roleName(seat.role) : null);
+  const state = dupe ?? (weak === 'drunk' ? 'Drunk' : weak === 'poisoned' ? 'Poisoned' : weak ? 'No effect' : given && seat.role ? roleName(seat.role) : null);
   const topic: Topic | null = step.type === 'minions' || step.type === 'demon' ? { kind: step.type } : role ? topicOf(role, seat?.id) : null;
   return (
     <div className="step">
@@ -327,7 +328,12 @@ function StepHeading({ game, step, onAsk }: { game: Game; step: Step; onAsk: (to
         <h2 className="caps">{character ? names : stepTitle(game, step)}</h2>
         <p className="step__who">
           {character ? roleName(character) : names}
-          {state && <b className="tag micro">{state}</b>}
+          {/* Nothing is wrong with a Philosopher who does what they have chosen. */}
+          {state && (
+            <b className="tag micro" data-fine={given && !weak && !dupe && seat.role === 'philosopher' ? '' : undefined}>
+              {state}
+            </b>
+          )}
         </p>
       </div>
       {topic && <IconButton className="step__about" icon="help" caption="About" label="What to know about this" onClick={() => onAsk(topic)} />}
@@ -336,7 +342,7 @@ function StepHeading({ game, step, onAsk }: { game: Game; step: Step; onAsk: (to
 }
 
 function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Step; answer: Answer | undefined; done: boolean; skipped: boolean }) {
-  const [picking, setPicking] = useState<'role' | 'guess' | 'gift' | number | null>(null);
+  const [picking, setPicking] = useState<'role' | 'guess' | 'gift' | { at: number } | number | null>(null);
   const name = (id: string) => seatName(game, id);
   const { onScreen, tapping } = useQuestion(game, step);
 
@@ -393,7 +399,7 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
         {picking === 'gift' && <GiftPicker onClose={() => setPicking(null)} />}
       </>
     );
-  if (step.type === 'turned') return <p>The Goon joins whoever is the first to choose them. That player is drunk until tomorrow evening.</p>;
+  if (step.type === 'turned') return <p>The {roleName(seatById(game, step.seats[0])?.role ?? 'goon')} joins whoever is the first to choose them. That player is drunk until tomorrow evening.</p>;
   if (step.type === 'stopped') return <Outcomes lines={stoppedOutcome(game, step)} />;
   if (step.type === 'report') return <Chosen game={game} step={step} />;
   if (step.type === 'demon' && !evilLearns(game)) return <p>With fewer than seven players that is all they learn tonight.</p>;
@@ -559,9 +565,14 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
       {showsRole && ready && <RoleChip role={answer.role} onClick={() => setPicking('role')} />}
       {answer.roles && answer.roles.length > 0 && (
         <div className="chips">
-          {answer.roles.map((id) => (
-            <RoleChip key={id} role={id} />
+          {answer.roles.map((id, at) => (
+            <RoleChip key={id} role={id} {...(step.role === 'dreamer' ? { onClick: () => setPicking({ at }) } : {})} />
           ))}
+          {step.role === 'dreamer' && (
+            <Pill icon="dice" onClick={() => editAnswer(step, {}, true, 'Pick again')}>
+              Another
+            </Pill>
+          )}
         </div>
       )}
 
@@ -574,14 +585,14 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
         </div>
       )}
       {registers.map((which) => {
-        const seat = players(game).find((s) => s.role === which)!;
+        const seat = players(game).find((s) => disguiseOf(game, s) === which)!;
         return (
           <Switch
             key={which}
             checked={answer.registers[which]}
             onChange={(on) => editAnswer(step, { registers: { ...answer.registers, [which]: on } }, true)}
           >
-            Let {name(seat.id)}, the {roleName(which)}, pass for {which === 'recluse' ? 'evil' : 'good'}
+            Let {name(seat.id)}, the {roleName(seat.role!)}, pass for {which === 'recluse' ? 'evil' : 'good'}
           </Switch>
         );
       })}
@@ -590,9 +601,23 @@ function StepBody({ game, step, answer, done, skipped }: { game: Game; step: Ste
         <RolePicker
           title={count > 0 ? `${name(self)} thinks ${name(answer.targets[0]!)} is the…` : `${name(self)} chooses the…`}
           value={answer.role}
+          options={(id) => canName(choice!, id)}
           onClose={() => setPicking(null)}
           onPick={(role) => {
             pickGuess(step, role);
+            setPicking(null);
+          }}
+        />
+      )}
+      {/* One of the two has to stay good, and the other one evil. */}
+      {picking !== null && typeof picking === 'object' && answer.roles?.[picking.at] && (
+        <RolePicker
+          title="Show this character"
+          value={answer.roles[picking.at]!}
+          options={(id) => alignmentOf(id) === alignmentOf(answer.roles![picking.at]!)}
+          onClose={() => setPicking(null)}
+          onPick={(role) => {
+            editAnswer(step, { roles: answer.roles!.map((id, at) => (at === picking.at ? role : id)) }, false);
             setPicking(null);
           }}
         />
@@ -665,15 +690,17 @@ function MayorDeath({ game, answer, mayor, candidates, onPick }: { game: Game; a
   const dies = answer.bounce ?? mayor;
   const name = (id: string) => seatName(game, id);
   const victim = seatById(game, dies);
-  const role = victim && actingRole(victim);
+  // Two who are woken because they have died, or a Philosopher who has chosen one of them.
+  const woken = victim && ([actingRole(victim), chosenBy(victim)] as const).find((id) => id === 'ravenkeeper' || id === 'sage');
+  const attacked = seatById(game, mayor);
   return (
     <>
       <p>
-        {name(mayor)} is the Mayor. <b>{answer.bounce ? `${name(dies)} dies instead.` : `${name(dies)} dies.`}</b> <span className="dim">Tap a name to change who dies.</span>
-        {role && (role === 'ravenkeeper' || role === 'sage') && (
+        {attacked && isThe(game, attacked, 'mayor')}. <b>{answer.bounce ? `${name(dies)} dies instead.` : `${name(dies)} dies.`}</b> <span className="dim">Tap a name to change who dies.</span>
+        {woken && (
           <span className="dim">
             {' '}
-            {name(dies)} is the {roleName(role)}, and is woken for it.
+            {name(dies)} {actingRole(victim!) === woken ? 'is' : 'has the ability of'} the {roleName(woken)}, and is woken for it.
           </span>
         )}
       </p>

@@ -458,10 +458,10 @@ describe('No Greater Joy', () => {
   });
 
   it('is completed on devices that imported it before the app knew everybody', () => {
-    const old = { id: 'x', name: 'No Greater Joy', roles: ['investigator', 'empath', 'drunk', 'scarletwoman', 'baron', 'imp', 'chambermaid'], others: ['clockmaker', 'artist', 'sage', 'klutz', 'savant'].map((id) => ({ id, name: id, entry: { id } })) } as unknown as Preset;
+    const old = { id: 'x', name: 'No Greater Joy', roles: ['investigator', 'empath', 'drunk', 'scarletwoman', 'baron', 'imp', 'chambermaid'], others: ['clockmaker', 'artist', 'sage', 'klutz', 'seamstress'].map((id) => ({ id, name: id, entry: { id } })) } as unknown as Preset;
     const now = catchUp(old);
     expect(now.roles).toEqual(NGJ.roles);
-    expect(now.others!.map((o) => o.id)).toEqual(['savant']);
+    expect(now.others!.map((o) => o.id)).toEqual(['seamstress']);
     expect(catchUp({ ...old, others: old.others!.slice(0, 4) })).not.toHaveProperty('others');
     expect(catchUp(now)).toBe(now);
   });

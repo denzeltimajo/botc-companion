@@ -1,12 +1,12 @@
 import { checkWin, emptyDay, execute } from './day';
-import { clearTokens, feign, killSeat, log, placeToken, wouldFeign } from './effects';
+import { clearTokens, feign, gain, killSeat, log, loseGain, placeToken, settleMuddle, wouldFeign } from './effects';
 import { skipNote } from './coach';
 import { settleHints } from './hints';
 import { autoAnswer, commitStep, nightSteps, stepName, type Step } from './night';
 import { pickDelusion, settleGift, settlePlans } from './plans';
 import { ROLES, isDemon } from './roles';
 import { BLUFF_COUNT, beliefPool, dealOrder, generateBag, pickBelief, pickBluffs, pickHerring } from './setup';
-import { actingRole, inSeatOrder, isAlive, isDupe, isGood, isMistaken, seatById, seatName, players } from './seating';
+import { gainOf, actingRole, inSeatOrder, isAlive, isDupe, isGood, isMistaken, seatById, seatName, players } from './seating';
 import { pick, shuffle, uid, type Rng } from './random';
 import type { Execution, Game, NightState, RoleId, Seat, Token, Win } from './types';
 
@@ -264,7 +264,7 @@ export function settleSecrets(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng
 
   // The Boffin's gift comes first, because it can be the Fortune Teller's ability, with a red herring of its own.
   settleGift(game, enabled, rng);
-  const hasTeller = everyone.some((s) => s.role === 'fortuneteller') || game.gift === 'fortuneteller';
+  const hasTeller = everyone.some((s) => s.role === 'fortuneteller' || gainOf(s)?.source === 'fortuneteller') || game.gift === 'fortuneteller';
   const herring = everyone.find((s) => s.tokens.some((t) => t.kind === 'herring'));
   const herringValid = herring !== undefined && isGood(herring);
   if (!hasTeller || !herringValid) {
@@ -290,6 +290,8 @@ function settleBluffs(game: Game, enabled: ReadonlySet<RoleId>, rng: Rng): void 
 export function setBelief(game: Game, seatId: string, role: RoleId, enabled: ReadonlySet<RoleId>, rng: Rng): void {
   const seat = seatById(game, seatId);
   if (!seat) return;
+  // Somebody who thought they were the Philosopher does not have to have chosen anything any more.
+  if (seat.believes !== role) loseGain(game, seat);
   seat.believes = role;
   // Later on the Demon has seen them, and that cannot be changed.
   if (game.stage !== 'setup') return;
@@ -308,6 +310,14 @@ export function setBluff(game: Game, index: number, role: RoleId): void {
 export function setHerring(game: Game, seatId: string | null): void {
   clearTokens(game, (t) => t.kind === 'herring');
   if (seatId) placeToken(game, seatId, 'herring', 'fortuneteller');
+}
+
+/** What a Philosopher has chosen, entered by hand. Somebody who only thinks they are one gains nothing by it. */
+export function chooseAbility(game: Game, seatId: string, role: RoleId, rng: Rng): void {
+  const seat = seatById(game, seatId);
+  if (!seat) return;
+  gain(game, seatId, role, isDupe(seat));
+  if (role === 'fortuneteller' && !isDupe(seat) && !players(game).some((s) => s.tokens.some((t) => t.kind === 'herring'))) setHerring(game, pickHerring(game, rng));
 }
 
 /** Gives a player a character by hand. A character already held elsewhere trades places. */
@@ -330,6 +340,7 @@ export function assignRole(game: Game, seatId: string, role: RoleId | null, enab
       delete holder.turned;
     }
   }
+  if (game.stage !== 'setup') loseGain(game, seat);
   seat.role = role;
   // Who they thought they were, and whose side they had changed to, goes with the old character.
   seat.believes = null;
@@ -340,7 +351,10 @@ export function assignRole(game: Game, seatId: string, role: RoleId | null, enab
     if (role && !game.bag.includes(role)) game.bag.push(role);
     tidyBag(game);
     settleSecrets(game, enabled, rng, beliefs);
-  } else if (isDupe(seat)) seat.believes = pickBelief(game, seat, enabled, rng);
+    return;
+  }
+  settleMuddle(game, seat);
+  if (isDupe(seat)) seat.believes = pickBelief(game, seat, enabled, rng);
   else if (role === 'lunatic') seat.believes = pickDelusion(game, enabled, rng);
 }
 

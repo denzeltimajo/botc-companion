@@ -27,7 +27,7 @@ const WOKEN = ROLE_IDS.filter(wakesUp);
 describe('practice nights', () => {
   it('exist for everybody who is ever woken, at every size of table', () => {
     for (const { id, wakes } of ROLES) if (wakes !== 'never') expect([id, wakesUp(id)]).toEqual([id, true]);
-    expect(ROLE_IDS.filter((id) => !wakesUp(id))).toEqual(['virgin', 'slayer', 'soldier', 'mayor', 'recluse', 'saint', 'gossip', 'minstrel', 'tealady', 'pacifist', 'fool', 'tinker', 'moonchild', 'artist', 'klutz']);
+    expect(ROLE_IDS.filter((id) => !wakesUp(id))).toEqual(['virgin', 'slayer', 'soldier', 'mayor', 'recluse', 'saint', 'gossip', 'minstrel', 'tealady', 'pacifist', 'fool', 'tinker', 'moonchild', 'artist', 'klutz', 'savant']);
     for (const role of WOKEN)
       for (let count = 5; count <= 15; count++)
         for (const seed of [1, 2, 3]) {
@@ -86,7 +86,7 @@ describe('practice nights', () => {
           else expect(say).toMatch(/point at a player\. After that I show you my phone/);
           continue;
         }
-        expect(['gambler', 'courtier']).toContain(role);
+        expect(['gambler', 'courtier', 'philosopher']).toContain(role);
         expect(title).toBe('The phone asks Vera');
         expect(pick!.hint).toBe('Tap the character Vera chooses');
         expect(say).toContain('tap');
@@ -128,7 +128,7 @@ describe('practice nights', () => {
           expect(picture(toPracticeState(game, card, defaultControls(), extras))).toEqual(picture({ ...toPublicState(real, defaultControls(), { ...extras, card, joinUrl: null, lesson: null }), ...(card?.kind === 'grimoire' ? { grimoire: toPracticeState(game, card, defaultControls(), extras).grimoire } : {}) }));
           // Questions and introductions are word for word the ones of the real night.
           const words = nightSteps(real).filter((s) => s.seats.includes('p0')).flatMap((s) => cardsFor(real, s, undefined, all));
-          if (card && (card.kind === 'choose' || (card.kind === 'roles' && role !== 'godfather') || (card.kind === 'seats' && !card.role && role !== 'sage') || (card.kind === 'role' && card.own)))
+          if (card && (card.kind === 'choose' || (card.kind === 'roles' && role !== 'godfather' && role !== 'dreamer') || (card.kind === 'seats' && !card.role && role !== 'sage') || (card.kind === 'role' && card.own)))
             expect(words).toContainEqual(card.kind === 'choose' ? { kind: 'choose', lead: card.lead, count: card.count, blocked: card.blocked, ...(card.optional ? { optional: true } : {}) } : card);
         }
       }

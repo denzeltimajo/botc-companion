@@ -6,7 +6,7 @@ import { PAIR_ROLES, hintSeat, rollHint, settleHints } from '../../game/hints';
 import { boffinSeat, grandmother, lunaticSeat, pickDelusion, rollDelusion, rollGift, rollGrandchild, settlePlans } from '../../game/plans';
 import { pick, secureRng } from '../../game/random';
 import { isDemon, roleName, teamOf } from '../../game/roles';
-import { giftOf, isDupe, isThe, players, seatById, seatName } from '../../game/seating';
+import { has, isDupe, isThe, players, seatById, seatName } from '../../game/seating';
 import { EVIL_INFO_FROM, evilLearns, pickBelief, pickBluffs, pickHerring } from '../../game/setup';
 import type { Game, PairRole, RoleId, Seat } from '../../game/types';
 import { IconButton, Pill, Switch } from '../../ui/Controls';
@@ -19,8 +19,8 @@ export function Secrets() {
   const [picking, setPicking] = useState<'herring' | number | null>(null);
   const everyone = players(game);
   const name = (id: string) => seatName(game, id);
-  // The Demon can have that ability from the Boffin.
-  const teller = everyone.find((s) => s.role === 'fortuneteller') ?? everyone.find((s) => giftOf(game, s) === 'fortuneteller');
+  // The Demon can have that ability from the Boffin, and a Philosopher can have chosen it.
+  const teller = everyone.find((s) => s.role === 'fortuneteller') ?? everyone.find((s) => has(game, s, 'fortuneteller'));
   const herring = everyone.find((s) => s.tokens.some((t) => t.kind === 'herring'));
   // Whoever is the Demon later on may have been a Minion when these were shown.
   const demon = game.stage === 'setup' ? everyone.find((s) => isDemon(s.role)) : undefined;

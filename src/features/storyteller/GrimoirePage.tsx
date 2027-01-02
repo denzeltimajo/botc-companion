@@ -115,7 +115,7 @@ export function GrimoirePage() {
         muted: task.by ? wasNominated(game, id) : seatById(game, id)?.shownDead || hasNominated(game, id),
       };
     if (task.kind === 'shot' || task.kind === 'curse' || task.kind === 'stumble') return { target: task.by === id || task.target === id };
-    if (task.kind === 'gossip' || task.kind === 'question') return { target: task.by === id };
+    if (task.kind === 'gossip' || task.kind === 'question' || task.kind === 'visit') return { target: task.by === id };
     // Now it is up to the storyteller who that is.
     if (task.kind === 'ending') return { ...today, doomed: task.pick === id };
     return today;

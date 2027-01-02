@@ -6,7 +6,7 @@ import { blankAnswer, cardsFor, choiceOf, commitStep, fillAnswer, namesCharacter
 import { OFFICIAL } from '../presets';
 import { pick, seededRng, shuffle, type Rng } from '../random';
 import { editionOf, isDemon, isWhole, roleName } from '../roles';
-import { farthest } from '../readings';
+import { deadPlayers, farthest } from '../readings';
 import { isDupe, players, seatById, seatName } from '../seating';
 import { EVIL_INFO_FROM, MAX_PLAYERS, MIN_PLAYERS, generateBag } from '../setup';
 import { TB_IDS, type Game, type RoleId } from '../types';
@@ -92,6 +92,9 @@ const WAKES: Partial<Record<RoleId, Wake[]>> = {
 
   clockmaker: first('role'),
   sage: later('role'),
+  dreamer: first('role'),
+  oracle: later('role'),
+  philosopher: first('role'),
 };
 
 /** Characters the storyteller wakes at some point, for any reason. */
@@ -138,7 +141,10 @@ function secondNight(role: RoleId, actor: string, night: Game, all: ReadonlySet<
   if (role === 'scarletwoman') execute(game, holder('imp'), 'vote');
   if (role === 'godfather') execute(game, holder('moonchild'), 'vote', false);
   if (role === 'professor') execute(game, holder('chambermaid'), 'vote', false);
+  // Somebody the town has executed, and somebody the Demon kills. What they were decides what there is to see.
+  if (role === 'oracle') execute(game, pick(others.filter((s) => !isDemon(s.role) && s.role !== 'saint'), rng)!.id, 'vote', false);
   startNight(game, all, rng);
+  if (role === 'oracle') killSeat(game, pick(others.filter((s) => s.alive && !isDemon(s.role)), rng)!.id);
   if (role === 'ravenkeeper') killSeat(game, actor);
   if (role === 'sage') strike(game, actor, 'demon');
   if (role === 'goon') {
@@ -186,8 +192,12 @@ function wordsFor(role: RoleId, step: Step, card: ShowCard, tapping: boolean): s
       shabaloth: 'From the second night on, open your eyes and point at two players you want to kill.',
       po: 'Open your eyes and point at a player you want to kill. Or shake your head, and tomorrow you choose three.',
 
+      dreamer: 'Open your eyes and point at another player. I show you two characters, and one of them is who they are.',
+
       ogre: 'Open your eyes and point at another player. From now on you are on their side, and I will not tell you which one that is.',
     }[role as 'imp'];
+  if (card.kind === 'guess' && role === 'philosopher')
+    return `Open your eyes${tapping ? '. I show you my phone, and you tap a good character, or “Not tonight” to wait' : ' and point at a good character, or shake your head to wait'}. From then on you have its ability, and whoever is that character is drunk.`;
   if (card.kind === 'guess' && tapping)
     return role === 'courtier'
       ? 'Open your eyes. I show you my phone, and you tap a character, or “Not tonight” to wait. Whoever has it will be drunk for three nights and days.'
@@ -219,6 +229,10 @@ function wordsFor(role: RoleId, step: Step, card: ShowCard, tapping: boolean): s
       return 'Open your eyes. This is how many steps it is from the Demon to the nearest Minion, the shorter way round. You see it once.';
     case 'sage':
       return 'The Demon has killed you, so I wake you one last time. One of these two is the Demon. In the morning you can tell everybody.';
+    case 'dreamer':
+      return 'One of these two characters is the player you pointed at. I do not say which. Remember both, and then close your eyes.';
+    case 'oracle':
+      return 'Open your eyes. This is how many of the dead players are evil. You get a new number every night.';
     case 'grandmother':
       return 'Open your eyes. This player is your grandchild, and this is who they are. If the Demon kills them, you die as well.';
     case 'chambermaid':
@@ -285,6 +299,10 @@ function opening(role: RoleId, game: Game, actor: string): string {
   if (role === 'undertaker') return `Today ${seatName(game, game.day.execution?.seat)} was executed. Now it is night. Everyone, close your eyes.`;
   if (role === 'ravenkeeper' || role === 'sage') return `Everyone, close your eyes. Tonight the Demon kills ${name}, who is the ${roleName(role)}.`;
   if (role === 'professor') return `Today ${seatName(game, game.day.execution?.seat)} was executed. Now it is night. Everyone, close your eyes.`;
+  if (role === 'oracle') {
+    const executed = game.day.execution?.seat;
+    return `Today ${seatName(game, executed)} was executed, and now the Demon kills ${seatName(game, deadPlayers(game).find((s) => s.id !== executed)?.id)}. Everyone, close your eyes.`;
+  }
   if (role === 'goon') return `Everyone, close your eyes. Tonight the Demon is the first to choose ${name}, who is the Goon.`;
   return 'It is night. Everyone, close your eyes. Nobody says a word.';
 }
@@ -309,8 +327,8 @@ function tuneOf(game: Game, role: RoleId, card: ShowCard): WakeScene['tune'] {
   if (card.kind === 'yesno') return { kind: 'yes', yes: card.yes };
   if (role === 'librarian') return { kind: 'other' };
   if (role === 'godfather') return undefined;
-  if (card.kind === 'number') return { kind: 'number', n: card.n, min: role === 'clockmaker' ? 1 : 0, max: role === 'clockmaker' ? farthest(game) : role === 'chef' ? 3 : 2 };
-  return role === 'washerwoman' || role === 'investigator' || role === 'sage' || role === 'undertaker' || role === 'grandmother' ? { kind: 'other' } : undefined;
+  if (card.kind === 'number') return { kind: 'number', n: card.n, min: role === 'clockmaker' ? 1 : 0, max: role === 'clockmaker' ? farthest(game) : role === 'oracle' ? deadPlayers(game).length : role === 'chef' ? 3 : 2 };
+  return role === 'washerwoman' || role === 'investigator' || role === 'sage' || role === 'undertaker' || role === 'grandmother' || role === 'dreamer' ? { kind: 'other' } : undefined;
 }
 
 /** Everybody who can be tapped at the practice table. */

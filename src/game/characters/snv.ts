@@ -84,4 +84,88 @@ export const SECTS_AND_VIOLETS: Record<(typeof SNV_IDS)[number], About> = {
       facing: ['Help them to find somebody they can trust, and do not execute them on a hunch.'],
     },
   },
+  dreamer: {
+    name: 'Dreamer',
+    team: 'townsfolk',
+    wakes: 'every',
+    ability: 'Every night you choose another player and are shown a good and an evil character. That player is one of the two.',
+    how: [
+      'You can choose anybody except yourself, alive or dead.',
+      'You are not told which of the two is right. The other one may not even be in the game.',
+      'You are shown who they really are, even if they are wrong about it themselves.',
+      'The Recluse and the Spy can show up as something they are not.',
+    ],
+    tips: {
+      play: [
+        'Before you say what you saw, ask the player who they are. If they name neither of your two, something is wrong.',
+        'Compare the good character with what everybody else claims. If it clearly belongs to somebody else, your player is the evil one.',
+        'Choose players the town knows little about. Somebody you can trust already has nothing to tell you.',
+      ],
+      bluff: ['Ask somebody good who they are. Then say that you saw exactly that character and a Minion, and they will believe you.'],
+      facing: ['If the Dreamer has seen you, say at once which of the two you are. If it is neither, one of you is lying, drunk or poisoned.'],
+    },
+  },
+  oracle: {
+    name: 'Oracle',
+    team: 'townsfolk',
+    wakes: 'others',
+    ability: 'Every night except the first, you learn how many of the dead players are evil.',
+    how: [
+      'You learn a number, but not who it is about.',
+      'Players who die in that same night already count.',
+      'The Recluse may count as evil, and the Spy may count as good.',
+    ],
+    tips: {
+      play: [
+        'Every execution is a question, and you get the answer that night. If your number goes up, the town has most likely caught somebody evil.',
+        'Write down each number, together with who was dead by then.',
+        'A zero is worth a lot. It means that the town can trust every dead player.',
+      ],
+      bluff: ['Say a number that is one too high. The town will think that it has already caught somebody, and stop looking.'],
+      facing: ['Ask for the number of every night, not only for the last one. It hardly ever goes down.'],
+    },
+  },
+  savant: {
+    name: 'Savant',
+    team: 'townsfolk',
+    wakes: 'never',
+    ability: 'Once a day you can visit the storyteller and learn two things in private. One of them is true, and the other is false.',
+    how: [
+      'The storyteller does not call you. If you do not come, you learn nothing that day.',
+      'It can be anything about this game. You are not told which of the two is true.',
+      'If you are drunk or poisoned, both may be false, or both true.',
+      'It only works as long as you are alive.',
+    ],
+    tips: {
+      play: [
+        'Write both sentences down word for word. Old ones get better with everything the town finds out.',
+        'Always think of the two as a pair. As soon as you know that one is false, you know that the other one is true.',
+        'Go every day. Each pair rules out something, and after three days only a few possibilities are left.',
+      ],
+      bluff: ['Talk to the storyteller every day where everybody can see it, and come back with two sentences. Neither of them should be plainly impossible.'],
+      facing: ['Write their sentences down as well. Somebody who makes them up will sooner or later come back with a pair that cannot be right.'],
+    },
+  },
+  philosopher: {
+    name: 'Philosopher',
+    team: 'townsfolk',
+    wakes: 'every',
+    when: 'Wakes every night until they choose',
+    ability: 'Once per game, at night, choose a good character. From then on you have its ability, and whoever is that character is drunk.',
+    how: [
+      'Shake your head if you would rather wait. You can choose on any night, even on the first.',
+      'You are woken whenever that character would be. If it only learns something on the first night, you learn it on the night you choose.',
+      'You are not told whether anybody else has that character. If so, they are drunk until you die, or until you are drunk or poisoned yourself.',
+      'If you are drunk or poisoned when you choose, you gain nothing, and you cannot choose again.',
+    ],
+    tips: {
+      play: [
+        'If you choose early, you can use the ability for longer. If you wait, you can choose what the town needs most.',
+        'Look for a character nobody has claimed. Otherwise you may take an ability away from your own side.',
+        'Tell the town which ability you have chosen. Whoever really is that character should know that they cannot rely on theirs any more.',
+      ],
+      bluff: ['Say that you have chosen the same character as somebody good, and share other answers than they do. The town will think that the real one is drunk.'],
+      facing: ['If they have chosen your character, yours has not worked since that night. What you learned before still counts.'],
+    },
+  },
 };

@@ -346,6 +346,6 @@ describe('examples for characters from other scripts', () => {
 
   it('every one of them is replayed here or next door', () => {
     const { length } = Object.keys(EXAMPLES);
-    expect(length).toBe(22 + 25 + 3 + 4);
+    expect(length).toBe(22 + 25 + 3 + 8);
   });
 });

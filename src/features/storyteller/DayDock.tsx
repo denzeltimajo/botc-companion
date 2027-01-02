@@ -30,8 +30,10 @@ import {
   stumble,
   stumbleNote,
   tallyOf,
+  tellSavant,
   toggleExtra,
   toggleVote,
+  visitNote,
   votesNeeded,
   votesToBlock,
   wasNominated,
@@ -39,6 +41,7 @@ import {
 } from '../../game/day';
 import { announceDeaths, closeDay, endGame, openDay, startNight } from '../../game/game';
 import { secureRng } from '../../game/random';
+import { taleFor, talesFor, type Tale } from '../../game/savant';
 import { alivePlayers, players, seatById, seatName } from '../../game/seating';
 import type { CountWay, Game, RoleId } from '../../game/types';
 import { Cta, IconButton, Pill, Segments, Whisper } from '../../ui/Controls';
@@ -53,8 +56,8 @@ export type DayTask =
   | { kind: 'nominate'; by: string | null }
   /** Somebody says that they are the Slayer, the Moonchild or the Klutz, and chooses somebody. */
   | { kind: 'shot' | 'curse' | 'stumble'; by: string | null; target: string | null }
-  /** Somebody says that they are the Gossip, or the Artist, and has something to say. */
-  | { kind: 'gossip' | 'question'; by: string | null }
+  /** Somebody says that they are the Gossip, the Artist or the Savant, and wants to talk. */
+  | { kind: 'gossip' | 'question' | 'visit'; by: string | null }
   | { kind: 'ending'; pick: string | null };
 
 export const dayTask = createStore<DayTask>({ kind: 'idle' });
@@ -90,7 +93,7 @@ export function tapByDay(game: Game, id: string): boolean {
     else dayTask.set({ ...task, target: id });
     return true;
   }
-  if (task.kind === 'gossip' || task.kind === 'question') {
+  if (task.kind === 'gossip' || task.kind === 'question' || task.kind === 'visit') {
     dayTask.set({ kind: task.kind, by: id });
     return true;
   }
@@ -240,6 +243,7 @@ export function DayDock() {
   if (task.kind === 'shot') return <ShotPanel game={game} task={task} />;
   if (task.kind === 'gossip') return <GossipPanel game={game} by={task.by} />;
   if (task.kind === 'question') return <QuestionPanel game={game} by={task.by} />;
+  if (task.kind === 'visit') return <VisitPanel key={task.by} game={game} by={task.by} />;
   if (task.kind === 'ending') return <EndingPanel game={game} pick={task.pick} />;
 
   const block = onTheBlock(game);
@@ -303,6 +307,11 @@ export function DayDock() {
         {mayHave(['artist']) && (
           <Pill icon="help" onClick={() => dayTask.set({ kind: 'question', by: null })}>
             Artist
+          </Pill>
+        )}
+        {mayHave(['savant']) && (
+          <Pill icon="bulb" onClick={() => dayTask.set({ kind: 'visit', by: null })}>
+            Savant
           </Pill>
         )}
         <LastWordsPills />
@@ -937,6 +946,79 @@ function QuestionPanel({ game, by }: { game: Game; by: string | null }) {
           <Pill icon="help" disabled={!checked} onClick={() => reply('unknown')}>
             I do not know
           </Pill>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+/** And for somebody who says that they are the Savant. They hear two things, which the app suggests to the storyteller. */
+function VisitPanel({ game, by }: { game: Game; by: string | null }) {
+  const [read, setRead] = useState(false);
+  // For everybody, so that there is nothing to see or wait for, whoever it is.
+  const [tales, setTales] = useState<[Tale, Tale] | null>(() => {
+    const seat = by ? seatById(game, by) : undefined;
+    return seat ? talesFor(game, seat, visitNote(game, seat.id).works, enabledRoles(), secureRng) : null;
+  });
+  const { note, counts } = by ? visitNote(game, by) : { note: '', counts: false };
+  const change = (at: 0 | 1) => {
+    const seat = by ? seatById(game, by) : undefined;
+    if (!seat || !tales) return;
+    const other = taleFor(game, seat, tales[at].right, enabledRoles(), secureRng, [tales[0].about, tales[1].about]);
+    setTales(at === 0 ? [other, tales[1]] : [tales[0], other]);
+  };
+  const done = (said: readonly Tale[]) => {
+    if (by) act('Note the visit', (g) => tellSavant(g, by, said));
+    idle();
+  };
+  return (
+    <Panel>
+      <Headline>
+        {by ? (
+          <>
+            {seatName(game, by)} <em>comes to you</em>
+          </>
+        ) : (
+          <>
+            Who <em>is the Savant?</em>
+          </>
+        )}
+      </Headline>
+      {by && tales ? (
+        <>
+          <Whisper idle="Hold to see what to tell them" onRead={() => setRead(true)}>
+            {note}
+            {counts &&
+              tales.map(({ text, right, about }) => (
+                <span key={about} className="tale">
+                  <b>{text}</b> {right ? 'True' : 'False'}
+                </span>
+              ))}
+          </Whisper>
+          <p className="dim">{read ? 'Talk to them quietly. You can hold the box again at any time.' : 'Take them aside. Then hold the box before you say anything, whoever it is.'}</p>
+          <Cta icon="check" disabled={!read} onClick={() => done(tales)}>
+            Done <em>talking</em>
+          </Cta>
+        </>
+      ) : (
+        <p className="dim">Tap whoever has come to you and says they are the Savant. Anybody may claim it, so it looks the same for everyone.</p>
+      )}
+      <div className="actions">
+        <Pill icon="arrow-left" onClick={() => (by ? dayTask.set({ kind: 'visit', by: null }) : idle())}>
+          Back
+        </Pill>
+        {by && (
+          <>
+            <Pill icon="dice" onClick={() => change(0)}>
+              Change first
+            </Pill>
+            <Pill icon="dice" onClick={() => change(1)}>
+              Change second
+            </Pill>
+            <Pill icon="speech" disabled={!read} onClick={() => done([])}>
+              My own words
+            </Pill>
+          </>
         )}
       </div>
     </Panel>

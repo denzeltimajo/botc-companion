@@ -1,11 +1,11 @@
-import { actOf, and, isGiven, namesOf, turnOf, weakness, type Reason, type Step } from './acts';
+import { actOf, and, isGift, isGiven, namesOf, turnOf, weakness, type Reason, type Step } from './acts';
 import { grandmother } from './plans';
 import { answerFrom, hintSeat } from './hints';
 import { blankAnswer, choiceOf, isNaming, nightSteps, stepName } from './night';
 import { teaLadyGuards } from './effects';
 import { OTHER_NIGHT_ORDER } from './order';
 import { isDemon, isMinion, roleName } from './roles';
-import { giftOf, holds, isDupe, isImpaired, players, seatById, seatName, sideOf } from './seating';
+import { chosenBy, giftOf, holds, isDupe, isImpaired, players, seatById, seatName, sideOf } from './seating';
 import { evilLearns } from './setup';
 import type { Answer, Game, PairRole, RoleId, Seat, Token } from './types';
 
@@ -196,19 +196,18 @@ export function tonight(game: Game, now: string): Turn[] {
     if (type === 'dusk' || type === 'dawn' || type === 'character') continue;
     const role = type === 'minions' ? null : type === 'demon' ? (seatById(game, step.seats[0])?.role ?? null) : step.role;
     const self = seatById(game, step.seats[0]);
-    const note = step.quiet ? 'Nobody is woken for this' : self && isGiven(step, self) ? 'The Demon, thanks to the Boffin' : NOTES[type];
+    const note = step.quiet ? 'Nobody is woken for this' : self && isGift(step, self) ? 'The Demon, thanks to the Boffin' : self && isGiven(step, self) ? 'The Philosopher, who has chosen this' : NOTES[type];
     turns.push({ key, role, title: stepName(step), who: namesOf(game, step.seats), state: state(key), ...(note ? { note } : {}) });
   }
 
   if (game.cycle > 1)
-    for (const seat of players(game)) {
-      const role = isDupe(seat) ? seat.believes : seat.role;
+    for (const [seat, role] of players(game).flatMap((s) => [[s, isDupe(s) ? s.believes : s.role] as const, [s, chosenBy(s)] as const])) {
       const note = seat.alive && role ? actOf(role)?.asleep?.(game, seat) : null;
       if (!role || !note || turns.some((t) => t.key === `${role}:${seat.id}` || t.key === `stopped:${seat.id}`)) continue;
       // Where they would come if they did wake up.
       const rank = OTHER_NIGHT_ORDER.indexOf(role);
       const at = turns.findIndex((t) => t.role !== null && OTHER_NIGHT_ORDER.indexOf(t.role) > rank);
-      turns.splice(at < 0 ? turns.length : at, 0, { key: `asleep:${seat.id}`, role, title: roleName(role), who: seatName(game, seat.id), state: 'asleep', note });
+      turns.splice(at < 0 ? turns.length : at, 0, { key: `asleep:${role}:${seat.id}`, role, title: roleName(role), who: seatName(game, seat.id), state: 'asleep', note });
     }
   return turns;
 }
@@ -237,6 +236,7 @@ export function meaningOf(token: Sign, works = true): string {
     gossiped: 'Has said something true today, so somebody dies tonight.',
     cursed: 'Was chosen by the Moonchild, and dies tonight.',
     undead: 'Has died once, but lives. Everybody takes them for dead.',
+    gained: `Has chosen this as the Philosopher, and can do what the ${source} does.`,
     friend: 'The Ogre has chosen them, and has been on the side they were on ever since.',
     gift: `The Demon can also do what the ${source} does, as long as the Boffin is alive, sober and healthy.`,
     executed: 'Was executed today.',
@@ -244,7 +244,7 @@ export function meaningOf(token: Sign, works = true): string {
     newdemon: 'Has become the Demon.',
     custom: 'A note of your own.',
   };
-  const idle = token.kind === 'gift' && token.void ? ' Not right now, because the Boffin is drunk or poisoned.' : token.void ? ' No effect, because it came from somebody drunk or poisoned.' : works ? '' : ' No effect right now, because whoever it comes from is drunk or poisoned.';
+  const idle = token.kind === 'gift' && token.void ? ' Not right now, because the Boffin is drunk or poisoned.' : token.kind === 'gained' && (token.void || !works) ? ` No effect, because they ${token.void ? 'were drunk or poisoned when they chose it' : 'are drunk or poisoned right now'}. Do not let them notice.` : token.void ? ' No effect, because it came from somebody drunk or poisoned.' : works ? '' : ' No effect right now, because whoever it comes from is drunk or poisoned.';
   return `${text[token.kind]}${idle}`;
 }
 
@@ -328,6 +328,10 @@ export const RUN: Record<RoleId, string[]> = {
   clockmaker: ['Show them how many steps it is from the Demon to the nearest Minion, the shorter way round. Side by side is one step. The app counts.'],
   artist: ['Once, by day, they take you aside and ask something that has yes or no for an answer. If you do not know, say so.', 'Tap “Artist”. The box you hold tells you whether you have to tell the truth.'],
   sage: ['If the Demon kills them, wake them and show them two players, one of whom is the Demon. The app picks both, and you can change them.', 'If they die in any other way, they learn nothing.'],
+  dreamer: ['They point at another player. Show them a good and an evil character, one of which is who that player is.', 'The app picks the wrong one, and you can change it. Best for somebody good is a Minion from this game, and for somebody evil whoever they claim to be.'],
+  oracle: ['Show them how many of the dead players are evil. Who has died tonight counts as well.'],
+  savant: ['Once a day they may come to you and hear two things about the game, one true and one false. Do not say which, and do not call them over.', 'Tap “Savant”. The box you hold suggests both, and you can make up your own. Keep them interesting, but do not name the Demon.'],
+  philosopher: ['Once, they choose a good character, and have its ability from then on. Until then they shake their head.', 'Whoever really is that character is drunk while the Philosopher is alive, sober and healthy. Do not tell them. The app keeps track.'],
   klutz: ['When they hear that they are dead, they choose a living player out loud. Tap “Klutz”, and the box you hold says what it does.', 'If that player is evil, the good team loses on the spot. If they are good, nothing happens.'],
 
   marionette: ['They believe they are a good character, and you act as if they were. Nothing they do works, and what they learn may be false. Never tell them.', 'They sit next to the Demon. On the first night the Demon is shown who they are. The other Minions are not.'],

@@ -348,6 +348,11 @@
   font-size: 14px;
   line-height: 1.32;
 }
+/* Something to pass on, word for word. */
+.whisper .tale {
+  display: block;
+  margin-top: 8px;
+}
 
 .hold {
   position: relative;

@@ -24,7 +24,7 @@ export type DeckId = Basic | 'host' | RoleId;
  * Raised whenever slides change, and a test insists on it. The phone only says which slide is up, and the screen draws it by
  * itself, so a screen that was opened with other slides would show something else than the storyteller is talking about.
  */
-export const SLIDES_VERSION = 4;
+export const SLIDES_VERSION = 5;
 
 /** Which slide the public screen shows. It names a deck and who was tapped on it, and nothing about the real game. */
 export interface Lesson {

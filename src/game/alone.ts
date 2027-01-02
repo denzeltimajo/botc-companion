@@ -99,6 +99,8 @@ export const WITHOUT_NAMES: Record<string, string> = {
   // Po and Mastermind
   'Have an explanation for the quiet night: an Innkeeper, an Exorcist, a Sailor.':
     'Have an explanation for the quiet night: somebody may have been protected, or the Demon may have been stopped.',
+  // Dreamer
+  'The Recluse and the Spy can show up as something they are not.': 'Only a few characters can show up as something they are not.',
   // Ogre
   'If you choose the Recluse, you may become evil. Only in that case, you are told.':
     'Once in a while a good player passes for an evil one. If you choose them, you may become evil. Only in that case, you are told.',

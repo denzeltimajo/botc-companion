@@ -895,7 +895,7 @@ describe('what the storyteller reads', () => {
       expect([role, actOf(role)?.tap !== undefined]).toEqual([role, choice?.guess !== undefined]);
       if (choice?.guess) naming.push(role);
     }
-    expect(naming).toEqual(['gambler', 'courtier']);
+    expect(naming).toEqual(['gambler', 'courtier', 'philosopher']);
 
     const game = made('courtier', 'gambler', 'po', 'minstrel', 'godfather', 'pacifist', 'sailor');
     night(game);

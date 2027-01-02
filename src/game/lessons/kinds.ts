@@ -55,6 +55,10 @@ export const DOES: Partial<Record<RoleId, string>> = {
   artist: 'asks one question',
   sage: 'knows their killer',
   klutz: 'must choose well',
+  dreamer: 'sees two faces',
+  oracle: 'checks the dead',
+  savant: 'hears truth and lie',
+  philosopher: 'picks an ability',
 };
 
 /** Good ones to meet first: short names, and three of a type that have little in common. All others come after them. */

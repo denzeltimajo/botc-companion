@@ -89,7 +89,7 @@ function outcomes(turn: Turn, blows: readonly Blow[]): Outcome[] {
 const grieving = (game: Game, id: string): Outcome[] =>
   grandmothersOf(game, id)
     .filter((g) => shieldOf(game, g, 'ability') === null)
-    .map((g) => ({ who: seatName(game, g.id), text: `dies as well. They are the Grandmother, and ${seatName(game, id)} is their grandchild.` }));
+    .map((g) => ({ who: seatName(game, g.id), text: `dies as well. They ${g.role === 'grandmother' ? 'are the Grandmother' : 'have the ability of the Grandmother'}, and ${seatName(game, id)} is their grandchild.` }));
 
 /** Somebody who knows that they are a Minion makes for less of a surprise than a Marionette. */
 const aware = (game: Game, heirs: readonly string[]): readonly string[] => {

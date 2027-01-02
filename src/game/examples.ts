@@ -641,6 +641,50 @@ export const EXAMPLES: Record<RoleId, Example> = {
       'If you had chosen Dana, the Scarlet Woman, the good team would have lost on the spot.',
     ],
   },
+  dreamer: {
+    seats: [
+      { name: 'You', role: 'dreamer' },
+      { name: 'Ben', role: 'baron', marked: true },
+    ],
+    card: { kind: 'roles', lead: 'Ben is one of these two', roles: ['artist', 'baron'] },
+    story: [
+      'On the first night you point at Ben, and are shown this. So Ben is the Artist or the Baron. You are not told which.',
+      'The next day you ask Ben, who claims to be the Clockmaker. That is neither of the two. Somebody good would have no reason to lie about it, so Ben is most likely the Baron.',
+    ],
+  },
+  oracle: {
+    seats: [
+      { name: 'You', role: 'oracle' },
+      { name: 'Dana', role: 'poisoner', marked: true, dead: true, badge: 'blade' },
+      { name: 'Ana', role: 'empath', dead: true },
+    ],
+    card: { kind: 'number', n: 1, note: 'of the dead players is evil' },
+    story: [
+      'On the first day the town executes Dana, and that night the Demon kills Ana. Dana is the Poisoner, so you are shown a 1.',
+      'It could be either of them. But the Demon rarely kills their own team, so you tell everybody that it was probably Dana. The next night somebody good has died, and it is still a 1.',
+    ],
+  },
+  savant: {
+    seats: [
+      { name: 'You', role: 'savant' },
+      { name: 'Ben', role: 'klutz', marked: true },
+      { name: 'Cleo', role: 'imp', marked: true },
+    ],
+    story: [
+      'On the first day you go to the storyteller, who tells you: “Ben is evil. Cleo is evil.” One is true and the other is false, so exactly one of the two is evil.',
+      'That night the Demon kills Ben. Evil rarely does that to its own team, so it is most likely Cleo. The next day you can hear two more things.',
+    ],
+  },
+  philosopher: {
+    seats: [
+      { name: 'You', role: 'philosopher' },
+      { name: 'Ana', role: 'empath', marked: true, badge: 'dizzy' },
+    ],
+    story: [
+      'On the first night you choose the Empath. From now on you are woken every night and shown a number, as if you were the Empath. Ana is the real one, and is drunk.',
+      'The next day you tell the town. Now Ana knows that only your numbers count. If the Demon kills you, Ana is sober again, and there is still an Empath.',
+    ],
+  },
 };
 
 /** For a list on which somebody from the usual example is missing. All of these get by with the characters of No Greater Joy. */

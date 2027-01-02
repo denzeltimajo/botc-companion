@@ -56,8 +56,8 @@ export const BMR_IDS = [
 /** Characters from other scripts. The publisher calls them experimental. */
 export const EXP_IDS = ['ogre', 'boffin', 'marionette'] as const;
 
-/** The characters from Sects & Violets that the app has so far. They came with the script No Greater Joy. */
-export const SNV_IDS = ['clockmaker', 'artist', 'sage', 'klutz'] as const;
+/** The characters from Sects & Violets that the app has so far. The first four came with the script No Greater Joy. */
+export const SNV_IDS = ['clockmaker', 'artist', 'sage', 'klutz', 'dreamer', 'oracle', 'savant', 'philosopher'] as const;
 
 /**
  * Every character this app knows, by the ids that all tools for the game use. The guide link stores characters by position in
@@ -99,6 +99,8 @@ export type TokenKind =
   | 'undead'
   /** The Ogre has chosen them. */
   | 'friend'
+  /** The ability that a Philosopher has chosen. It is the one of the character in `source`. */
+  | 'gained'
   /** What the Demon has from the Boffin. Never placed on a seat, because it follows from who is what. */
   | 'gift';
 
@@ -292,6 +294,8 @@ export interface DayState {
   goesOn: boolean;
   /** Everybody who died today. Missing in older saved games. */
   deaths?: string[];
+  /** Who has been told two things today, as the Savant. */
+  visits?: string[];
 }
 
 export interface LogEntry {

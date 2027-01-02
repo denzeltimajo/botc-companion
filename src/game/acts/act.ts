@@ -1,7 +1,8 @@
 import { current, isDraft } from 'immer';
 import type { ShowCard } from '../cards';
 import type { Rng } from '../random';
-import { can, isDupe, isThe, seatById, seatName, weaknessOf } from '../seating';
+import { isDemon } from '../roles';
+import { can, gainOf, isDupe, isThe, seatById, seatName, weaknessOf } from '../seating';
 import type { Answer, Game, Registers, RoleId, Seat } from '../types';
 
 /** One thing that happens in a night. Usually somebody is woken for it. */
@@ -47,6 +48,8 @@ export interface Choice {
   blocked: string[];
   /** They also have to name a character. This is how they are asked. */
   guess?: string;
+  /** It has to be a good character, and one that somebody can know they are. */
+  good?: true;
   /** They may shake their head instead. */
   optional?: true;
 }
@@ -142,13 +145,25 @@ export function weakness(game: Game, step: Step): string | null {
   const name = seatName(game, seat.id);
   if (seat.role && isDupe(seat)) return isThe(game, seat, seat.role);
   // A gift of the Boffin works however drunk or poisoned the Demon is.
-  const weak = isGiven(step, seat) ? null : weaknessOf(game, seat);
+  const weak = isGift(step, seat) ? null : weaknessOf(game, seat);
   if (weak) return `${name} is ${weak}`;
+  if (isIdle(step, seat)) return `${name} was drunk or poisoned when they chose this ability`;
   return step.impaired ? `${name} is drunk because of the Goon` : null;
 }
 
-/** The Demon takes a turn that is not their own, thanks to the Boffin. */
+/** Somebody takes a turn that is not their own: the Demon thanks to the Boffin, or a Philosopher. */
 export const isGiven = (step: Step, seat: Seat): boolean => step.type === 'role' && !isDupe(seat) && step.role !== seat.role;
+/** It is the Demon, and comes from the Boffin. */
+export const isGift = (step: Step, seat: Seat): boolean => isGiven(step, seat) && isDemon(seat.role);
+/** A Philosopher chose this while their own ability did not work, so nothing ever comes of it. */
+export const isIdle = (step: Step, seat: Seat): boolean => isGiven(step, seat) && gainOf(seat)?.source === step.role && gainOf(seat)?.void === true;
+
+/** What is wrong with this turn in a word, next to the name of whoever takes it. */
+export function flawIn(game: Game, step: Step): 'drunk' | 'poisoned' | 'no effect' | null {
+  const seat = seatById(game, step.seats[0]);
+  if (!seat || step.type !== 'role') return null;
+  return (isGift(step, seat) ? null : weaknessOf(game, seat)) ?? (isIdle(step, seat) ? 'no effect' : step.impaired ? 'drunk' : null);
+}
 
 export const turnOf = (game: Game, step: Step, answer: Answer): Turn | null => {
   const self = seatById(game, step.seats[0]);

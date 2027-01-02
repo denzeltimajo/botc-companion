@@ -45,7 +45,7 @@ describe('Statuses in the players’ guide', () => {
 
   it('are where those who cause them lead to, and nobody else, and are explained only there', () => {
     const leads = Object.fromEntries(ROLES.flatMap((r) => (statusFrom(r.id) ? [[r.id, statusOf(statusFrom(r.id)!.id).name]] : [])));
-    expect(leads).toEqual({ drunk: 'Drunk', poisoner: 'Poisoned', sailor: 'Drunk', innkeeper: 'Drunk', courtier: 'Drunk', minstrel: 'Drunk', goon: 'Drunk', pukka: 'Poisoned' });
+    expect(leads).toEqual({ drunk: 'Drunk', poisoner: 'Poisoned', sailor: 'Drunk', innkeeper: 'Drunk', courtier: 'Drunk', minstrel: 'Drunk', goon: 'Drunk', philosopher: 'Drunk', pukka: 'Poisoned' });
     for (const { id } of ROLES) {
       const from = statusFrom(id);
       if (!from) continue;

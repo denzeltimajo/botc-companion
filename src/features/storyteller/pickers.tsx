@@ -1,6 +1,7 @@
 import { act, enabledRoles, listRole, useGame } from '../../app/store';
 import { setBelief, setBluff, setHerring, settleSecrets } from '../../game/game';
 import { hintSeat, setHintNone, setHintPlayer, setHintRole } from '../../game/hints';
+import { canName } from '../../game/night';
 import { secureRng } from '../../game/random';
 import { PAIRS } from '../../game/readings';
 import { isDemon, roleName, teamOf } from '../../game/roles';
@@ -64,6 +65,17 @@ export function GiftPicker({ onClose }: { onClose: () => void }) {
       }}
     >
       <p className="fine dim picker__hint">Any good character that nobody has.</p>
+    </RolePicker>
+  );
+}
+
+/** What a Philosopher has chosen, entered by hand. */
+export function AbilityPicker({ title, value, onPick, onClose }: { title: string; value: RoleId | null; onPick: (role: RoleId) => void; onClose: () => void }) {
+  const game = useGame((g) => g);
+  const holder = (role: RoleId) => players(game).find((s) => s.role === role);
+  return (
+    <RolePicker title={title} value={value} options={(role) => canName({ good: true }, role)} note={(role) => (holder(role) ? seatName(game, holder(role)!.id) : null)} onClose={onClose} onPick={onPick}>
+      <p className="fine dim picker__hint">Whoever really is that character is drunk from then on.</p>
     </RolePicker>
   );
 }

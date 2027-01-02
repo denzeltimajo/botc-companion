@@ -65,6 +65,10 @@ const SHORT: Record<RoleId, string> = {
   artist: 'Has one question, yes or no',
   sage: 'Dies, and learns who it was',
   klutz: 'Dies, and has to choose well',
+  dreamer: 'Sees two characters, and one is right',
+  oracle: 'Counts the evil among the dead',
+  savant: 'Hears a truth and a lie daily',
+  philosopher: 'Chooses a good ability to have',
 };
 
 const WHEN: Record<Role['wakes'], string | null> = {
@@ -86,6 +90,7 @@ const ONLY: Partial<Record<RoleId, string>> = {
   lunatic: 'Like a Demon',
   boffin: 'First night, with the Demon',
   sage: 'If the Demon kills them',
+  philosopher: 'Until they choose',
 };
 
 const meet = (role: RoleId): Slide => ({
@@ -626,6 +631,71 @@ const klutz: Show = (picks) => {
   ];
 };
 
+const dreamer: Show = () => {
+  const game = seatPeople(['dreamer', 'chef', 'imp', 'monk', 'poisoner', 'virgin', 'empath']);
+  const seen = holderOf(game, 'poisoner');
+  return [
+    {
+      id: 'table-two',
+      title: 'One of them is right',
+      say: `The Dreamer points at ${nameOf(game, seen)}, and is shown a good character and an evil one. ${nameOf(game, seen)} really is one of the two, but I do not say which.`,
+      scene: still(look(game, { sky: 'night', awake: ['s0'], known: ['s0', seen], as: { [seen]: 'mayor' }, also: { [seen]: 'poisoner' }, lit: [seen], links: point('s0', seen) })),
+    },
+  ];
+};
+
+const oracle: Show = () => {
+  const game = seatPeople(['oracle', 'chef', 'imp', 'monk', 'poisoner', 'virgin', 'empath']);
+  const [good, evil] = [holderOf(game, 'chef'), holderOf(game, 'poisoner')];
+  return [
+    {
+      id: 'table-dead',
+      title: 'How many dead are evil?',
+      say: `Two players are dead. ${nameOf(game, evil)} was evil and ${nameOf(game, good)} was not, so the Oracle is shown a 1. They do not learn who it is about.`,
+      scene: still(look(after(after(game, good), evil), { sky: 'night', awake: ['s0'], known: ['s0', good, evil], lit: [evil], middle: { number: 1 } })),
+    },
+  ];
+};
+
+const savant: Show = () => {
+  const game = seatPeople(['savant', 'chef', 'imp', 'monk', 'poisoner', 'virgin', 'empath']);
+  const [one, other] = [holderOf(game, 'monk'), holderOf(game, 'poisoner')];
+  return [
+    {
+      id: 'table-visit',
+      title: 'Two things, once a day',
+      say: 'Once a day the Savant may take me aside, and I tell them two things about the game. One is true, and the other is false. I do not say which.',
+      scene: still(look(game, { sky: 'day', known: ['s0'], lit: ['s0'], talk: ['s0'], middle: { number: 2, word: 'things' } })),
+    },
+    {
+      id: 'table-pair',
+      title: 'One is true, but which?',
+      line: `“${nameOf(game, one)} is evil.” “${nameOf(game, other)} is evil.”`,
+      say: `This is what the Savant heard today. So exactly one of the two is evil, and they have to find out who. Tomorrow they can come back for two more things.`,
+      scene: still(look(game, { sky: 'day', known: ['s0'], lit: [one, other], middle: { icon: 'help' } })),
+    },
+  ];
+};
+
+const philosopher: Show = () => {
+  const game = seatPeople(['philosopher', 'chef', 'imp', 'monk', 'poisoner', 'virgin', 'empath']);
+  const real = holderOf(game, 'monk');
+  return [
+    {
+      id: 'table-chosen',
+      title: 'They take one good ability',
+      say: 'Here the Philosopher has chosen the Monk. From now on I wake them every night, and they can protect somebody, like a Monk.',
+      scene: still(look(game, { sky: 'night', awake: ['s0'], known: ['s0'], also: { s0: 'monk' }, lit: ['s0'] })),
+    },
+    {
+      id: 'table-drunk',
+      title: 'The real one is drunk',
+      say: `${nameOf(game, real)} is the Monk, and does not know that their ability has stopped working. It comes back if the Philosopher dies.`,
+      scene: still(look(game, { sky: 'night', awake: ['s0'], known: ['s0', real], also: { s0: 'monk' }, weak: [real], lit: [real] })),
+    },
+  ];
+};
+
 /** The same table once this player is dead. */
 function after(game: ReturnType<typeof seatPeople>, id: string): ReturnType<typeof seatPeople> {
   const later = structuredClone(game);
@@ -659,6 +729,10 @@ const SHOWS: Partial<Record<RoleId, Show>> = {
   artist,
   sage,
   klutz,
+  dreamer,
+  oracle,
+  savant,
+  philosopher,
 };
 
 /** Who this is and what they do, in pictures that every device draws for itself. */

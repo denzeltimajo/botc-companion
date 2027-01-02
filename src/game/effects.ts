@@ -5,12 +5,14 @@ import {
   actingRole,
   alivePlayers,
   can,
+  gainOf,
   hasSign,
   hasSpent,
   holds,
   isGood,
   isImpaired,
   livingNeighbors,
+  players,
   seatById,
   seatName,
   survivors,
@@ -42,6 +44,7 @@ export const TOKEN_LABEL: Record<TokenKind, string> = {
   cursed: 'Moonchild’s choice',
   undead: 'Seems dead',
   friend: 'Ogre’s friend',
+  gained: 'Chosen ability',
   gift: 'From the Boffin',
 };
 
@@ -52,7 +55,7 @@ const CLUES: readonly TokenKind[] = ['townsfolk', 'outsider', 'minion', 'wrong']
 export function tokenLabels(tokens: readonly Token[]): string[] {
   const said = new Map<string, Set<RoleId>>();
   for (const { kind, source, label } of tokens) {
-    const text = label?.trim() || TOKEN_LABEL[kind];
+    const text = label?.trim() || (kind === 'gained' && source ? `Also the ${roleName(source)}` : TOKEN_LABEL[kind]);
     const whose = said.get(text) ?? new Set();
     if (source && CLUES.includes(kind)) whose.add(source);
     said.set(text, whose);
@@ -100,7 +103,42 @@ export function log(game: Game, text: string): void {
 function endAbility(game: Game, seat: Seat): void {
   // Older saved games do not say who placed a sign.
   const old = seat.role === 'poisoner' ? 'poisoned' : seat.role === 'butler' ? 'master' : null;
-  clearTokens(game, (t) => t.by === seat.id || (t.by === undefined && t.kind === old));
+  clearTokens(game, (t) => (t.by === seat.id && t.kind !== 'gained') || (t.by === undefined && t.kind === old));
+}
+
+// The Philosopher ---------------------------------------------------------------------------------
+
+/** Whoever really has the character that a Philosopher has chosen is drunk, for as long as the Philosopher is neither dead, drunk nor poisoned. */
+function muddle(game: Game, philosopher: Seat): void {
+  const gain = gainOf(philosopher);
+  if (!gain || gain.void || !philosopher.alive) return;
+  for (const seat of players(game))
+    if (seat.role === gain.source && !seat.tokens.some((t) => isMuddle(t) && t.by === philosopher.id)) placeToken(game, seat.id, 'drunk', 'philosopher', { by: philosopher.id });
+}
+const isMuddle = (token: Token): boolean => token.kind === 'drunk' && token.source === 'philosopher';
+
+/** A Philosopher has this character's ability from now on. `idle` if they were drunk or poisoned when they chose it, so it does nothing. */
+export function gain(game: Game, seatId: string, role: RoleId, idle = false): void {
+  const seat = seatById(game, seatId);
+  if (!seat) return;
+  loseGain(game, seat);
+  placeToken(game, seatId, 'gained', role, { void: idle, by: seatId });
+  muddle(game, seat);
+}
+
+/** As if they had never chosen anything. */
+export function loseGain(game: Game, seat: Seat): void {
+  const before = gainOf(seat);
+  if (!before) return;
+  // Whatever they have done with it ends as well, and can be done once more if they choose the same again.
+  seat.tokens = seat.tokens.filter((t) => t.id !== before.id && !(t.kind === 'spent' && t.source === before.source));
+  clearTokens(game, (t) => t.by === seat.id && (t.source === before.source || t.source === 'philosopher'));
+}
+
+/** Somebody has another character now. That can be one a Philosopher has chosen, or not be one any more. */
+export function settleMuddle(game: Game, seat: Seat): void {
+  seat.tokens = seat.tokens.filter((t) => !isMuddle(t));
+  for (const other of players(game)) muddle(game, other);
 }
 
 /** Somebody other than the original Demon becomes the Demon. */
@@ -202,7 +240,7 @@ const notBy = (game: Game, seatId: string): string[] => (game.night.byDemon ?? [
 
 /** Grandmothers who lose their grandchild to the Demon along with this player. */
 export const grandmothersOf = (game: Game, seatId: string): Seat[] =>
-  seatById(game, seatId)?.tokens.some((t) => t.kind === 'grandchild' && holds(game, t)) ? working(game, 'grandmother').filter((s) => s.id !== seatId) : [];
+  working(game, 'grandmother').filter((s) => s.id !== seatId && seatById(game, seatId)?.tokens.some((t) => t.kind === 'grandchild' && (t.by === undefined || t.by === s.id) && holds(game, t)));
 
 /** Something would kill this player. Says who has died in the end, as far as anybody can see. */
 export function strike(game: Game, seatId: string, cause: Cause): string[] {
@@ -225,7 +263,8 @@ export function resurrect(game: Game, seatId: string): void {
   if (!seat || seat.alive) return;
   seat.alive = true;
   seat.ghostVote = true;
-  // An ability that works only once can be used once more.
+  // An ability that works only once can be used once more, and a Philosopher can choose again.
+  loseGain(game, seat);
   const own = actingRole(seat);
   seat.tokens = seat.tokens.filter((t) => !(t.kind === 'spent' && t.source === own) && t.kind !== 'executed');
   if (game.stage !== 'night') {
@@ -250,6 +289,7 @@ export function reviveSeat(game: Game, seatId: string): void {
   game.night.deaths = game.night.deaths.filter((id) => id !== seatId);
   if (game.night.byDemon) game.night.byDemon = notBy(game, seatId);
   if (game.day.deaths) game.day.deaths = game.day.deaths.filter((id) => id !== seatId);
+  muddle(game, seat);
 }
 
 // The Demon ---------------------------------------------------------------------------------------

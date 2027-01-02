@@ -2,9 +2,9 @@ import { diedToday, placeToken, resurrect, shieldOf, strike } from '../effects';
 import { chance, pick, sample, type Rng } from '../random';
 import { falseNumber } from '../readings';
 import { isDemon, roleName, teamOf } from '../roles';
-import { alivePlayers, can, hasSpent, isAlive, isEvil, isGood, isImpaired, players, seatById, seatName } from '../seating';
+import { alivePlayers, can, choseTonight, hasSpent, isAlive, isEvil, isGood, isImpaired, players, seatById, seatName } from '../seating';
 import type { Game, RoleId, Seat } from '../types';
-import { and, isGiven, knownAlive, knownDead, lastNight, namesOf, type Act, type Choice, type Outcome, type Turn } from './act';
+import { and, isGift, knownAlive, knownDead, lastNight, namesOf, type Act, type Choice, type Outcome, type Turn } from './act';
 import { BMR_DEMONS, livedBecause, livesBecause, lunaticWakes, poIsReady } from './demons';
 
 /** Bad Moon Rising. */
@@ -57,7 +57,7 @@ const whoGetsDrunk = (game: Game, options: readonly string[], rng: Rng): string 
 
 /** What it means for somebody to have made themselves drunk. For a Demon who does it with a gift, only the gift is lost. */
 const ownDrink = ({ step, self, who }: Turn, then: string): Outcome =>
-  isGiven(step, self) ? { who, text: `is still the Demon, but loses the ability of the ${roleName(step.role!)} until tomorrow evening. ${then}` } : { who, text: `is drunk until tomorrow evening. ${then}` };
+  isGift(step, self) ? { who, text: `is still the Demon, but loses the ability of the ${roleName(step.role!)} until tomorrow evening. ${then}` } : { who, text: `is drunk until tomorrow evening. ${then}` };
 
 const drunkUntilDusk = ({ game, step, self }: Turn, id: string, source: RoleId): void => placeToken(game, id, 'drunk', source, { void: step.impaired, by: self.id, until: game.cycle + 1 });
 
@@ -65,7 +65,7 @@ export const BMR_ACTS: Partial<Record<RoleId, Act>> = {
   // On the first night only. Later the storyteller lets them die along with their grandchild.
   grandmother: {
     informs: true,
-    due: (game, seat) => game.cycle === 1 || (game.night.revived?.includes(seat.id) ?? false),
+    due: (game, seat) => game.cycle === 1 || (game.night.revived?.includes(seat.id) ?? false) || choseTonight(game, seat),
     fill: ({ game, self, answer }, enabled, rng) => {
       const good = players(game).filter((s) => s.id !== self.id && isGood(s));
       const seat = seatById(game, answer.targets[0]) ?? pick(good, rng);
@@ -74,9 +74,9 @@ export const BMR_ACTS: Partial<Record<RoleId, Act>> = {
       return { ...answer, targets: [seat.id], role: answer.truthful ? seat.role : (pick(others, rng) ?? seat.role) };
     },
     cards: ({ answer }) => (answer.role && answer.targets[0] ? [{ kind: 'seats', lead: 'Your grandchild is the', role: answer.role, seats: [answer.targets[0]] }] : []),
-    commit: ({ game, step, answer }, say) => {
+    commit: ({ game, step, self, answer }, say) => {
       if (!answer.role || !answer.targets[0]) return;
-      placeToken(game, answer.targets[0], 'grandchild', 'grandmother', { void: step.impaired });
+      placeToken(game, answer.targets[0], 'grandchild', 'grandmother', { void: step.impaired, by: self.id });
       say(`saw their grandchild: ${seatName(game, answer.targets[0])}, the ${roleName(answer.role)}.`);
     },
     skipped: (who) => `${who} does not learn who their grandchild is.`,
@@ -301,7 +301,8 @@ export const BMR_ACTS: Partial<Record<RoleId, Act>> = {
   moonchild: {
     quiet: true,
     dead: true,
-    due: (game) => players(game).some((s) => s.tokens.some((t) => t.kind === 'cursed')),
+    // With a Philosopher there can be two of them, and only one has chosen. By hand, the storyteller may not have noted who.
+    due: (game, seat) => players(game).some((s) => s.tokens.some((t) => t.kind === 'cursed')) && (hasSpent(seat, 'moonchild') || !players(game).some((s) => hasSpent(s, 'moonchild'))),
     outcome: ({ game, step, who }) => {
       const seat = players(game).find((s) => s.tokens.some((t) => t.kind === 'cursed'));
       if (!seat) return [];
