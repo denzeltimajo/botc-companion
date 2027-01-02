@@ -2871,24 +2871,47 @@ input[type='range']::-moz-range-thumb {
 .card--guess .card__head {
   text-wrap: balance;
 }
+/* While somebody points, these two lines change. Each stays one line of the same height, so the list below holds still. */
+.card--guess .card__head .card__line {
+  --line: calc(var(--u) * 7.15);
+  font-size: calc(var(--line) * var(--fit, 1));
+  line-height: var(--line);
+  white-space: nowrap;
+}
+.scene__card .card--guess .card__head .card__names {
+  --line: calc(var(--u) * 11.4);
+}
 .card--guess {
   justify-content: flex-start;
   align-items: stretch;
-  gap: calc(var(--u) * 3);
+  gap: calc(var(--u) * 4);
   padding-top: calc(var(--u) * 5);
 }
+/* Where everything goes is worked out in `fitCast`. */
 .card__cast {
   flex: 1;
   min-height: 0;
   overflow: hidden auto;
   overscroll-behavior: contain;
   display: grid;
-  grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
-  grid-auto-rows: minmax(42px, 1fr);
-  gap: 5px;
   /* room for the line around the marked one, which would be cut off at the edge */
   margin: -2px;
   padding: 2px;
+}
+.card__cast section,
+.card__cast ul {
+  display: contents;
+}
+/* A line across everything that belongs to this type. */
+.card__cast h3 {
+  align-self: end;
+  padding-bottom: 0.14em;
+  border-bottom: 1px solid rgb(222 235 200 / 0.6);
+  font-size: var(--title);
+  font-weight: 900;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
 }
 .card__cast li,
 .card__cast li > * {
@@ -2901,11 +2924,11 @@ input[type='range']::-moz-range-thumb {
   gap: 3px;
   padding: 2px;
   border: 1px solid rgb(222 235 200 / 0.28);
-  font-size: var(--letters, 12px);
+  font-size: var(--letters);
   line-height: 0.95;
 }
 .card__cast .icon {
-  font-size: var(--icon, 20px);
+  font-size: var(--icon);
 }
 .show__card .card__cast .caps,
 .wake .card__cast .caps {
